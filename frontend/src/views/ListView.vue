@@ -5,7 +5,10 @@ import { apiUrl, wsUrl } from '../config/api';
 import CategoryIcon from '../components/CategoryIcon.vue';
 import StoreLogo from '../components/StoreLogo.vue';
 import AddItemModal from '../components/AddItemModal.vue';
+import UiIcon from '../components/UiIcon.vue';
 import ConfirmModal from '../components/ConfirmModal.vue';
+import { Capacitor } from '@capacitor/core';
+import { computeFloatingMenuPosition } from '../utils/itemModalHelpers';
 import RecipeImportModal from '../components/RecipeImportModal.vue';
 import TemplatesModal from '../components/TemplatesModal.vue';
 import Sortable from 'sortablejs';
@@ -329,19 +332,155 @@ const formatCategoryName = (name) => {
   return name;
 };
 
-// --- LONG PRESS GESTURE ---
+// --- LONG PRESS GESTURE & FLOATING CONTEXT MENU ---
 let pressTimer = null;
 let longPressTriggered = false;
+let pressStartX = 0;
+let pressStartY = 0;
+let isTransferringFromMenu = false;
+let contextBackListener = null;
+
+const contextMenu = ref({
+  open: false,
+  view: 'main', // 'main' | 'markets'
+  item: null,
+  top: 0,
+  left: 0,
+  placement: 'below'
+});
+
+const closeContextMenu = () => {
+  contextMenu.value = {
+    open: false,
+    view: 'main',
+    item: null,
+    top: 0,
+    left: 0,
+    placement: 'below'
+  };
+  isTransferringFromMenu = false;
+};
+
+const handleContextEscape = (e) => {
+  if (!contextMenu.value.open) return;
+  if (e.key === 'Escape') {
+    if (contextMenu.value.view === 'markets') {
+      contextMenu.value.view = 'main';
+    } else {
+      closeContextMenu();
+    }
+  }
+};
+
+watch(() => contextMenu.value.open, async (isOpen) => {
+  if (typeof window !== 'undefined') {
+    if (isOpen) {
+      window.addEventListener('keydown', handleContextEscape);
+    } else {
+      window.removeEventListener('keydown', handleContextEscape);
+    }
+  }
+  if (Capacitor.isNativePlatform()) {
+    if (isOpen && !contextBackListener) {
+      try {
+        contextBackListener = await CapApp.addListener('backButton', () => {
+          if (contextMenu.value.view === 'markets') {
+            contextMenu.value.view = 'main';
+          } else {
+            closeContextMenu();
+          }
+        });
+      } catch (err) {
+        // ignore
+      }
+    } else if (!isOpen && contextBackListener) {
+      try {
+        await contextBackListener.remove();
+      } catch (err) {
+        // ignore
+      }
+      contextBackListener = null;
+    }
+  }
+});
 
 const startPress = (item, event) => {
   if (event.type === 'mousedown' && event.button !== 0) return; // Only left click
+  cancelPress();
   longPressTriggered = false;
+
+  const point = event.touches && event.touches[0] ? event.touches[0] : event;
+  pressStartX = point.clientX || 0;
+  pressStartY = point.clientY || 0;
+  const targetEl = event.currentTarget;
+
   pressTimer = setTimeout(() => {
     longPressTriggered = true;
-    itemToEdit.value = item;
-    startScanner.value = false;
-    isAddModalOpen.value = true;
-  }, 500); // 500ms for long press
+    triggerLightHaptic();
+
+    const rect = targetEl && typeof targetEl.getBoundingClientRect === 'function'
+      ? targetEl.getBoundingClientRect()
+      : { top: pressStartY - 30, bottom: pressStartY + 30, left: pressStartX - 60, right: pressStartX + 60, width: 120 };
+
+    const viewport = {
+      width: typeof window !== 'undefined' ? window.innerWidth : 390,
+      height: typeof window !== 'undefined' ? window.innerHeight : 844
+    };
+    const pos = computeFloatingMenuPosition(rect, { width: 244, height: 184 }, viewport, 12);
+
+    contextMenu.value = {
+      open: true,
+      view: 'main',
+      item,
+      top: pos.top,
+      left: pos.left,
+      placement: pos.placement
+    };
+  }, 450); // 450ms for long press
+};
+
+const handlePressMove = (event) => {
+  if (!pressTimer) return;
+  const point = event.touches && event.touches[0] ? event.touches[0] : event;
+  const dx = (point.clientX || 0) - pressStartX;
+  const dy = (point.clientY || 0) - pressStartY;
+  if (Math.hypot(dx, dy) > 9) {
+    cancelPress();
+  }
+};
+
+const openEditFromContextMenu = () => {
+  const target = contextMenu.value.item;
+  closeContextMenu();
+  if (!target) return;
+  triggerLightHaptic();
+  itemToEdit.value = target;
+  startScanner.value = false;
+  isAddModalOpen.value = true;
+};
+
+const toggleUnavailableFromContextMenu = async () => {
+  const target = contextMenu.value.item;
+  closeContextMenu();
+  if (!target) return;
+  const nextStatus = isItemUnavailable(target) ? 'active' : 'unavailable';
+  triggerLightHaptic();
+  await handleUpdateItem({ id: target.id, status: nextStatus });
+};
+
+const openMarketPickerInContextMenu = () => {
+  if (otherAvailableLists.value.length === 0) return;
+  triggerLightHaptic();
+  contextMenu.value.view = 'markets';
+};
+
+const moveItemFromContextMenu = async (targetList) => {
+  if (isTransferringFromMenu || !contextMenu.value.item || !targetList) return;
+  isTransferringFromMenu = true;
+  const targetItem = contextMenu.value.item;
+  closeContextMenu();
+  triggerLightHaptic();
+  await performItemsTransfer([targetItem], targetList);
 };
 
 const openAddModal = () => {
@@ -2498,14 +2637,15 @@ onUnmounted(() => {
               </h2>
 
             <transition-group name="list" tag="div" :class="['ks-grid items-grid grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-2.5 w-full', { 'is-hydrating': isInitialLoad }]">
-              <div v-for="item in group.items" :key="item.id" :class="['grid-card active', { 'is-unavailable': isItemUnavailable(item) }]" :id="'item-' + item.id"
+              <div v-for="item in group.items" :key="item.id" :class="['grid-card active', { 'is-unavailable': isItemUnavailable(item), 'is-context-elevated': contextMenu.open && contextMenu.item?.id === item.id }]" :id="'item-' + item.id"
                    @click="toggleItemStatus(item)"
                    @mousedown="startPress(item, $event)"
                    @touchstart="startPress(item, $event)"
                    @mouseup="cancelPress"
                    @mouseleave="cancelPress"
                    @touchend="cancelPress"
-                   @touchmove="cancelPress">
+                   @touchmove="handlePressMove($event)"
+                   @contextmenu.prevent>
               <div class="absolute -top-4 -right-4 w-24 h-24 rounded-full blur-xl opacity-15 pointer-events-none" :style="{ backgroundColor: isItemUnavailable(item) ? '#f59e0b' : group.def.color }"></div>
               <div v-if="isItemUnavailable(item)" class="unavailable-badge-slot">
                 <span class="unavailable-badge">Ausverkauft</span>
@@ -2556,14 +2696,15 @@ onUnmounted(() => {
         <!-- 2. KOMPAKTE LISTE -->
         <template v-else-if="viewMode === 'compact'">
           <transition-group name="list" tag="div" :class="['ks-grid items-grid grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-2.5 w-full', { 'is-hydrating': isInitialLoad }]" style="padding-top: 0;">
-            <div v-for="item in sortedActiveItems" :key="item.id" :class="['grid-card active', { 'is-unavailable': isItemUnavailable(item) }]" :id="'item-' + item.id"
+            <div v-for="item in sortedActiveItems" :key="item.id" :class="['grid-card active', { 'is-unavailable': isItemUnavailable(item), 'is-context-elevated': contextMenu.open && contextMenu.item?.id === item.id }]" :id="'item-' + item.id"
                    @click="toggleItemStatus(item)"
                    @mousedown="startPress(item, $event)"
                    @touchstart="startPress(item, $event)"
                    @mouseup="cancelPress"
                    @mouseleave="cancelPress"
                    @touchend="cancelPress"
-                   @touchmove="cancelPress">
+                   @touchmove="handlePressMove($event)"
+                   @contextmenu.prevent>
               <div class="absolute -top-4 -right-4 w-24 h-24 rounded-full blur-xl opacity-15 pointer-events-none" :style="{ backgroundColor: isItemUnavailable(item) ? '#f59e0b' : item._groupDef.color }"></div>
               <div v-if="isItemUnavailable(item)" class="unavailable-badge-slot">
                 <span class="unavailable-badge">Ausverkauft</span>
@@ -2626,7 +2767,7 @@ onUnmounted(() => {
                 <div
                   v-for="item in group.items"
                   :key="item.id"
-                  :class="['row-item-card', { 'is-unavailable': isItemUnavailable(item) }]"
+                  :class="['row-item-card', { 'is-unavailable': isItemUnavailable(item), 'is-context-elevated': contextMenu.open && contextMenu.item?.id === item.id }]"
                   :id="'item-' + item.id"
                   @click="toggleItemStatus(item)"
                   @mousedown="startPress(item, $event)"
@@ -2634,7 +2775,8 @@ onUnmounted(() => {
                   @mouseup="cancelPress"
                   @mouseleave="cancelPress"
                   @touchend="cancelPress"
-                  @touchmove="cancelPress"
+                  @touchmove="handlePressMove($event)"
+                  @contextmenu.prevent
                 >
                   <!-- Left: Category Icon (40-42px) -->
                   <div class="row-item-icon-box" :style="{ color: isItemUnavailable(item) ? '#fbbf24' : group.def.color, borderColor: isItemUnavailable(item) ? 'rgba(245,158,11,0.45)' : 'color-mix(in srgb, ' + group.def.color + ' 30%, transparent)', background: isItemUnavailable(item) ? 'rgba(245,158,11,0.12)' : 'color-mix(in srgb, ' + group.def.color + ' 12%, rgba(15, 23, 42, 0.7))' }">
@@ -2998,6 +3140,94 @@ onUnmounted(() => {
           </button>
         </div>
         <button class="ks-btn-pill-secondary full-width mt-3" @click="showTransferSheet = false">Abbrechen</button>
+      </div>
+    </transition>
+
+    <!-- Floating Long-Press Context Menu -->
+    <transition name="scrim-fade">
+      <div
+        v-if="contextMenu.open"
+        class="context-menu-backdrop"
+        @click="closeContextMenu"
+        @touchstart.stop
+      >
+        <div
+          class="floating-context-menu"
+          :class="{ 'is-above': contextMenu.placement === 'above' }"
+          :style="{ top: contextMenu.top + 'px', left: contextMenu.left + 'px' }"
+          role="menu"
+          @click.stop
+        >
+          <!-- Main 3-Action View -->
+          <template v-if="contextMenu.view === 'main'">
+            <button
+              type="button"
+              class="floating-menu-row"
+              role="menuitem"
+              @click="openEditFromContextMenu"
+            >
+              <UiIcon name="ui-bearbeiten" :size="19" color="#ffffff" />
+              <span class="floating-menu-label">Bearbeiten</span>
+            </button>
+
+            <button
+              type="button"
+              class="floating-menu-row"
+              role="menuitem"
+              @click="toggleUnavailableFromContextMenu"
+            >
+              <UiIcon
+                :name="isItemUnavailable(contextMenu.item) ? 'ui-verfuegbar' : 'ui-ausverkauft'"
+                :size="19"
+                color="#ffffff"
+              />
+              <span class="floating-menu-label">
+                {{ isItemUnavailable(contextMenu.item) ? 'Wieder verfügbar' : 'Ausverkauft' }}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              class="floating-menu-row"
+              :class="{ 'is-disabled': otherAvailableLists.length === 0 }"
+              :disabled="otherAvailableLists.length === 0"
+              role="menuitem"
+              @click="openMarketPickerInContextMenu"
+            >
+              <UiIcon name="ui-verschieben" :size="19" color="#ffffff" />
+              <span class="floating-menu-label">
+                {{ otherAvailableLists.length === 0 ? 'Kein anderer Markt vorhanden' : 'Verschieben' }}
+              </span>
+              <span v-if="otherAvailableLists.length > 0" class="floating-menu-arrow">›</span>
+            </button>
+          </template>
+
+          <!-- Market Picker Sub-View -->
+          <template v-else>
+            <button
+              type="button"
+              class="floating-menu-back-row"
+              @click="contextMenu.view = 'main'"
+            >
+              <span class="floating-menu-back-arrow">‹</span>
+              <span class="floating-menu-back-title">Verschieben nach…</span>
+            </button>
+
+            <div class="floating-market-list">
+              <button
+                v-for="tList in otherAvailableLists"
+                :key="'ctx-mkt-' + tList.id"
+                type="button"
+                class="floating-menu-row"
+                @click="moveItemFromContextMenu(tList)"
+              >
+                <UiIcon name="ui-markt" :size="18" color="#ffffff" />
+                <span class="floating-menu-label">{{ tList.name }}</span>
+                <span class="floating-menu-count">{{ getListOpenCountForPicker(tList) }}</span>
+              </button>
+            </div>
+          </template>
+        </div>
       </div>
     </transition>
 
@@ -4816,5 +5046,143 @@ onUnmounted(() => {
 .ks-price-pill:active {
   transform: scale(0.95);
   background: rgba(51, 65, 85, 0.85);
+}
+
+/* =========================================================
+   FLOATING LONG-PRESS CONTEXT MENU & TILE ELEVATION
+   ========================================================= */
+.grid-card,
+.row-item-card {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.grid-card.is-context-elevated,
+.row-item-card.is-context-elevated {
+  position: relative;
+  z-index: 95;
+  transform: scale(1.03);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 0 1.5px rgba(56, 189, 248, 0.5);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.context-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.58);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  z-index: 96;
+}
+
+.floating-context-menu {
+  position: fixed;
+  width: 244px;
+  background: rgba(15, 23, 42, 0.96);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 16px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 98;
+  animation: ctxPopIn 0.14s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes ctxPopIn {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.floating-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 11px;
+  background: transparent;
+  color: #f8fafc;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.floating-menu-row:active:not(:disabled) {
+  background: rgba(51, 65, 85, 0.72);
+}
+
+.floating-menu-row.is-disabled,
+.floating-menu-row:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.floating-menu-label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.floating-menu-arrow {
+  color: #94a3b8;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.floating-menu-count {
+  font-size: 12px;
+  font-weight: 700;
+  color: #94a3b8;
+  background: rgba(30, 41, 59, 0.9);
+  padding: 2px 7px;
+  border-radius: 9999px;
+}
+
+.floating-menu-back-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: none;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  background: transparent;
+  color: #38bdf8;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  margin-bottom: 2px;
+}
+
+.floating-menu-back-arrow {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.floating-market-list {
+  max-height: 220px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 </style>

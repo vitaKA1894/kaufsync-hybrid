@@ -24,6 +24,14 @@ import { isOnline } from '../services/syncService';
 import CategoryIcon from './CategoryIcon.vue';
 import StoreLogo from './StoreLogo.vue';
 import BarcodeScanner from './BarcodeScanner.vue';
+import UiIcon from './UiIcon.vue';
+import { App as CapApp } from '@capacitor/app';
+import {
+  URGENCY_FLAGS,
+  toggleFlagTag,
+  sortChipsActiveFirst,
+  computeVisibleChipCountForRows
+} from '../utils/itemModalHelpers';
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { scanBarcodeNative } from '../utils/nativeBarcode';
 import { triggerLightHaptic } from '../utils/hapticsService';
@@ -392,6 +400,100 @@ const totalSliderPillsCount = computed(() => {
   return allCustomNotes.value.length + constellationPills.value.length + metaPills.value.length;
 });
 
+// Unified sorted chips: active/selected chips always sorted to the front
+const sortedDetailChips = computed(() => {
+  const seen = new Set();
+  const chips = [];
+  for (const note of allCustomNotes.value) {
+    if (!seen.has(note)) {
+      seen.add(note);
+      chips.push({ label: note, isCustomNote: true });
+    }
+  }
+  for (const tag of constellationPills.value) {
+    if (!seen.has(tag)) {
+      seen.add(tag);
+      chips.push({ label: tag, isCustomNote: false });
+    }
+  }
+  for (const tag of metaPills.value) {
+    if (!seen.has(tag)) {
+      seen.add(tag);
+      chips.push({ label: tag, isCustomNote: false });
+    }
+  }
+  return sortChipsActiveFirst(chips, activeTags.value);
+});
+
+// Dynamic 2-row chip collapse measurement
+const chipsContainerRef = ref(null);
+const hasChipOverflow = ref(false);
+const collapsedChipsMaxHeight = ref('');
+let chipsResizeObserver = null;
+
+const recomputeChipRows = () => {
+  nextTick(() => {
+    const container = chipsContainerRef.value;
+    if (!container) {
+      hasChipOverflow.value = false;
+      collapsedChipsMaxHeight.value = '';
+      return;
+    }
+    const chipEls = Array.from(container.querySelectorAll('.detail-chip-measure'));
+    if (chipEls.length === 0) {
+      hasChipOverflow.value = false;
+      collapsedChipsMaxHeight.value = '';
+      return;
+    }
+    const { visibleCount, hasOverflow } = computeVisibleChipCountForRows(chipEls, 2);
+    hasChipOverflow.value = hasOverflow;
+    if (hasOverflow && visibleCount > 0) {
+      const containerTop = container.offsetTop;
+      let maxBottom = 0;
+      for (let i = 0; i < visibleCount; i++) {
+        const el = chipEls[i];
+        const bottom = (el.offsetTop - containerTop) + el.offsetHeight;
+        if (bottom > maxBottom) maxBottom = bottom;
+      }
+      collapsedChipsMaxHeight.value = maxBottom > 0 ? `${Math.ceil(maxBottom + 2)}px` : '';
+    } else {
+      collapsedChipsMaxHeight.value = '';
+    }
+  });
+};
+
+watch([sortedDetailChips, () => props.isOpen, () => selectedItem.value?.id], () => {
+  recomputeChipRows();
+});
+
+// Inline name editing in Edit Item Modal
+const isEditingName = ref(false);
+const editNameInput = ref('');
+const editNameInputRef = ref(null);
+
+const startNameEdit = () => {
+  if (!selectedItem.value) return;
+  editNameInput.value = selectedItem.value.name || '';
+  isEditingName.value = true;
+  nextTick(() => {
+    editNameInputRef.value?.focus();
+    editNameInputRef.value?.select?.();
+  });
+};
+
+const commitNameEdit = () => {
+  if (!isEditingName.value) return;
+  const trimmed = editNameInput.value.trim();
+  if (trimmed && selectedItem.value && trimmed !== selectedItem.value.name) {
+    selectedItem.value.name = trimmed;
+    liveAutoSave();
+  }
+  isEditingName.value = false;
+};
+
+// Double-tap guards
+const isSubmittingAction = ref(false);
+
 const availableUnits = computed(() => {
   const units = Array.isArray(selectedItem.value?.allowedUnits) && selectedItem.value.allowedUnits.length > 0
     ? [...selectedItem.value.allowedUnits]
@@ -523,8 +625,9 @@ const commitPendingPrice = async () => {
   }
 };
 
-// Live Auto-Save
+// Live Auto-Save (only in Edit mode; in Add mode item is only created on explicit "Hinzufügen")
 const liveAutoSave = () => {
+  if (!isLongPressEditMode.value) return;
   if (!selectedItem.value || !selectedItem.value.id) return;
   emit('update', {
     id: selectedItem.value.id,
@@ -545,36 +648,36 @@ const decrementQuantity = () => {
     triggerLightHaptic();
     liveAutoSave();
   }
-  keepRapidSearchFocus();
 };
 
 const incrementQuantity = () => {
   currentQuantity.value++;
   triggerLightHaptic();
   liveAutoSave();
-  keepRapidSearchFocus();
 };
 
-// Tag toggling
+// Tag toggling (with mutual exclusion for Dringend <-> Wenn's passt)
 const toggleTag = (tag) => {
-  if (activeTags.value.includes(tag)) {
+  if (URGENCY_FLAGS.includes(tag)) {
+    activeTags.value = toggleFlagTag(activeTags.value, tag);
+  } else if (activeTags.value.includes(tag)) {
     activeTags.value = activeTags.value.filter(t => t !== tag);
   } else {
-    activeTags.value.push(tag);
+    activeTags.value = [...activeTags.value, tag];
   }
   triggerLightHaptic();
   liveAutoSave();
-  keepRapidSearchFocus();
 };
 
-// Custom Notes
+// Custom Notes (supports both Edit mode and Add mode draft)
 const handleAddCustomNote = () => {
   const text = customNoteInput.value.trim();
-  if (!text || !selectedItem.value) return;
-  if (!activeTags.value.includes(text)) {
-    activeTags.value.push(text);
+  const targetName = selectedItem.value?.name || query.value.trim();
+  if (!text || !targetName) return;
+  if (!activeTags.value.some(t => t.toLowerCase() === text.toLowerCase())) {
+    activeTags.value = [...activeTags.value, text];
   }
-  saveCustomNote(props.listId, selectedItem.value.name, text);
+  saveCustomNote(props.listId, targetName, text);
   customNoteInput.value = '';
   localNotesVersion.value++;
   triggerLightHaptic();
@@ -663,6 +766,7 @@ const commitLearnedMappings = async () => {
 
 // Footer Actions
 const handleCancel = () => {
+  if (isSubmittingAction.value) return;
   customNoteInput.value = '';
   pendingBarcode.value = null;
   categoryChangedInModal.value = false;
@@ -670,13 +774,15 @@ const handleCancel = () => {
   priceInput.value = '';
   priceError.value = '';
   priceTouchedInModal.value = false;
-  if (selectedItem.value && selectedItem.value.id) {
+  if (isLongPressEditMode.value && openedFromNewAdd.value && selectedItem.value?.id) {
     emit('delete', selectedItem.value.id);
   }
   closeModal();
 };
 
 const handleDelete = () => {
+  if (isSubmittingAction.value) return;
+  isSubmittingAction.value = true;
   customNoteInput.value = '';
   pendingBarcode.value = null;
   categoryChangedInModal.value = false;
@@ -731,6 +837,9 @@ const selectTransferTarget = async (targetList) => {
 };
 
 const handleDone = async () => {
+  if (isSubmittingAction.value) return;
+  isSubmittingAction.value = true;
+  commitNameEdit();
   commitPendingCustomNote();
   await commitLearnedMappings();
   await commitPendingPrice();
@@ -738,9 +847,12 @@ const handleDone = async () => {
 };
 
 const handleDismiss = async () => {
-  commitPendingCustomNote();
-  await commitLearnedMappings();
-  await commitPendingPrice();
+  if (isLongPressEditMode.value) {
+    commitNameEdit();
+    commitPendingCustomNote();
+    await commitLearnedMappings();
+    await commitPendingPrice();
+  }
   closeModal();
 };
 
@@ -970,15 +1082,178 @@ const search = debounce((val) => {
   }
 }, 200);
 
+const hasPickedSuggestion = ref(false);
+
+const syncDraftFromQuery = (rawVal) => {
+  const trimmed = String(rawVal || '').trim();
+  if (!trimmed) {
+    selectedItem.value = null;
+    activeTags.value = [];
+    currentQuantity.value = 1;
+    currentUnit.value = 'Stk';
+    isSliderExpanded.value = false;
+    isCustomNewItem.value = false;
+    categoryChangedInModal.value = false;
+    return;
+  }
+
+  const parsed = parsedQuickInput.value;
+  const targetName = (parsed?.has_modifiers && parsed?.matched_name) ? parsed.matched_name : trimmed;
+  const resolved = resolveArticleWithUserLayer(targetName);
+  const taxSource = resolved.taxItem || findTaxonomyItem(targetName) || {};
+  const defUnit = resolved.defaultUnit || taxSource.defaultUnit || 'Stk';
+
+  selectedItem.value = {
+    id: null,
+    name: resolved.source === 'user_mapping' || resolved.taxonomyId ? resolved.name : targetName,
+    category: resolved.category || parsed?.matched_category || 'Sonstiges',
+    subcategory: taxSource.subcategory || '',
+    taxonomyId: resolved.taxonomyId || taxSource.id || null,
+    scanned_barcode: pendingBarcode.value || null,
+    icon: resolved.icon || taxSource.icon || null,
+    unit: defUnit,
+    allowedUnits: resolved.allowedUnits || taxSource.allowedUnits || ['Stk'],
+    variants: taxSource.variants || null,
+    attributes: taxSource.attributes || null,
+    packSizes: taxSource.packSizes || null,
+    tags: taxSource.tags || { constellations: [] }
+  };
+
+  if (parsed?.has_modifiers) {
+    currentQuantity.value = parsed.count_quantity || 1;
+    const modTags = [
+      ...(parsed.detected_variant_pills || []),
+      ...(parsed.detected_custom_pills || []),
+      ...(parsed.detected_meta_tags || [])
+    ];
+    activeTags.value = Array.from(new Set(modTags));
+  }
+
+  currentUnit.value = defUnit;
+  isCustomNewItem.value = !resolved.taxonomyId && resolved.source !== 'user_mapping';
+  localNotesVersion.value++;
+};
+
+const selectAddSuggestion = (item) => {
+  if (!item) return;
+  triggerLightHaptic();
+  const resolved = resolveArticleWithUserLayer(item.name);
+  const primaryName = resolved.name || item.name;
+  const taxSource = resolved.taxItem || item;
+  const defUnit = resolved.defaultUnit || item.defaultUnit || item.unit || 'Stk';
+
+  hasPickedSuggestion.value = true;
+  query.value = primaryName;
+  results.value = [];
+  parsedQuickInput.value = null;
+  categoryChangedInModal.value = false;
+  isCustomNewItem.value = Boolean(item._isCustomNew);
+
+  selectedItem.value = {
+    id: null,
+    name: primaryName,
+    category: resolved.category || item.category || 'Sonstiges',
+    subcategory: taxSource.subcategory || '',
+    taxonomyId: resolved.taxonomyId || item.id || null,
+    scanned_barcode: item.scanned_barcode || pendingBarcode.value || null,
+    icon: resolved.icon || item.icon || null,
+    unit: defUnit,
+    allowedUnits: resolved.allowedUnits || item.allowedUnits || ['Stk'],
+    variants: taxSource.variants || null,
+    attributes: taxSource.attributes || null,
+    packSizes: taxSource.packSizes || null,
+    tags: taxSource.tags || { constellations: [] }
+  };
+
+  currentQuantity.value = 1;
+  currentUnit.value = defUnit;
+  activeTags.value = [];
+  if (item.matchedAlias && item.matchedAlias.toLowerCase() !== primaryName.toLowerCase()) {
+    activeTags.value.push(item.matchedAlias);
+  }
+  isSliderExpanded.value = false;
+  localNotesVersion.value++;
+};
+
+const clearAddQuery = () => {
+  triggerLightHaptic();
+  query.value = '';
+  results.value = [];
+  parsedQuickInput.value = null;
+  hasPickedSuggestion.value = false;
+  selectedItem.value = null;
+  activeTags.value = [];
+  customNoteInput.value = '';
+  currentQuantity.value = 1;
+  isSliderExpanded.value = false;
+  nextTick(() => {
+    inputRef.value?.focus({ preventScroll: true });
+  });
+};
+
+const confirmAddItem = async () => {
+  if (isSubmittingAction.value) return;
+  const itemName = (selectedItem.value?.name || query.value || '').trim();
+  if (!itemName) return;
+
+  isSubmittingAction.value = true;
+  triggerLightHaptic();
+
+  // Commit any pending note typed in the inline note field
+  const pendingNote = customNoteInput.value.trim();
+  if (pendingNote) {
+    if (!activeTags.value.some(t => t.toLowerCase() === pendingNote.toLowerCase())) {
+      activeTags.value = [...activeTags.value, pendingNote];
+    }
+    saveCustomNote(props.listId, itemName, pendingNote);
+    customNoteInput.value = '';
+  }
+
+  const resolved = resolveArticleWithUserLayer(itemName);
+  const finalCategory = selectedItem.value?.category || resolved.category || 'Sonstiges';
+  const finalTaxId = selectedItem.value?.taxonomyId || resolved.taxonomyId || null;
+  const finalBarcode = selectedItem.value?.scanned_barcode || pendingBarcode.value || null;
+
+  const payload = {
+    id: crypto.randomUUID(),
+    name: itemName,
+    category: finalCategory,
+    quantity: currentQuantity.value || 1,
+    unit: currentUnit.value || 'Stk',
+    tags: JSON.stringify(activeTags.value),
+    note: '',
+    taxonomy_id: finalTaxId,
+    scanned_barcode: finalBarcode
+  };
+
+  const mergeCand = findMergeCandidate(
+    props.activeItems || [],
+    payload,
+    resolveArticleWithUserLayer
+  );
+
+  if (mergeCand) {
+    emit('update', buildMergedItemUpdate(mergeCand, payload));
+  } else {
+    emit('add', payload);
+  }
+
+  if (selectedItem.value) {
+    selectedItem.value.name = itemName;
+    selectedItem.value.category = finalCategory;
+  }
+  await commitLearnedMappings();
+  closeModal();
+};
+
 const handleInput = (e) => {
   query.value = e.target.value;
   if (!isLongPressEditMode.value) {
-    if (rapidState.value.mode === 'inline_details' && query.value.trim().length > 0) {
-      commitPendingCustomNote();
-      commitLearnedMappings();
-      showInlineCustomNoteInput.value = false;
-    }
-    rapidState.value = onRapidQueryInput(rapidState.value, query.value);
+    hasPickedSuggestion.value = false;
+    parsedQuickInput.value = parseQuickInput(query.value, props.listId);
+    syncDraftFromQuery(query.value);
+    search(query.value);
+    return;
   }
   parsedQuickInput.value = parseQuickInput(query.value, props.listId);
   search(query.value);
@@ -1364,6 +1639,9 @@ const handleRapidUndo = () => {
 
 const closeModal = () => {
   unlockBackgroundScroll();
+  isSubmittingAction.value = false;
+  isEditingName.value = false;
+  hasPickedSuggestion.value = false;
   isContinuousAdd.value = false;
   rapidState.value = createInitialRapidState();
   showInlineCustomNoteInput.value = false;
@@ -1396,14 +1674,53 @@ const highlightText = (text, match) => {
   return text.replace(regex, '<strong>$1</strong>');
 };
 
+let modalBackListener = null;
+
+const registerModalBackHandler = async () => {
+  if (!Capacitor.isNativePlatform() || modalBackListener) return;
+  try {
+    modalBackListener = await CapApp.addListener('backButton', () => {
+      if (showCategorySelector.value) {
+        showCategorySelector.value = false;
+      } else if (showScanner.value) {
+        handleWebScannerClose();
+      } else if (props.isOpen) {
+        handleDismiss();
+      }
+    });
+  } catch (err) {
+    console.warn('Could not register modal backButton listener:', err);
+  }
+};
+
+const unregisterModalBackHandler = async () => {
+  if (modalBackListener) {
+    try {
+      await modalBackListener.remove();
+    } catch (err) {
+      // ignore
+    }
+    modalBackListener = null;
+  }
+};
+
 onMounted(() => {
   syncVisualViewport();
   if (typeof window !== 'undefined' && window.visualViewport) {
     window.visualViewport.addEventListener('resize', syncVisualViewport);
     window.visualViewport.addEventListener('scroll', syncVisualViewport);
   }
+  if (typeof ResizeObserver !== 'undefined') {
+    chipsResizeObserver = new ResizeObserver(() => {
+      recomputeChipRows();
+    });
+    if (chipsContainerRef.value) {
+      chipsResizeObserver.observe(chipsContainerRef.value);
+    }
+  }
   if (props.isOpen) {
     lockBackgroundScroll();
+    registerModalBackHandler();
     loadDueSuggestions();
     if (props.editItem) {
       openedFromNewAdd.value = false;
@@ -1417,17 +1734,36 @@ onMounted(() => {
   }
 });
 
+watch(chipsContainerRef, (el, oldEl) => {
+  if (chipsResizeObserver) {
+    if (oldEl) chipsResizeObserver.unobserve(oldEl);
+    if (el) {
+      chipsResizeObserver.observe(el);
+      recomputeChipRows();
+    }
+  }
+});
+
 onUnmounted(() => {
   if (typeof window !== 'undefined' && window.visualViewport) {
     window.visualViewport.removeEventListener('resize', syncVisualViewport);
     window.visualViewport.removeEventListener('scroll', syncVisualViewport);
   }
+  if (chipsResizeObserver) {
+    chipsResizeObserver.disconnect();
+    chipsResizeObserver = null;
+  }
+  unregisterModalBackHandler();
   unlockBackgroundScroll();
 });
 
 watch(() => props.isOpen, (newVal) => {
   if (newVal) {
+    isSubmittingAction.value = false;
+    isEditingName.value = false;
+    hasPickedSuggestion.value = false;
     lockBackgroundScroll();
+    registerModalBackHandler();
     syncVisualViewport();
     recentlyAddedKeys.value = [];
     dismissedKeys.value = [];
@@ -1450,6 +1786,7 @@ watch(() => props.isOpen, (newVal) => {
       });
     }
   } else {
+    unregisterModalBackHandler();
     unlockBackgroundScroll();
     closeModal();
   }
@@ -1485,304 +1822,95 @@ watch(() => props.editItem, (newVal) => {
         :style="combinedModalStyle"
       >
 
-        <!-- CONTINUOUS RAPID ADD-ITEM FLOW (+ Artikel & Scanner) -->
-        <div v-if="!isLongPressEditMode" class="rapid-add-shell">
-          <!-- Barcode Scanner View -->
+        <!-- ADD ITEM MODAL (+ Artikel & Scanner) -->
+        <div v-if="!isLongPressEditMode" class="streamlined-sheet add-mode-sheet">
           <BarcodeScanner v-if="showScanner" @close="handleWebScannerClose" @scan="handleScan" />
 
           <template v-else>
-            <div class="ks-sheet__handle rapid-sheet-handle" @touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd"></div>
+            <div class="ks-sheet__handle" @touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd"></div>
 
-            <!-- SCROLLABLE TOP AREA ABOVE SEARCH INPUT -->
-            <div class="rapid-scroll-area" @touchstart.stop>
-
-              <!-- STATE C: INLINE DETAILS FOR JUST-ADDED / UPDATED ITEM -->
-              <div v-if="rapidState.mode === 'inline_details' && selectedItem" class="inline-details-panel">
-                <!-- Top Confirmation Bar with Icon + Name + 1-Tap Undo -->
-                <div class="inline-confirm-bar">
-                  <div class="inline-confirm-left">
-                    <div class="inline-confirm-icon" :style="{ color: getCategoryDef(selectedItem.category).color }">
-                      <CategoryIcon :name="selectedItem.name" :category="selectedItem.category" size="26" />
-                    </div>
-                    <div class="inline-confirm-text">
-                      <span class="inline-confirm-status">
-                        ✓ {{ selectedItem.name }}<template v-if="rapidState.actionKind === 'updated'"> · aktualisiert</template>
-                      </span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    class="inline-undo-btn"
-                    @mousedown.prevent
-                    @click="handleRapidUndo"
-                    aria-label="Hinzufügen rückgängig machen"
-                  >
-                    Rückgängig
-                  </button>
-                </div>
-
-                <!-- Compact Quantity Stepper -->
-                <div class="quantity-stepper-row rapid-stepper-row">
-                  <span class="quantity-stepper-label">Menge</span>
-                  <div class="quantity-stepper-controls">
-                    <button
-                      type="button"
-                      class="stepper-btn"
-                      :class="{ 'is-disabled': currentQuantity <= 1 }"
-                      @mousedown.prevent
-                      @click="decrementQuantity"
-                      aria-label="Menge verringern"
-                    >
-                      <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
-                        <path d="M19 13H5v-2h14v2z"/>
-                      </svg>
-                    </button>
-                    <span class="stepper-value">{{ currentQuantity }}</span>
-                    <button
-                      type="button"
-                      class="stepper-btn"
-                      @mousedown.prevent
-                      @click="incrementQuantity"
-                      aria-label="Menge erhöhen"
-                    >
-                      <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
-                        <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
-                      </svg>
-                    </button>
-                  </div>
-                </div>
-
-                <!-- Variants & Locally Remembered Custom Note Pills -->
-                <div v-if="totalSliderPillsCount > 0" class="slider-header">
-                  <span class="slider-title">Varianten &amp; Notizen</span>
-                  <button
-                    v-if="totalSliderPillsCount > 7"
-                    type="button"
-                    class="slider-expand-btn"
-                    @mousedown.prevent
-                    @click="isSliderExpanded = !isSliderExpanded; keepRapidSearchFocus();"
-                  >
-                    {{ isSliderExpanded ? 'Weniger' : `+ Alle (${totalSliderPillsCount})` }}
-                  </button>
-                </div>
-
-                <div
-                  v-if="totalSliderPillsCount > 0"
-                  class="variant-slider rapid-variant-slider"
-                  :class="{ 'is-expanded': isSliderExpanded }"
-                  @touchstart.stop
+            <!-- Search / Name Header Input -->
+            <div class="add-search-header">
+              <div class="add-search-box">
+                <UiIcon name="ui-suche" :size="18" color="#94a3b8" class="add-search-icon" />
+                <input
+                  ref="inputRef"
+                  :value="query"
+                  @input="handleInput($event); barcodeError = '';"
+                  type="text"
+                  class="add-search-input"
+                  placeholder="Artikel suchen oder neu anlegen..."
+                  @keyup.enter="confirmAddItem"
+                />
+                <button
+                  v-if="query.trim().length > 0"
+                  type="button"
+                  class="add-search-clear-btn"
+                  @mousedown.prevent
+                  @click="clearAddQuery"
+                  aria-label="Eingabe löschen"
                 >
-                  <div
-                    v-for="note in allCustomNotes"
-                    :key="'r-note-' + note"
-                    class="ks-chip tag-chip tag-custom-note"
-                    :class="{ active: activeTags.includes(note) }"
-                    :style="activeTags.includes(note) ? activeChipStyle : defaultChipStyle"
-                  >
-                    <button
-                      type="button"
-                      class="pill-main-btn"
-                      @mousedown.prevent
-                      @click="toggleTag(note)"
-                    >
-                      {{ note }}
-                    </button>
-                    <button
-                      type="button"
-                      class="pill-remove-btn"
-                      @mousedown.prevent
-                      @click.stop="handleRemoveCustomNote(note)"
-                      aria-label="Notiz entfernen"
-                      title="Notiz entfernen"
-                    >
-                      <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
-                        <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
-                      </svg>
-                    </button>
-                  </div>
+                  <UiIcon name="ui-schliessen" :size="15" color="#cbd5e1" />
+                </button>
+              </div>
+            </div>
 
-                  <button
-                    v-for="tag in constellationPills"
-                    :key="'r-c-' + tag"
-                    type="button"
-                    class="ks-chip tag-chip tag-meta"
-                    :class="{ active: activeTags.includes(tag) }"
-                    :style="activeTags.includes(tag) ? activeChipStyle : defaultChipStyle"
-                    @mousedown.prevent
-                    @click="toggleTag(tag)"
-                  >
-                    {{ tag }}
-                  </button>
-
-                  <button
-                    v-for="tag in metaPills"
-                    :key="'r-m-' + tag"
-                    type="button"
-                    class="ks-chip tag-chip tag-meta"
-                    :class="{ active: activeTags.includes(tag) }"
-                    :style="activeTags.includes(tag) ? activeChipStyle : defaultChipStyle"
-                    @mousedown.prevent
-                    @click="toggleTag(tag)"
-                  >
-                    {{ tag }}
-                  </button>
-                </div>
-
-                <!-- 3-Column Meta-Tags Row -->
-                <div class="meta-tags-three-col rapid-meta-tags">
-                  <button
-                    v-for="tag in ['Dringend', 'Angebot', 'Wenn\'s passt']"
-                    :key="'r-u-' + tag"
-                    type="button"
-                    class="ks-chip meta-tag-col-btn"
-                    :class="{ active: activeTags.includes(tag) }"
-                    :style="activeTags.includes(tag) ? activeChipStyle : defaultChipStyle"
-                    @mousedown.prevent
-                    @click="toggleTag(tag)"
-                  >
-                    <svg v-if="tag === 'Dringend'" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M13.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM9.8 8.9L7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3C14.8 12 16.8 13 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6l1.8-.7"/>
-                    </svg>
-                    <svg v-if="tag === 'Angebot'" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M21.41 11.58l-9-9C12.05 2.22 11.55 2 11 2H4c-1.1 0-2 .9-2 2v7c0 .55.22 1.05.59 1.42l9 9c.36.36.86.58 1.41.58.55 0 1.05-.22 1.41-.59l7-7c.37-.36.59-.86.59-1.41 0-.55-.23-1.06-.59-1.42zM5.5 7C4.67 7 4 6.33 4 5.5S4.67 4 5.5 4 7 4.67 7 5.5 6.33 7 5.5 7z"/>
-                    </svg>
-                    <svg v-if="tag === 'Wenn\'s passt'" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 9h-2V7h-2v5H6v2h2v5h2v-5h2v-2zm4 5h-2v-2h2v2zm0-4h-2V7h2v6z"/>
-                    </svg>
-                    <span class="meta-tag-text">{{ tag }}</span>
-                  </button>
-                </div>
-
-                <!-- Unified Custom Note Input (matches Long-Press Detail Modal) -->
-                <div class="custom-note-input-row rapid-custom-note-row">
-                  <input
-                    ref="inlineNoteInputRef"
-                    type="text"
-                    v-model="customNoteInput"
-                    placeholder="Eigene Notiz hinzufügen…"
-                    class="custom-note-input"
-                    @focus="scrollElementIntoView"
-                    @keydown.enter.prevent="confirmInlineCustomNote"
-                  />
-                  <button
-                    type="button"
-                    class="custom-note-add-btn"
-                    :disabled="!customNoteInput.trim()"
-                    @mousedown.prevent
-                    @click="confirmInlineCustomNote"
-                    aria-label="Notiz speichern"
-                  >
-                    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
-                      <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
-                    </svg>
-                  </button>
-                </div>
+            <div class="streamlined-scroll-body" @touchstart.stop>
+              <div v-if="barcodeError" class="barcode-not-found-banner">
+                <UiIcon name="ui-ausverkauft" :size="16" color="#fbbf24" />
+                <span>{{ barcodeError }}</span>
               </div>
 
-              <!-- STATE B: LIVE SEARCH RESULTS -->
-              <div v-else-if="rapidState.mode === 'searching'" class="results-list rapid-results-list">
-                <!-- Pinned Quick-Add Card when Natural-Language Modifiers are detected AND article name exists -->
+              <!-- Search Suggestions (when typing and no suggestion picked yet) -->
+              <div v-if="!hasPickedSuggestion && query.trim().length > 0 && (results.length > 0 || shouldShowQuickAddCard(parsedQuickInput))" class="add-suggestions-wrap">
                 <button
                   v-if="shouldShowQuickAddCard(parsedQuickInput)"
                   type="button"
                   class="quick-add-card"
                   :style="{ '--qa-accent': getCategoryDef(parsedQuickInput.matched_category).color }"
                   @mousedown.prevent
-                  @click="quickAddParsedItem"
+                  @click="selectAddSuggestion({ name: parsedQuickInput.matched_name, category: parsedQuickInput.matched_category, id: parsedQuickInput.matched_taxonomy_id, icon: parsedQuickInput.matched_icon, defaultUnit: parsedQuickInput.default_unit })"
                 >
                   <div class="quick-add-left" :style="{ color: getCategoryDef(parsedQuickInput.matched_category).color }">
-                    <CategoryIcon :name="parsedQuickInput.matched_name" :category="parsedQuickInput.matched_category" size="34" />
+                    <CategoryIcon :name="parsedQuickInput.matched_name" :category="parsedQuickInput.matched_category" size="30" />
                   </div>
                   <div class="quick-add-center">
                     <div class="quick-add-name-row">
                       <span class="quick-add-name">{{ parsedQuickInput.matched_name }}</span>
                       <span class="quick-add-cat-dot" :style="{ backgroundColor: getCategoryDef(parsedQuickInput.matched_category).color }"></span>
                     </div>
-                    <div class="quick-add-pills">
-                      <span
-                        v-for="vp in parsedQuickInput.detected_variant_pills"
-                        :key="'qv-' + vp"
-                        class="qa-pill qa-pill--variant"
-                      >
-                        {{ vp }}
-                      </span>
-                      <span
-                        v-for="cp in parsedQuickInput.detected_custom_pills"
-                        :key="'qc-' + cp"
-                        class="qa-pill qa-pill--custom"
-                      >
-                        {{ cp }}
-                      </span>
-                      <span
-                        v-for="mp in parsedQuickInput.detected_meta_tags"
-                        :key="'qm-' + mp"
-                        class="qa-pill qa-pill--meta"
-                      >
-                        {{ mp }}
-                      </span>
-                    </div>
                   </div>
                   <div class="quick-add-right">
                     <span class="quick-add-qty-badge">{{ parsedQuickInput.count_quantity }}×</span>
-                    <span class="quick-add-plus-btn" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-                        <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
-                      </svg>
-                    </span>
                   </div>
                 </button>
 
-                <div class="ks-grid items-grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-2" style="padding: 0 4px;">
-                  <div
-                    v-for="item in results"
+                <div v-if="results.length > 0" class="add-suggestions-strip">
+                  <button
+                    v-for="item in results.slice(0, 12)"
                     :key="item.id || item.name"
-                    class="grid-card"
+                    type="button"
+                    class="add-suggestion-pill"
                     :class="{ 'is-already-open': getOpenItemQuantity(item) > 0 }"
                     @mousedown.prevent
-                    @click="selectItem(item)"
+                    @click="selectAddSuggestion(item)"
                   >
-                    <span v-if="getOpenItemQuantity(item) > 0" class="search-tile-open-badge">
-                      ✓ {{ getOpenItemQuantity(item) }}×
-                    </span>
-                    <div class="absolute -top-4 -right-4 w-24 h-24 rounded-full blur-xl opacity-15 pointer-events-none" :style="{ backgroundColor: getCategoryDef(item.category).color }"></div>
-                    <div class="item-icon-container flex items-center justify-center mb-1 select-none" :style="{ color: getCategoryDef(item.category).color }">
-                      <CategoryIcon class="icon-svg" :name="item.name" :category="item.category" size="64" />
-                    </div>
-                    <div class="card-text-area">
-                      <span class="item-name" v-html="highlightText(item.name, query)"></span>
-                      <span class="item-regular-tags" v-if="item.matchedAlias">{{ item.matchedAlias }}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div v-if="results.length === 0 && !shouldShowQuickAddCard(parsedQuickInput) && query.trim().length > 0 && /[A-Za-zÄÖÜäöüß]/.test(query)" class="no-results">
-                  Keine Vorschläge gefunden. Drücke Enter, um „{{ query }}“ hinzuzufügen.
+                    <CategoryIcon :name="item.name" :category="item.category" size="22" />
+                    <span class="add-suggestion-name" v-html="highlightText(item.name, query)"></span>
+                    <span v-if="getOpenItemQuantity(item) > 0" class="add-suggestion-open">{{ getOpenItemQuantity(item) }}×</span>
+                  </button>
                 </div>
               </div>
 
-              <!-- STATE A: IDLE EMPTY ("Bald wieder leer" Suggestions or Quiet Hint) -->
-              <div v-else class="rapid-idle-area">
-                <div v-if="barcodeError" class="barcode-not-found-banner">
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
-                  </svg>
-                  <span>{{ barcodeError }}</span>
-                </div>
-
-                <div
-                  v-if="visibleDueSuggestions.length > 0"
-                  class="restock-suggestions-section"
-                >
+              <!-- Idle State: Restock Suggestions ("Bald wieder leer") or Quiet Hint -->
+              <div v-if="!selectedItem && query.trim().length === 0" class="rapid-idle-area">
+                <div v-if="visibleDueSuggestions.length > 0" class="restock-suggestions-section">
                   <div class="restock-section-header">
                     <div class="restock-title-wrapper">
-                      <svg class="restock-header-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-                        <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm.5-13H11v6l5.2 3.2.8-1.3-4.5-2.7V7z"/>
-                      </svg>
                       <span class="restock-title">Bald wieder leer</span>
                       <span class="restock-count-badge">{{ visibleDueSuggestions.length }}</span>
                     </div>
                   </div>
-
                   <div class="restock-chips-slider" @touchstart.stop @touchmove.stop>
                     <div
                       v-for="sug in visibleDueSuggestions"
@@ -1790,23 +1918,19 @@ watch(() => props.editItem, (newVal) => {
                       class="restock-card"
                       :style="{ '--cat-accent': getCategoryDef(sug.category).color }"
                       @mousedown.prevent
-                      @click="restockSuggestion(sug)"
+                      @click="selectAddSuggestion({ name: sug.display_name || sug.name, category: sug.category })"
                       role="button"
                       tabindex="0"
-                      :aria-label="`${sug.display_name || sug.name} wieder auf die Liste setzen`"
                     >
                       <button
                         type="button"
                         class="restock-dismiss-btn"
                         @mousedown.prevent
                         @click.stop="dismissSuggestion(sug)"
-                        :aria-label="`${sug.display_name || sug.name} Vorschlag verwerfen`"
+                        aria-label="Vorschlag verwerfen"
                       >
-                        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
-                          <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
-                        </svg>
+                        <UiIcon name="ui-schliessen" :size="12" color="#94a3b8" />
                       </button>
-
                       <div class="restock-card-main">
                         <div class="restock-icon-wrapper" :style="{ color: getCategoryDef(sug.category).color }">
                           <CategoryIcon :name="sug.display_name || sug.name" :category="sug.category" size="26" />
@@ -1816,344 +1940,178 @@ watch(() => props.editItem, (newVal) => {
                           <span class="restock-cadence">{{ sug.cadence_text || sug.cadenceText }}</span>
                         </div>
                       </div>
-
-                      <div class="restock-add-badge">
-                        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
-                          <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
-                        </svg>
-                      </div>
                     </div>
                   </div>
                 </div>
-
                 <div v-else-if="!barcodeError" class="rapid-empty-hint">
-                  Artikel tippen – oder direkt mit Menge &amp; Notiz wie <strong>„3x Milch 1,5% !“</strong>.
+                  Artikel tippen – Kategorie, Menge, Ausprägungen &amp; Notizen erscheinen sofort.
                 </div>
               </div>
-            </div>
 
-            <!-- DOCKED ANCHORED BOTTOM SEARCH BAR (STAYS ABOVE KEYBOARD) -->
-            <div class="rapid-bottom-bar">
-              <input
-                ref="inputRef"
-                :value="query"
-                @input="handleInput($event); barcodeError = '';"
-                type="text"
-                class="modal-input rapid-bottom-input"
-                :placeholder="(rapidState.mode === 'inline_details' || rapidState.addedCount > 0) ? 'Nächster Artikel…' : 'z. B. Milch, Brot oder 2x Joghurt…'"
-                @keyup.enter="confirmSelection(false)"
-              />
-              <button
-                type="button"
-                class="rapid-done-btn"
-                :class="{ 'is-primary': rapidState.addedCount > 0 }"
-                @click="handleDone"
-              >
-                {{ rapidState.addedCount > 0 ? 'Fertig' : 'Abbrechen' }}
-              </button>
-            </div>
-          </template>
-        </div>
-
-        <!-- LONG-PRESS EXISTING ITEM: FULL DETAIL MODAL (Preserved Unchanged) -->
-        <div v-else-if="selectedItem" class="tags-step">
-          <div class="ks-sheet__handle" @touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd"></div>
-
-          <div v-if="editIncrementNotice" class="edit-increment-notice">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
-              <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
-            </svg>
-            <span>{{ editIncrementNotice }}</span>
-          </div>
-
-          <!-- Header: Icon, Name, Category Selector + Close X -->
-          <div class="modal-header modal-header--details">
-            <div class="header-content">
-              <div
-                class="item-icon-container flex items-center justify-center p-0 flex-shrink-0"
-                :style="{ color: getCategoryDef(selectedItem.category).color }"
-              >
-                <CategoryIcon
-                  :name="selectedItem.name"
-                  :category="selectedItem.category"
-                  size="56"
-                />
-              </div>
-              <div class="header-text-col">
-                <div class="detail-title-row">
-                  <h2 class="item-title">{{ selectedItem.name }}</h2>
-                  <button
-                    type="button"
-                    class="detail-close-btn"
-                    @click="handleDismiss"
-                    aria-label="Schließen"
-                  >
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
-                      <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
-                    </svg>
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  class="category-select-btn"
-                  @click="showCategorySelector = true"
-                  aria-label="Kategorie ändern"
-                >
-                  <div class="cat-pill-content">
-                    <span
-                      class="cat-dot"
-                      :style="{
-                        backgroundColor: getCategoryDef(selectedItem.category).color,
-                        boxShadow: '0 0 8px ' + getCategoryDef(selectedItem.category).color
-                      }"
-                    ></span>
-                    <span class="cat-label">{{ selectedItem.category }}</span>
+              <!-- Streamlined Item Controls (immediately available once suggestion picked or name entered) -->
+              <template v-if="selectedItem">
+                <div class="streamlined-header-row add-draft-row">
+                  <div class="streamlined-header-left">
+                    <div class="streamlined-icon-tile" :style="{ color: getCategoryDef(selectedItem.category).color }">
+                      <CategoryIcon :name="selectedItem.name" :category="selectedItem.category" size="38" />
+                    </div>
+                    <div class="streamlined-header-meta">
+                      <div class="streamlined-item-name">{{ selectedItem.name }}</div>
+                      <button
+                        type="button"
+                        class="category-select-btn"
+                        @click="showCategorySelector = true"
+                        aria-label="Kategorie ändern"
+                      >
+                        <span
+                          class="cat-dot"
+                          :style="{
+                            backgroundColor: getCategoryDef(selectedItem.category).color,
+                            boxShadow: '0 0 8px ' + getCategoryDef(selectedItem.category).color
+                          }"
+                        ></span>
+                        <span class="cat-label">{{ selectedItem.category }}</span>
+                        <UiIcon name="ui-chevron-down" :size="14" color="#cbd5e1" class="cat-chevron" />
+                      </button>
+                    </div>
                   </div>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="cat-chevron">
-                    <polyline points="6 9 12 15 18 9"></polyline>
-                  </svg>
-                </button>
-              </div>
-            </div>
-          </div>
 
-          <div class="tags-content" @touchstart.stop>
-            <!-- Dedicated Quantity Stepper Row -->
-            <div class="quantity-stepper-row">
-              <span class="quantity-stepper-label">Menge</span>
-              <div class="quantity-stepper-controls">
-                <button
-                  type="button"
-                  class="stepper-btn"
-                  :class="{ 'is-disabled': currentQuantity <= 1 }"
-                  @click="decrementQuantity"
-                  aria-label="Menge verringern"
-                >
-                  <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
-                    <path d="M19 13H5v-2h14v2z"/>
-                  </svg>
-                </button>
-                <span class="stepper-value">{{ currentQuantity }}</span>
-                <button
-                  type="button"
-                  class="stepper-btn"
-                  @click="incrementQuantity"
-                  aria-label="Menge erhöhen"
-                >
-                  <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
-                    <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
-                  </svg>
-                </button>
-              </div>
-            </div>
-
-            <!-- Optional Per-Unit Price Input -->
-            <div v-if="showPriceInput" class="price-input-card">
-              <div class="price-input-row">
-                <div class="price-input-label-group">
-                  <span class="price-input-label">Preis (pro Stück)</span>
-                  <span v-if="effectiveTotalPreview" class="price-total-hint">{{ effectiveTotalPreview }}</span>
+                  <div class="compact-header-stepper">
+                    <button
+                      type="button"
+                      class="stepper-btn"
+                      :class="{ 'is-disabled': currentQuantity <= 1 }"
+                      :disabled="currentQuantity <= 1"
+                      @mousedown.prevent
+                      @click="decrementQuantity"
+                      aria-label="Menge verringern"
+                    >
+                      <UiIcon name="ui-minus" :size="16" color="#ffffff" />
+                    </button>
+                    <span class="stepper-value">{{ currentQuantity }}</span>
+                    <button
+                      type="button"
+                      class="stepper-btn"
+                      @mousedown.prevent
+                      @click="incrementQuantity"
+                      aria-label="Menge erhöhen"
+                    >
+                      <UiIcon name="ui-plus" :size="16" color="#ffffff" />
+                    </button>
+                  </div>
                 </div>
-                <div class="price-input-box" :class="{ 'has-error': !!priceError }">
-                  <input
-                    :value="priceInput"
-                    type="text"
-                    inputmode="decimal"
-                    class="price-field"
-                    :placeholder="pricePlaceholder"
-                    aria-label="Preis pro Stück in Euro"
-                    @focus="scrollElementIntoView"
-                    @input="handlePriceInputChange"
-                    @blur="handlePriceBlur"
-                    @keyup.enter="handlePriceBlur"
+
+                <!-- Seamless DETAILS & AUSPRÄGUNGEN Card -->
+                <div class="details-card">
+                  <div class="details-card-header">
+                    <span class="details-card-title">DETAILS &amp; AUSPRÄGUNGEN</span>
+                    <button
+                      v-if="sortedDetailChips.length > 0 && hasChipOverflow"
+                      type="button"
+                      class="details-expand-link"
+                      @mousedown.prevent
+                      @click="isSliderExpanded = !isSliderExpanded"
+                    >
+                      <span>{{ isSliderExpanded ? 'Weniger' : `Alle ${sortedDetailChips.length} anzeigen` }}</span>
+                      <UiIcon :name="isSliderExpanded ? 'ui-chevron-up' : 'ui-chevron-down'" :size="14" color="#38bdf8" />
+                    </button>
+                  </div>
+
+                  <div
+                    v-if="sortedDetailChips.length > 0"
+                    ref="chipsContainerRef"
+                    class="details-chips-wrap"
+                    :class="{ 'is-collapsed': !isSliderExpanded && hasChipOverflow }"
+                    :style="(!isSliderExpanded && hasChipOverflow && collapsedChipsMaxHeight) ? { maxHeight: collapsedChipsMaxHeight } : null"
                     @touchstart.stop
-                  />
-                  <span class="price-currency-suffix">€</span>
-                  <button
-                    v-if="priceInput.trim() !== ''"
-                    type="button"
-                    class="price-clear-btn"
-                    aria-label="Eigenen Preis entfernen"
-                    @click="clearPersonalPriceField"
-                  >×</button>
-                </div>
-              </div>
-              <p v-if="priceError" class="price-error-msg">{{ priceError }}</p>
-            </div>
-
-            <!-- Compact Variant & Notes Slider -->
-            <div v-if="totalSliderPillsCount > 0" class="slider-header">
-              <span class="slider-title">Varianten &amp; Notizen</span>
-              <button
-                v-if="totalSliderPillsCount > 7"
-                type="button"
-                class="slider-expand-btn"
-                @click="isSliderExpanded = !isSliderExpanded"
-              >
-                {{ isSliderExpanded ? 'Weniger' : `+ Alle (${totalSliderPillsCount})` }}
-              </button>
-            </div>
-
-            <div
-              v-if="totalSliderPillsCount > 0"
-              class="variant-slider"
-              :class="{ 'is-expanded': isSliderExpanded }"
-              @touchstart.stop
-            >
-              <!-- 1. Remembered Custom Note Pills -->
-              <div
-                v-for="note in allCustomNotes"
-                :key="'note-' + note"
-                class="ks-chip tag-chip tag-custom-note"
-                :class="{ active: activeTags.includes(note) }"
-                :style="activeTags.includes(note) ? activeChipStyle : defaultChipStyle"
-              >
-                <button
-                  type="button"
-                  class="pill-main-btn"
-                  @click="toggleTag(note)"
-                >
-                  {{ note }}
-                </button>
-                <button
-                  type="button"
-                  class="pill-remove-btn"
-                  @click.stop="handleRemoveCustomNote(note)"
-                  aria-label="Notiz entfernen"
-                  title="Notiz entfernen"
-                >
-                  <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
-                    <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
-                  </svg>
-                </button>
-              </div>
-
-              <!-- 2. Constellations Pills -->
-              <button
-                v-for="tag in constellationPills"
-                :key="'c-' + tag"
-                type="button"
-                class="ks-chip tag-chip tag-meta"
-                :class="{ active: activeTags.includes(tag) }"
-                :style="activeTags.includes(tag) ? activeChipStyle : defaultChipStyle"
-                @click="toggleTag(tag)"
-              >
-                {{ tag }}
-              </button>
-
-              <!-- 3. Global Meta Pills (diet, brand, etc.) -->
-              <button
-                v-for="tag in metaPills"
-                :key="'m-' + tag"
-                type="button"
-                class="ks-chip tag-chip tag-meta"
-                :class="{ active: activeTags.includes(tag) }"
-                :style="activeTags.includes(tag) ? activeChipStyle : defaultChipStyle"
-                @click="toggleTag(tag)"
-              >
-                {{ tag }}
-              </button>
-            </div>
-
-            <!-- Custom Note Input -->
-            <div class="custom-note-input-row">
-              <input
-                type="text"
-                v-model="customNoteInput"
-                placeholder="Eigene Notiz hinzufügen…"
-                class="custom-note-input"
-                @focus="scrollElementIntoView"
-                @keydown.enter.prevent="handleAddCustomNote"
-              />
-              <button
-                type="button"
-                class="custom-note-add-btn"
-                :disabled="!customNoteInput.trim()"
-                @click="handleAddCustomNote"
-                aria-label="Notiz hinzufügen"
-              >
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
-                  <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
-                </svg>
-              </button>
-            </div>
-
-            <!-- 3-Column Meta-Tags Row -->
-            <div class="meta-tags-three-col">
-              <button
-                v-for="tag in ['Dringend', 'Angebot', 'Wenn\'s passt']"
-                :key="'u-' + tag"
-                type="button"
-                class="ks-chip meta-tag-col-btn"
-                :class="{ active: activeTags.includes(tag) }"
-                :style="activeTags.includes(tag) ? activeChipStyle : defaultChipStyle"
-                @click="toggleTag(tag)"
-              >
-                <svg v-if="tag === 'Dringend'" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M13.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM9.8 8.9L7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3C14.8 12 16.8 13 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6l1.8-.7"/>
-                </svg>
-                <svg v-if="tag === 'Angebot'" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M21.41 11.58l-9-9C12.05 2.22 11.55 2 11 2H4c-1.1 0-2 .9-2 2v7c0 .55.22 1.05.59 1.42l9 9c.36.36.86.58 1.41.58.55 0 1.05-.22 1.41-.59l7-7c.37-.36.59-.86.59-1.41 0-.55-.23-1.06-.59-1.42zM5.5 7C4.67 7 4 6.33 4 5.5S4.67 4 5.5 4 7 4.67 7 5.5 6.33 7 5.5 6.33 7 5.5 7z"/>
-                </svg>
-                <svg v-if="tag === 'Wenn\'s passt'" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 9h-2V7h-2v5H6v2h2v5h2v-5h2v-2zm4 5h-2v-2h2v2zm0-4h-2V7h2v6z"/>
-                </svg>
-                <span class="meta-tag-text">{{ tag }}</span>
-              </button>
-            </div>
-
-            <!-- Existing Item Status & Transfer Action Row (above footer) -->
-            <div v-if="!openedFromNewAdd" class="detail-secondary-actions-wrap">
-              <div class="detail-secondary-actions-row">
-                <button
-                  type="button"
-                  class="detail-action-btn"
-                  :class="{ 'is-unavailable-active': isSelectedUnavailable }"
-                  @click="toggleUnavailableStatus"
-                >
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
-                  </svg>
-                  <span>Ausverkauft</span>
-                </button>
-                <button
-                  type="button"
-                  class="detail-action-btn"
-                  :class="{ 'is-transfer-expanded': showTransferSelector }"
-                  @click="showTransferSelector = !showTransferSelector"
-                >
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-                    <path d="M16.01 11H4v2h12.01v3L20 12l-3.99-4z"/>
-                  </svg>
-                  <span>Verschieben</span>
-                </button>
-              </div>
-
-              <!-- Inline Compact Target List Selector -->
-              <div v-if="showTransferSelector" class="inline-transfer-picker">
-                <div v-if="otherTargetLists.length === 0" class="inline-transfer-empty">
-                  Erstelle zuerst eine zweite Liste, um Artikel zu verschieben.
-                </div>
-                <div v-else class="inline-transfer-chips" @touchstart.stop>
-                  <button
-                    v-for="tList in otherTargetLists"
-                    :key="'tr-' + tList.id"
-                    type="button"
-                    class="inline-transfer-chip"
-                    @click="selectTransferTarget(tList)"
                   >
-                    <StoreLogo :name="tList.name" :size="20" />
-                    <span class="inline-transfer-name">{{ tList.name }}</span>
-                    <span class="inline-transfer-count">{{ getListOpenCount(tList) }}</span>
+                    <div
+                      v-for="chip in sortedDetailChips"
+                      :key="'add-chip-' + chip.label"
+                      class="ks-chip tag-chip detail-chip-measure"
+                      :class="{ active: activeTags.includes(chip.label), 'tag-custom-note': chip.isCustomNote }"
+                      :style="activeTags.includes(chip.label) ? activeChipStyle : defaultChipStyle"
+                    >
+                      <button
+                        type="button"
+                        class="pill-main-btn"
+                        @mousedown.prevent
+                        @click="toggleTag(chip.label)"
+                      >
+                        {{ chip.label }}
+                      </button>
+                      <button
+                        v-if="activeTags.includes(chip.label)"
+                        type="button"
+                        class="pill-remove-btn"
+                        @mousedown.prevent
+                        @click.stop="toggleTag(chip.label)"
+                        aria-label="Auswahl entfernen"
+                      >
+                        <UiIcon name="ui-schliessen" :size="11" color="#e2e8f0" />
+                      </button>
+                      <button
+                        v-else-if="chip.isCustomNote"
+                        type="button"
+                        class="pill-remove-btn"
+                        @mousedown.prevent
+                        @click.stop="handleRemoveCustomNote(chip.label)"
+                        aria-label="Notiz löschen"
+                      >
+                        <UiIcon name="ui-schliessen" :size="11" color="#94a3b8" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Integrated Note Row -->
+                  <div class="details-note-row" :class="{ 'has-chips-above': sortedDetailChips.length > 0 }">
+                    <UiIcon name="ui-plus" :size="16" color="#38bdf8" class="details-note-plus" />
+                    <input
+                      type="text"
+                      v-model="customNoteInput"
+                      placeholder="Eigene Notiz ergänzen..."
+                      class="details-note-input"
+                      @focus="scrollElementIntoView"
+                      @keydown.enter.prevent="handleAddCustomNote"
+                    />
+                    <button
+                      type="button"
+                      class="details-note-btn"
+                      :disabled="!customNoteInput.trim()"
+                      @mousedown.prevent
+                      @click="handleAddCustomNote"
+                    >
+                      Hinzufügen
+                    </button>
+                  </div>
+                </div>
+
+                <!-- 3-Column Flag Row -->
+                <div class="meta-tags-three-col">
+                  <button
+                    v-for="tag in ['Dringend', 'Angebot', 'Wenn\'s passt']"
+                    :key="'add-flag-' + tag"
+                    type="button"
+                    class="ks-chip meta-tag-col-btn"
+                    :class="{ active: activeTags.includes(tag) }"
+                    :style="activeTags.includes(tag) ? activeChipStyle : defaultChipStyle"
+                    @mousedown.prevent
+                    @click="toggleTag(tag)"
+                  >
+                    <UiIcon
+                      :name="tag === 'Dringend' ? 'ui-dringend' : (tag === 'Angebot' ? 'ui-angebot' : 'ui-wenns-passt')"
+                      :size="16"
+                      color="#ffffff"
+                    />
+                    <span class="meta-tag-text">{{ tag }}</span>
                   </button>
                 </div>
-              </div>
+              </template>
             </div>
 
-            <!-- Two-Button Footer -->
+            <!-- Classic Two-Button Footer (Abbrechen | Hinzufügen) -->
             <div class="modal-footer-two-btn">
               <button
-                v-if="openedFromNewAdd"
                 type="button"
                 class="ks-btn-pill-secondary flex-1"
                 @click="handleCancel"
@@ -2161,21 +2119,210 @@ watch(() => props.editItem, (newVal) => {
                 Abbrechen
               </button>
               <button
-                v-else
-                type="button"
-                class="ks-btn-pill-danger flex-1"
-                @click="handleDelete"
-              >
-                Löschen
-              </button>
-              <button
                 type="button"
                 class="ks-btn-pill-primary flex-1"
-                @click="handleDone"
+                :disabled="!query.trim() && !selectedItem"
+                @click="confirmAddItem"
               >
-                Fertig
+                Hinzufügen
               </button>
             </div>
+          </template>
+        </div>
+
+        <!-- STREAMLINED EDIT ITEM MODAL -->
+        <div v-else-if="selectedItem" class="streamlined-sheet edit-mode-sheet">
+          <div class="ks-sheet__handle" @touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd"></div>
+
+          <!-- Single-Row Header Stepper (no standalone X button) -->
+          <div class="streamlined-header-row">
+            <div class="streamlined-header-left">
+              <div class="streamlined-icon-tile" :style="{ color: getCategoryDef(selectedItem.category).color }">
+                <CategoryIcon :name="selectedItem.name" :category="selectedItem.category" size="42" />
+              </div>
+              <div class="streamlined-header-meta">
+                <div v-if="isEditingName" class="inline-name-edit-wrap">
+                  <input
+                    ref="editNameInputRef"
+                    v-model="editNameInput"
+                    type="text"
+                    class="inline-name-input"
+                    @blur="commitNameEdit"
+                    @keydown.enter.prevent="commitNameEdit"
+                    @keydown.escape.prevent="isEditingName = false"
+                  />
+                </div>
+                <button
+                  v-else
+                  type="button"
+                  class="streamlined-name-btn"
+                  @click="startNameEdit"
+                  aria-label="Artikelnamen bearbeiten"
+                >
+                  <span class="streamlined-item-name">{{ selectedItem.name }}</span>
+                  <UiIcon name="ui-bearbeiten" :size="14" color="#94a3b8" class="streamlined-edit-pencil" />
+                </button>
+
+                <button
+                  type="button"
+                  class="category-select-btn"
+                  @click="showCategorySelector = true"
+                  aria-label="Kategorie ändern"
+                >
+                  <span
+                    class="cat-dot"
+                    :style="{
+                      backgroundColor: getCategoryDef(selectedItem.category).color,
+                      boxShadow: '0 0 8px ' + getCategoryDef(selectedItem.category).color
+                    }"
+                  ></span>
+                  <span class="cat-label">{{ selectedItem.category }}</span>
+                  <UiIcon name="ui-chevron-down" :size="14" color="#cbd5e1" class="cat-chevron" />
+                </button>
+              </div>
+            </div>
+
+            <div class="compact-header-stepper">
+              <button
+                type="button"
+                class="stepper-btn"
+                :class="{ 'is-disabled': currentQuantity <= 1 }"
+                :disabled="currentQuantity <= 1"
+                @click="decrementQuantity"
+                aria-label="Menge verringern"
+              >
+                <UiIcon name="ui-minus" :size="16" color="#ffffff" />
+              </button>
+              <span class="stepper-value">{{ currentQuantity }}</span>
+              <button
+                type="button"
+                class="stepper-btn"
+                @click="incrementQuantity"
+                aria-label="Menge erhöhen"
+              >
+                <UiIcon name="ui-plus" :size="16" color="#ffffff" />
+              </button>
+            </div>
+          </div>
+
+          <div class="streamlined-scroll-body" @touchstart.stop>
+            <!-- Seamless DETAILS & AUSPRÄGUNGEN Card -->
+            <div class="details-card">
+              <div class="details-card-header">
+                <span class="details-card-title">DETAILS &amp; AUSPRÄGUNGEN</span>
+                <button
+                  v-if="sortedDetailChips.length > 0 && hasChipOverflow"
+                  type="button"
+                  class="details-expand-link"
+                  @click="isSliderExpanded = !isSliderExpanded"
+                >
+                  <span>{{ isSliderExpanded ? 'Weniger' : `Alle ${sortedDetailChips.length} anzeigen` }}</span>
+                  <UiIcon :name="isSliderExpanded ? 'ui-chevron-up' : 'ui-chevron-down'" :size="14" color="#38bdf8" />
+                </button>
+              </div>
+
+              <div
+                v-if="sortedDetailChips.length > 0"
+                ref="chipsContainerRef"
+                class="details-chips-wrap"
+                :class="{ 'is-collapsed': !isSliderExpanded && hasChipOverflow }"
+                :style="(!isSliderExpanded && hasChipOverflow && collapsedChipsMaxHeight) ? { maxHeight: collapsedChipsMaxHeight } : null"
+                @touchstart.stop
+              >
+                <div
+                  v-for="chip in sortedDetailChips"
+                  :key="'edit-chip-' + chip.label"
+                  class="ks-chip tag-chip detail-chip-measure"
+                  :class="{ active: activeTags.includes(chip.label), 'tag-custom-note': chip.isCustomNote }"
+                  :style="activeTags.includes(chip.label) ? activeChipStyle : defaultChipStyle"
+                >
+                  <button
+                    type="button"
+                    class="pill-main-btn"
+                    @click="toggleTag(chip.label)"
+                  >
+                    {{ chip.label }}
+                  </button>
+                  <button
+                    v-if="activeTags.includes(chip.label)"
+                    type="button"
+                    class="pill-remove-btn"
+                    @click.stop="toggleTag(chip.label)"
+                    aria-label="Auswahl entfernen"
+                  >
+                    <UiIcon name="ui-schliessen" :size="11" color="#e2e8f0" />
+                  </button>
+                  <button
+                    v-else-if="chip.isCustomNote"
+                    type="button"
+                    class="pill-remove-btn"
+                    @click.stop="handleRemoveCustomNote(chip.label)"
+                    aria-label="Notiz löschen"
+                  >
+                    <UiIcon name="ui-schliessen" :size="11" color="#94a3b8" />
+                  </button>
+                </div>
+              </div>
+
+              <!-- Integrated Note Row -->
+              <div class="details-note-row" :class="{ 'has-chips-above': sortedDetailChips.length > 0 }">
+                <UiIcon name="ui-plus" :size="16" color="#38bdf8" class="details-note-plus" />
+                <input
+                  type="text"
+                  v-model="customNoteInput"
+                  placeholder="Eigene Notiz ergänzen..."
+                  class="details-note-input"
+                  @focus="scrollElementIntoView"
+                  @keydown.enter.prevent="handleAddCustomNote"
+                />
+                <button
+                  type="button"
+                  class="details-note-btn"
+                  :disabled="!customNoteInput.trim()"
+                  @click="handleAddCustomNote"
+                >
+                  Hinzufügen
+                </button>
+              </div>
+            </div>
+
+            <!-- 3-Column Flag Row -->
+            <div class="meta-tags-three-col">
+              <button
+                v-for="tag in ['Dringend', 'Angebot', 'Wenn\'s passt']"
+                :key="'edit-flag-' + tag"
+                type="button"
+                class="ks-chip meta-tag-col-btn"
+                :class="{ active: activeTags.includes(tag) }"
+                :style="activeTags.includes(tag) ? activeChipStyle : defaultChipStyle"
+                @click="toggleTag(tag)"
+              >
+                <UiIcon
+                  :name="tag === 'Dringend' ? 'ui-dringend' : (tag === 'Angebot' ? 'ui-angebot' : 'ui-wenns-passt')"
+                  :size="16"
+                  color="#ffffff"
+                />
+                <span class="meta-tag-text">{{ tag }}</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Classic Two-Button Footer (Löschen | Fertig) -->
+          <div class="modal-footer-two-btn">
+            <button
+              type="button"
+              class="ks-btn-pill-danger flex-1"
+              @click="handleDelete"
+            >
+              Löschen
+            </button>
+            <button
+              type="button"
+              class="ks-btn-pill-primary flex-1"
+              @click="handleDone"
+            >
+              Fertig
+            </button>
           </div>
         </div>
 
@@ -3533,5 +3680,344 @@ watch(() => props.editItem, (newVal) => {
 
 .rapid-done-btn:active {
   transform: scale(0.96);
+}
+
+/* =========================================================
+   STREAMLINED EDIT & ADD MODAL STYLES
+   ========================================================= */
+.streamlined-sheet {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 12px;
+}
+
+.streamlined-scroll-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-right: 2px;
+}
+
+.streamlined-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+}
+
+.streamlined-header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.streamlined-icon-tile {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.streamlined-header-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.streamlined-name-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  text-align: left;
+  cursor: pointer;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.streamlined-item-name {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.22;
+  color: #f8fafc;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.streamlined-edit-pencil {
+  opacity: 0.72;
+  flex-shrink: 0;
+}
+
+.inline-name-edit-wrap {
+  width: 100%;
+}
+
+.inline-name-input {
+  width: 100%;
+  background: rgba(30, 41, 59, 0.95);
+  border: 1px solid #38bdf8;
+  border-radius: 10px;
+  padding: 6px 10px;
+  color: #f8fafc;
+  font-size: 16px;
+  font-weight: 700;
+  outline: none;
+}
+
+.compact-header-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(30, 41, 59, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 14px;
+  padding: 4px;
+  flex-shrink: 0;
+}
+
+.compact-header-stepper .stepper-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: none;
+  background: rgba(51, 65, 85, 0.85);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.12s ease, opacity 0.15s ease;
+}
+
+.compact-header-stepper .stepper-btn:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.compact-header-stepper .stepper-btn.is-disabled,
+.compact-header-stepper .stepper-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.compact-header-stepper .stepper-value {
+  min-width: 24px;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+/* Seamless DETAILS & AUSPRÄGUNGEN Card */
+.details-card {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 18px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.details-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.details-card-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+
+.details-expand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: none;
+  padding: 2px 0;
+  color: #38bdf8;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.details-chips-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.details-chips-wrap.is-collapsed {
+  overflow: hidden;
+}
+
+.details-note-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.details-note-row.has-chips-above {
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
+  padding-top: 10px;
+}
+
+.details-note-plus {
+  flex-shrink: 0;
+}
+
+.details-note-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #f8fafc;
+  font-size: 14px;
+  padding: 6px 0;
+}
+
+.details-note-input::placeholder {
+  color: #64748b;
+}
+
+.details-note-btn {
+  padding: 7px 12px;
+  border-radius: 9999px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(56, 189, 248, 0.16);
+  color: #bae6fd;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.details-note-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Add Modal Search Header & Suggestions */
+.add-search-header {
+  padding-bottom: 2px;
+}
+
+.add-search-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 14px;
+  padding: 10px 12px;
+}
+
+.add-search-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #f8fafc;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.add-search-input::placeholder {
+  color: #64748b;
+}
+
+.add-search-clear-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  border: none;
+  background: rgba(71, 85, 105, 0.5);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.add-suggestions-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.add-suggestions-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.add-suggestion-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 9999px;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.add-suggestion-pill.is-already-open {
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.add-suggestion-open {
+  font-size: 11px;
+  font-weight: 700;
+  color: #38bdf8;
+}
+
+@media (max-width: 380px) {
+  .streamlined-icon-tile {
+    width: 44px;
+    height: 44px;
+  }
+  .streamlined-item-name {
+    font-size: 16px;
+  }
+  .compact-header-stepper .stepper-btn {
+    width: 30px;
+    height: 30px;
+  }
 }
 </style>
