@@ -1,17 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-ananas" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FACC15" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Pineapple body with diamond crosshatch and crown leaves -->
-  <ellipse cx="12" cy="14.5" rx="6" ry="7.5" fill="#FACC15" fill-opacity="0.14"/>
-  <ellipse cx="12" cy="14.5" rx="6" ry="7.5" fill="none" stroke="#FACC15" filter="url(#glow-ananas)" stroke-width="2"/>
-  <!-- Diamond skin pattern -->
-  <line x1="8" y1="9" x2="16" y2="19" stroke="#FACC15" stroke-width="1.3"/>
-  <line x1="16" y1="9" x2="8" y2="19" stroke="#FACC15" stroke-width="1.3"/>
-  <line x1="6.5" y1="13" x2="14" y2="21.5" stroke="#FACC15" stroke-width="1.3"/>
-  <line x1="17.5" y1="13" x2="10" y2="21.5" stroke="#FACC15" stroke-width="1.3"/>
-  <!-- Crown of spiky leaves -->
-  <path d="M12 7V1.5m0 5.5L8.5 2m3.5 5L15.5 2M9 7L6 4m9 3l3-3" stroke="#FACC15" stroke-width="2" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M32 23 L17.5 12.5 L25.5 22.5 Z" fill="#4B855E"/><path d="M32 23 L46.5 12.5 L38.5 22.5 Z" fill="#3C6E4D"/><path d="M32 7 L26.2 23.5 L32 23.5 Z" fill="#7EC28E"/><path d="M32 7 L37.8 23.5 L32 23.5 Z" fill="#5B9E6E"/><path d="M32 24.5 L20 19.5 L24 27 Z" fill="#68A67D"/><path d="M32 24.5 L44 19.5 L40 27 Z" fill="#4B855E"/><path d="M32 22.5 C22 22.5 16.5 29.5 16.5 39.5 C16.5 49.5 22.2 56.5 32 56.5 Z" fill="#F0BF46"/><path d="M32 22.5 C42 22.5 47.5 29.5 47.5 39.5 C47.5 49.5 41.8 56.5 32 56.5 Z" fill="#D99B26"/><polygon points="24.5,27.5 28.5,31.5 24.5,35.5 20.5,31.5" fill="#F7DA78" fill-opacity="0.72"/><polygon points="32,33.5 36,37.5 32,41.5 28,37.5" fill="#F7DA78" fill-opacity="0.58"/><polygon points="39.5,27.5 43.5,31.5 39.5,35.5 35.5,31.5" fill="#B57B14" fill-opacity="0.55"/><polygon points="24.5,39.5 28.5,43.5 24.5,47.5 20.5,43.5" fill="#F7DA78" fill-opacity="0.65"/><polygon points="39.5,39.5 43.5,43.5 39.5,47.5 35.5,43.5" fill="#B57B14" fill-opacity="0.6"/><polygon points="32,45.5 36,49.5 32,53.5 28,49.5" fill="#B57B14" fill-opacity="0.45"/><path d="M20.5 31.5 L28.5 31.5 M35.5 31.5 L43.5 31.5 M28 37.5 L36 37.5 M20.5 43.5 L28.5 43.5 M35.5 43.5 L43.5 43.5" stroke="#8F5D0B" stroke-opacity="0.28" stroke-width="1.3" stroke-linecap="round"/></svg>

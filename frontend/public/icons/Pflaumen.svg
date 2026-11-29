@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-pflaumen" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#8B5CF6" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Tapered oval purple plum (Zwetschge) with stem and leaf -->
-  <ellipse cx="12" cy="14" rx="6" ry="7.5" fill="#8B5CF6" fill-opacity="0.14"/>
-  <ellipse cx="12" cy="14" rx="6" ry="7.5" fill="none" stroke="#8B5CF6" filter="url(#glow-pflaumen)" stroke-width="2"/>
-  <path d="M12 6.5c0 3.5.5 8 0 15" stroke="#8B5CF6" stroke-width="1.6" stroke-linecap="round"/>
-  <!-- Plum stem & leaf -->
-  <path d="M12 6.5V3 M12 4.5c1.5-1.5 3.5-1 4 .5-1 1-2.5 1-4-.5z" stroke="#8B5CF6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M30.8 9.5 L33.2 9.5 L33 16.5 L31 16.5 Z" fill="#7A4F30"/><path d="M32.8 14.5 C37 8.8 46.5 9.2 49 14 C44.5 18.8 37.2 18.5 32.8 14.5 Z" fill="#68A67D"/><path d="M32.8 14.5 C39 14.3 44.2 14.2 49 14 C44.5 18.8 37.2 18.5 32.8 14.5 Z" fill="#4B855E"/><path d="M32 16 C21.2 16 14 24.8 14 36.2 C14 47.5 21.5 56.5 32 56.5 Z" fill="#784B8C"/><path d="M32 16 C42.8 16 50 24.8 50 36.2 C50 47.5 42.5 56.5 32 56.5 Z" fill="#58326B"/><path d="M32 18.2 C28.6 28 28.6 44.5 32 54.8" fill="none" stroke="#361A45" stroke-opacity="0.52" stroke-width="2" stroke-linecap="round"/><path d="M22.5 22 C18.2 26.2 17 34.5 19.2 42.5 C21.4 36.5 22.8 29.2 24.8 22.2 Z" fill="#B590C9" fill-opacity="0.55"/></svg>

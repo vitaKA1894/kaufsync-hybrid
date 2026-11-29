@@ -2444,7 +2444,8 @@ watch(() => props.editItem, (newVal) => {
 .grid-card:hover { background: #334155 !important; }
 
 .icon-svg { display: flex; align-items: center; justify-content: center; }
-.icon-svg :deep(svg) { width: 55px; height: 55px; }
+.icon-svg :deep(svg),
+.icon-svg :deep(img) { width: 55px !important; height: 55px !important; }
 
 .card-text-area {
   display: flex; flex-direction: column;

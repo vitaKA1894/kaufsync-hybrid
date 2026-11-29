@@ -1,18 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-orange" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FB923C" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Round orange with dimpled peel texture & leaf on top -->
-  <circle cx="12" cy="13" r="8" fill="#FB923C" fill-opacity="0.14"/>
-  <circle cx="12" cy="13" r="8" fill="none" stroke="#FB923C" filter="url(#glow-orange)" stroke-width="2"/>
-  <!-- Leaf & stem on top -->
-  <path d="M12 5V2.5" stroke="#22C55E" stroke-width="2" stroke-linecap="round"/>
-  <path d="M12 3.5c2-2 4-1 4 0s-2 2-4 0z" fill="#22C55E" fill-opacity="0.3"/>
-  <!-- Peel pore texture dots -->
-  <circle cx="8" cy="11" r="0.7" fill="#FB923C" fill-opacity="0.35"/>
-  <circle cx="15" cy="12" r="0.7" fill="#FB923C" fill-opacity="0.35"/>
-  <circle cx="11" cy="16" r="0.7" fill="#FB923C" fill-opacity="0.35"/>
-  <circle cx="14" cy="16" r="0.7" fill="#FB923C" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M30.8 10.5 L33.2 10.5 L33 17 L31 17 Z" fill="#7A4F30"/><path d="M32.8 15.5 C36.8 9.5 46.8 9.2 49.8 14 C45.2 19 37.5 19.2 32.8 15.5 Z" fill="#68A67D"/><path d="M32.8 15.5 C39 15 44.5 14.5 49.8 14 C45.2 19 37.5 19.2 32.8 15.5 Z" fill="#4B855E"/><path d="M32 16.5 C21 16.5 12 25.5 12 36.5 C12 47.5 21 56.5 32 56.5 Z" fill="#F29032"/><path d="M32 16.5 C43 16.5 52 25.5 52 36.5 C52 47.5 43 56.5 32 56.5 Z" fill="#DC741D"/><path d="M22.5 21.5 C17.5 25 15.5 31.8 17 38.2 C19.5 33 21.8 27 25 21.8 Z" fill="#F9BE72" fill-opacity="0.58"/><circle cx="39.5" cy="28" r="1.3" fill="#B5560F" fill-opacity="0.55"/><circle cx="44" cy="34.5" r="1.4" fill="#B5560F" fill-opacity="0.5"/><circle cx="40.5" cy="42" r="1.3" fill="#B5560F" fill-opacity="0.5"/><circle cx="45.5" cy="40" r="1.1" fill="#B5560F" fill-opacity="0.45"/><path d="M28 17.2 L32 15.6 L36 17.2 L33.5 19.2 L32 18 L30.5 19.2 Z" fill="#4B855E"/></svg>

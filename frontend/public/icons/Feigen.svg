@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-feigen" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#A855F7" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Teardrop fig cut open showing seeded interior -->
-  <path d="M12 3c-1.5 2-4 5-4 9 0 5 3.5 8 8 8s8-3 8-8c0-4-2.5-7-4-9V3z" fill="#A855F7" fill-opacity="0.14"/>
-  <path d="M12 3c-1.5 2-4 5-4 9 0 5 3.5 8 8 8s8-3 8-8c0-4-2.5-7-4-9V3z" fill="none" stroke="#A855F7" filter="url(#glow-feigen)" stroke-width="2"/>
-  <!-- Seed core -->
-  <circle cx="14" cy="14" r="3.2" fill="#A855F7" fill-opacity="0.14"/>
-  <circle cx="13" cy="13.5" r="0.6" fill="#A855F7" fill-opacity="0.35"/>
-  <circle cx="15" cy="14.5" r="0.6" fill="#A855F7" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M23.5 10.5 C25 10.5 26 14 28.5 18.8 C32.8 25 38 30.2 38 38.5 C38 47.2 31.6 52.8 23.5 52.8 C15.4 52.8 9 47.2 9 38.5 C9 30.2 14.2 25 18.5 18.8 C21 14 22 10.5 23.5 10.5 Z" fill="#683D73"/><path d="M23.5 10.5 C22 10.5 21 14 18.5 18.8 C14.2 25 9 30.2 9 38.5 C9 47.2 15.4 52.8 23.5 52.8 Z" fill="#7C4B88"/><path d="M16.5 31.5 C13.8 35 13.5 41 16 45.8 C17.5 41.5 18.2 36.2 19 31.5 Z" fill="#A674B3" fill-opacity="0.45"/><ellipse cx="40.5" cy="41.5" rx="14.5" ry="15" fill="#0B1120" fill-opacity="0.24"/><path d="M41.5 21 C43 21 44.2 24.2 46.2 27.8 C50 32.5 54.5 36.8 54.5 43.2 C54.5 50.8 48.8 55.8 41.5 55.8 C34.2 55.8 28.5 50.8 28.5 43.2 C28.5 36.8 33 32.5 36.8 27.8 C38.8 24.2 40 21 41.5 21 Z" fill="#5A3163"/><path d="M41.5 24.2 C42.8 24.2 43.8 26.8 45.2 29.6 C48.2 33.4 51.8 37 51.8 42.8 C51.8 48.8 47.2 53 41.5 53 C35.8 53 31.2 48.8 31.2 42.8 C31.2 37 34.8 33.4 37.8 29.6 C39.2 26.8 40.2 24.2 41.5 24.2 Z" fill="#F2E4CE"/><path d="M41.5 28.5 C44.5 32.5 49 36.5 49 42.5 C49 47.2 45.6 50.2 41.5 50.2 C37.4 50.2 34 47.2 34 42.5 C34 36.5 38.5 32.5 41.5 28.5 Z" fill="#DF5F6E"/><path d="M41.5 28.5 C44.5 32.5 49 36.5 49 42.5 C49 47.2 45.6 50.2 41.5 50.2 Z" fill="#C94B5A"/><circle cx="38.5" cy="40.5" r="1.1" fill="#FCE5B8"/><circle cx="44.2" cy="40.5" r="1.1" fill="#FCE5B8"/><circle cx="41.5" cy="44.8" r="1.1" fill="#FCE5B8"/><circle cx="38.8" cy="46.5" r="1" fill="#FCE5B8"/><circle cx="44" cy="46.5" r="1" fill="#FCE5B8"/></svg>

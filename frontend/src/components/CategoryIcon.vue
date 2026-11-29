@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { resolveItemIcon, isLetterIcon } from '../utils/iconResolver.js';
+import { resolveItemIcon } from '../utils/iconResolver.js';
 
 const props = defineProps({
   name: {
@@ -50,10 +50,6 @@ const currentImageSrc = computed(() => {
   return resolveItemIcon(props.name, props.category);
 });
 
-const isLetterFallback = computed(() => {
-  return isLetterIcon(currentImageSrc.value);
-});
-
 const onImageError = () => {
   hasError.value = true;
 };
@@ -84,28 +80,7 @@ const onImageError = () => {
       {{ name.charAt(0).toUpperCase() }}
     </div>
 
-    <!-- Letter initial SVG fallback (/icons/letters/{letter}.svg) -->
-    <div
-      v-else-if="name && isLetterFallback"
-      class="item-icon-svg"
-      :class="categoryClass"
-      :style="{
-        '--icon-src': `url(${currentImageSrc})`,
-        'background-color': color && color !== 'currentColor' ? color : 'currentColor',
-        width: !isNaN(size) ? `${size}px` : size,
-        height: !isNaN(size) ? `${size}px` : size
-      }"
-      :title="name"
-    >
-      <img
-        :src="currentImageSrc"
-        @error="onImageError"
-        style="display: none;"
-        alt=""
-      />
-    </div>
-
-    <!-- Standard: All food & grocery items render full-color vector glow SVGs -->
+    <!-- All food, paper-cut alphabet fallback & general SVGs render in their original multi-color palette -->
     <img
       v-else-if="name && currentImageSrc"
       class="item-icon-natural"
@@ -132,27 +107,4 @@ const onImageError = () => {
   transition: transform 0.15s ease;
   user-select: none;
 }
-
-.item-icon-svg {
-  display: inline-block;
-  mask-image: var(--icon-src);
-  -webkit-mask-image: var(--icon-src);
-  mask-size: contain;
-  -webkit-mask-size: contain;
-  mask-repeat: no-repeat;
-  -webkit-mask-repeat: no-repeat;
-  mask-position: center;
-  -webkit-mask-position: center;
-  filter: drop-shadow(0 0 1px currentColor);
-}
-
-/* Fallback Classes in case color prop isn't passed down - they align with ListView colors */
-.cat-obst-gemuese { color: #86efac; }
-.cat-brot-backwaren { color: #fef08a; }
-.cat-fleisch-fisch { color: #fca5a5; }
-.cat-milch-tiefkuehl { color: #93c5fd; }
-.cat-vorratskammer { color: #fdba74; }
-.cat-getraenke-genuss { color: #a5b4fc; }
-.cat-drogerie-haushalt { color: #5eead4; }
-.cat-sonstiges { color: #d8b4fe; }
 </style>

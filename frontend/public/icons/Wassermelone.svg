@@ -1,16 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-wassermelone" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#EF4444" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Watermelon slice with thick dark rind and black seeds -->
-  <path d="M3 10c0 6 4.5 11 9 11s9-5 9-11H3z" fill="#EF4444" fill-opacity="0.14"/>
-  <path d="M3 10c0 6 4.5 11 9 11s9-5 9-11H3z" fill="none" stroke="#EF4444" filter="url(#glow-wassermelone)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- Rind white inner line -->
-  <path d="M5 11.5c.5 4 3.5 7.5 7 7.5s6.5-3.5 7-7.5" fill="none" stroke="#EF4444" stroke-width="1.8" stroke-dasharray="2 2"/>
-  <!-- Black watermelon seeds -->
-  <circle cx="8" cy="13" r="1" fill="#EF4444" fill-opacity="0.35"/>
-  <circle cx="12" cy="15.5" r="1" fill="#EF4444" fill-opacity="0.35"/>
-  <circle cx="16" cy="13" r="1" fill="#EF4444" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><g transform="rotate(-12 32 34)"><path d="M7.5 42.5 C17.5 54.5 46.5 54.5 56.5 42.5 L52 38.2 C43.5 47.5 20.5 47.5 12 38.2 Z" fill="#3E7852"/><path d="M10.5 39.5 C19.5 50 44.5 50 53.5 39.5 L50.5 36.5 C42.5 45.2 21.5 45.2 13.5 36.5 Z" fill="#C7E0B0"/><path d="M32 10 L12.5 37.5 C21 45.8 43 45.8 51.5 37.5 Z" fill="#E85862"/><path d="M32 10 L51.5 37.5 C43 45.8 36 44.8 32 44.8 Z" fill="#D1434E"/><path d="M32 21.5 C33.5 24 33.4 26 32 26 C30.6 26 30.5 24 32 21.5 Z" fill="#2A2024"/><path d="M24.2 31 C25.7 33.5 25.6 35.5 24.2 35.5 C22.8 35.5 22.7 33.5 24.2 31 Z" fill="#2A2024"/><path d="M32 33 C33.5 35.5 33.4 37.5 32 37.5 C30.6 37.5 30.5 35.5 32 33 Z" fill="#2A2024"/><path d="M39.8 31 C41.3 33.5 41.2 35.5 39.8 35.5 C38.4 35.5 38.3 33.5 39.8 31 Z" fill="#2A2024"/></g></svg>

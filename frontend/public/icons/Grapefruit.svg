@@ -1,16 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-grapefruit" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#F43F5E" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Halved grapefruit showing bold ruby segments and thick white rind -->
-  <circle cx="12" cy="12" r="8.5" fill="#F43F5E" fill-opacity="0.14"/>
-  <circle cx="12" cy="12" r="8.5" fill="none" stroke="#F43F5E" filter="url(#glow-grapefruit)" stroke-width="2.5"/>
-  <circle cx="12" cy="12" r="6" fill="#F43F5E" fill-opacity="0.14"/>
-  <!-- Big segment dividers -->
-  <line x1="12" y1="6" x2="12" y2="18" stroke="#F43F5E" stroke-width="1.8"/>
-  <line x1="6" y1="12" x2="18" y2="12" stroke="#F43F5E" stroke-width="1.8"/>
-  <line x1="7.8" y1="7.8" x2="16.2" y2="16.2" stroke="#F43F5E" stroke-width="1.8"/>
-  <line x1="7.8" y1="16.2" x2="16.2" y2="7.8" stroke="#F43F5E" stroke-width="1.8"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="24" fill="#F09C56"/><path d="M32 8 A24 24 0 0 1 32 56 Z" fill="#E07D42"/><circle cx="32" cy="32" r="20.2" fill="#F5ECD8"/><path d="M30.8 29.8 L30.8 14 A18 18 0 0 0 18.8 19.2 Z" fill="#E86472"/><path d="M33.2 29.8 L45.2 19.2 A18 18 0 0 0 33.2 14 Z" fill="#D94E5E"/><path d="M29.8 30.8 L17.6 21.4 A18 18 0 0 0 14 30.8 Z" fill="#EF7682"/><path d="M34.2 30.8 L50 30.8 A18 18 0 0 0 46.4 21.4 Z" fill="#CF4555"/><path d="M29.8 33.2 L14 33.2 A18 18 0 0 0 17.6 42.6 Z" fill="#E86472"/><path d="M34.2 33.2 L46.4 42.6 A18 18 0 0 0 50 33.2 Z" fill="#C43D4D"/><path d="M30.8 34.2 L18.8 44.8 A18 18 0 0 0 30.8 50 Z" fill="#DF5665"/><path d="M33.2 34.2 L33.2 50 A18 18 0 0 0 45.2 44.8 Z" fill="#BD3848"/><circle cx="32" cy="32" r="2.6" fill="#F5ECD8"/></svg>

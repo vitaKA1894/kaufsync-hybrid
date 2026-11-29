@@ -4589,9 +4589,10 @@ onUnmounted(() => {
   margin-bottom: 2px;
 }
 
-.grid-card.is-unavailable .icon-svg :deep(svg) {
-  width: 42px;
-  height: 42px;
+.grid-card.is-unavailable .icon-svg :deep(svg),
+.grid-card.is-unavailable .icon-svg :deep(img) {
+  width: 42px !important;
+  height: 42px !important;
 }
 
 .row-item-card.is-unavailable {

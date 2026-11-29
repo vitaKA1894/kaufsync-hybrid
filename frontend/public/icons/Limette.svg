@@ -1,17 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-limette" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#84CC16" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Round lime wedge slice with visible spoke segments -->
-  <circle cx="12" cy="12" r="8" fill="#84CC16" fill-opacity="0.14"/>
-  <circle cx="12" cy="12" r="8" fill="none" stroke="#84CC16" filter="url(#glow-limette)" stroke-width="2"/>
-  <circle cx="12" cy="12" r="6" fill="none" stroke="#84CC16" stroke-width="1.5" stroke-dasharray="2 1.5"/>
-  <!-- Radiating segments -->
-  <line x1="12" y1="6" x2="12" y2="18" stroke="#84CC16" stroke-width="1.5"/>
-  <line x1="6" y1="12" x2="18" y2="12" stroke="#84CC16" stroke-width="1.5"/>
-  <line x1="7.8" y1="7.8" x2="16.2" y2="16.2" stroke="#84CC16" stroke-width="1.5"/>
-  <line x1="7.8" y1="16.2" x2="16.2" y2="7.8" stroke="#84CC16" stroke-width="1.5"/>
-  <circle cx="12" cy="12" r="1.5" fill="#84CC16" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M27.5 15.5 C31.5 9.2 41 9 43.8 13.8 C39.8 18.2 32.5 19 27.5 15.5 Z" fill="#4B855E"/><g transform="rotate(-24 26 30)"><path d="M9.5 30 C9.5 28 11.8 27 13.2 25.4 C16.5 20.6 21 18 26 18 C31 18 35.5 20.6 38.8 25.4 C40.2 27 42.5 28 42.5 30 C42.5 32 40.2 33 38.8 34.6 C35.5 39.4 31 42 26 42 C21 42 16.5 39.4 13.2 34.6 C11.8 33 9.5 32 9.5 30 Z" fill="#77BD4E"/><path d="M13.2 34.6 C16.5 39.4 21 42 26 42 C31 42 35.5 39.4 38.8 34.6 C32.5 37.8 19.5 37.8 13.2 34.6 Z" fill="#5B9E38"/><path d="M18 23.5 C22.2 21.5 27.5 21.5 31.8 23.2" fill="none" stroke="#B5E38A" stroke-width="2.2" stroke-linecap="round" stroke-opacity="0.7"/></g><path d="M24.5 41.5 L56.5 41.5 A16 16 0 0 1 24.5 41.5 Z" transform="rotate(14 40 44)" fill="#0B1120" fill-opacity="0.24"/><g transform="rotate(14 41 43)"><path d="M25.5 40.5 L56.5 40.5 A15.5 15.5 0 0 1 25.5 40.5 Z" fill="#5B9E38"/><path d="M28.2 40.5 L53.8 40.5 A12.8 12.8 0 0 1 28.2 40.5 Z" fill="#EFF4DC"/><path d="M40 42 L30.2 42 A10.8 10.8 0 0 0 34.2 49.4 Z" fill="#92D160"/><path d="M40.5 42.5 L35.2 50.2 A10.8 10.8 0 0 0 40.5 51.4 Z" fill="#82C450"/><path d="M41.5 42.5 L41.5 51.4 A10.8 10.8 0 0 0 46.8 50.2 Z" fill="#77B846"/><path d="M42 42 L47.8 49.4 A10.8 10.8 0 0 0 51.8 42 Z" fill="#6AA83B"/></g></svg>

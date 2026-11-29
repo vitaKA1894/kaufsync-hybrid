@@ -363,7 +363,12 @@ const AVAILABLE_ICONS = [
   "Zwiebeln.svg"
 ];
 
-const AVAILABLE_LETTERS = new Set(["a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","w","x","y","z"]);
+const AVAILABLE_LETTERS = new Set(["a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","w","x","y","z","ae","oe","ue"]);
+const UMLAUT_LETTER_MAP = {
+  ä: 'ae',
+  ö: 'oe',
+  ü: 'ue'
+};
 
 // Pre-indexed Map: lowercase & normalized icon name -> exact filename
 const iconMap = new Map();
@@ -474,13 +479,18 @@ function _doResolve(rawName, category) {
     }
   }
 
-  // 6. Letter fallback (/icons/letters/{letter}.svg)
+  // 6. Letter fallback (/icons/letters/{letter}.svg, including Ä/Ö/Ü -> ae/oe/ue)
+  const rawFirstChar = lower.charAt(0);
+  if (UMLAUT_LETTER_MAP[rawFirstChar]) {
+    return '/icons/letters/' + UMLAUT_LETTER_MAP[rawFirstChar] + '.svg';
+  }
   const firstChar = norm.charAt(0);
   if (AVAILABLE_LETTERS.has(firstChar)) {
     return '/icons/letters/' + firstChar + '.svg';
   }
 
-  return '';
+  // 7. Fallback for non-letter symbols/digits
+  return '/icons/Allgemein.svg';
 }
 
 export function isLetterIcon(src) {

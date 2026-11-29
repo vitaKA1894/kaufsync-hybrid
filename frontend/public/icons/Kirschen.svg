@@ -1,16 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-kirschen" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#E11D48" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Pair of cherries connected at the top by a double stem and leaf -->
-  <circle cx="7.5" cy="16.5" r="4.5" fill="#E11D48" fill-opacity="0.14"/>
-  <circle cx="7.5" cy="16.5" r="4.5" fill="none" stroke="#E11D48" filter="url(#glow-kirschen)" stroke-width="2"/>
-  <circle cx="16.5" cy="15.5" r="4.5" fill="#E11D48" fill-opacity="0.14"/>
-  <circle cx="16.5" cy="15.5" r="4.5" fill="none" stroke="#E11D48" stroke-width="2"/>
-  <!-- Stems joining at top -->
-  <path d="M7.5 12C9 7 13 4 15 3m1.5 8C16 8 14 5 15 3" stroke="#15803D" stroke-width="2" stroke-linecap="round"/>
-  <!-- Cherry leaf -->
-  <path d="M15 3c2-1 4 0 4 1s-2 2-4-1z" fill="#E11D48" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M21 37 C23.5 25 30 15.5 37.5 10.5" fill="none" stroke="#68A67D" stroke-width="3" stroke-linecap="round"/><path d="M44 39 C44 27 42 17.5 37.5 10.5" fill="none" stroke="#4B855E" stroke-width="3" stroke-linecap="round"/><path d="M37 11.5 C42 8 51.5 9.5 53.5 15.2 C48.2 18.8 40.8 17.2 37 11.5 Z" fill="#68A67D"/><path d="M37 11.5 C43.5 12.8 48.5 14 53.5 15.2 C48.2 18.8 40.8 17.2 37 11.5 Z" fill="#4B855E"/><path d="M21.5 33 C14 33 9.5 38.5 9.5 45 C9.5 51.8 14.8 56.5 21.5 56.5 Z" fill="#D43B4E"/><path d="M21.5 33 C29 33 33.5 38.5 33.5 45 C33.5 51.8 28.2 56.5 21.5 56.5 Z" fill="#B3293B"/><path d="M15.8 38.2 C13.6 40.4 13.2 44.2 14.8 47.2 C16.2 44.2 17 41 18 38 Z" fill="#F07887" fill-opacity="0.6"/><circle cx="43.5" cy="46.5" r="11.5" fill="#0B1120" fill-opacity="0.22"/><path d="M43.5 34.5 C36.2 34.5 32 39.8 32 46 C32 52.4 37.2 56.8 43.5 56.8 Z" fill="#C43143"/><path d="M43.5 34.5 C50.8 34.5 55 39.8 55 46 C55 52.4 49.8 56.8 43.5 56.8 Z" fill="#9E2131"/><path d="M38.2 39.5 C36.2 41.6 35.8 45.2 37.2 48 C38.5 45.2 39.2 42.2 40.2 39.4 Z" fill="#EB6C7B" fill-opacity="0.55"/></svg>
