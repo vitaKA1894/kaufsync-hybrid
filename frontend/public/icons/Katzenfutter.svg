@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-katzenfutter" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#F97316" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Cat food can with cute cat silhouette / fish -->
-  <rect x="6" y="6" width="12" height="14" rx="2" fill="#F97316" fill-opacity="0.14"/>
-  <rect x="6" y="6" width="12" height="14" rx="2" fill="none" stroke="#F97316" filter="url(#glow-katzenfutter)" stroke-width="2"/>
-  <ellipse cx="12" cy="6" rx="6" ry="1.5" fill="#F97316" fill-opacity="0.14" stroke="#F97316" stroke-width="1.5"/>
-  <!-- Cat head silhouette -->
-  <path d="M9 16l-1-4 3 2 1-0.5 1 0.5 3-2-1 4a3 3 0 0 1-6 0z" fill="#F97316" fill-opacity="0.35" stroke="#F97316" stroke-width="1.3" stroke-linejoin="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M15 15 L49 15 L49 52.5 C49 55.5 41.4 57.5 32 57.5 C22.6 57.5 15 55.5 15 52.5 Z" fill="#B5C4D4"/><path d="M32 15 L49 15 L49 52.5 C49 55.5 41.4 57.5 32 57.5 Z" fill="#8FA3B8"/><path d="M15 21.5 C22 23.5 42 23.5 49 21.5 L49 50 C42 52 22 52 15 50 Z" fill="#9B63B8"/><path d="M32 22.5 C39 22.5 44.5 22.2 49 21.5 L49 50 C44.5 51.2 39 51.5 32 51.5 Z" fill="#7D4999"/><path d="M23.5 31 L27.5 34.5 C29 33.8 35 33.8 36.5 34.5 L40.5 31 L40.5 40 C40.5 44.2 36.8 46.8 32 46.8 C27.2 46.8 23.5 44.2 23.5 40 Z" fill="#FAF6EB"/><circle cx="28.8" cy="39.5" r="1.4" fill="#3B2447"/><circle cx="35.2" cy="39.5" r="1.4" fill="#3B2447"/><polygon points="32,41.2 33.5,42.8 30.5,42.8" fill="#E36275"/><ellipse cx="32" cy="15" rx="17" ry="4.8" fill="#E2EBF2"/><ellipse cx="32" cy="15" rx="13.5" ry="3.2" fill="#B5C4D4"/><path d="M33.5 14.2 C35.5 10.6 41.5 10.4 42 13.4 C42.4 15.8 37.8 16.5 35 15.4 Z" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round"/><circle cx="32" cy="14.8" r="1.4" fill="#475569"/></svg>

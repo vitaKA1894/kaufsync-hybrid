@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-strohhalme" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#38BDF8" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Drinking glass with two striped bendy straws -->
-  <path d="M6 10h12l-1.5 11h-9L6 10z" fill="#EC4899" fill-opacity="0.2"/>
-  <path d="M6 10h12l-1.5 11h-9L6 10z" fill="none" stroke="#EC4899" filter="url(#glow-strohhalme)" stroke-width="2"/>
-  <!-- Bendy straws -->
-  <path d="M9 10L11 4l4-2" fill="none" stroke="#EC4899" stroke-width="2.2" stroke-linecap="round"/>
-  <path d="M13 10L14 3l4-1" fill="none" stroke="#EC4899" stroke-width="2.2" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M12.5 17.5 L22.5 11.5 L25.5 55.5 L20 56 L17.5 19.5 L10 23.5 Z" fill="#E35865"/><path d="M18.2 26 L23.4 25.6 M19 36 L24.2 35.6 M19.8 46 L25 45.6" stroke="#FAF6EB" stroke-width="2.6"/><path d="M29.5 16.5 L32 8.5 L42.5 12 L41 16.5 L34.8 14.5 L34.8 56 L29.5 56 Z" fill="#F2BE36"/><path d="M29.5 25 L34.8 25 M29.5 35 L34.8 35 M29.5 45 L34.8 45" stroke="#FAF6EB" stroke-width="2.6"/><path d="M51.5 17.5 L41.5 11.5 L38.5 55.5 L44 56 L46.5 19.5 L54 23.5 Z" fill="#3B9EE0"/><path d="M45.8 26 L40.6 25.6 M45 36 L39.8 35.6 M44.2 46 L39 45.6" stroke="#FAF6EB" stroke-width="2.6"/></svg>

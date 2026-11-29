@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-shampoo" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#06B6D4" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Shampoo bottle with lather bubbles -->
-  <rect x="7" y="7" width="10" height="14" rx="2" fill="#06B6D4" fill-opacity="0.14"/>
-  <rect x="7" y="7" width="10" height="14" rx="2" fill="none" stroke="#06B6D4" filter="url(#glow-shampoo)" stroke-width="2"/>
-  <rect x="9.5" y="3" width="5" height="4" rx="1" fill="#06B6D4" fill-opacity="0.14" stroke="#06B6D4" stroke-width="1.8"/>
-  <rect x="7.5" y="12" width="9" height="5" rx="1" fill="#06B6D4" fill-opacity="0.14"/>
-  <text x="12" y="15.3" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="1.8" font-weight="900" letter-spacing="0.3" fill="#06B6D4" fill-opacity="0.35" text-anchor="middle">SHAMPOO</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56.5" rx="14.5" ry="2.5" fill="#090D18" fill-opacity="0.32"/><rect x="26" y="7.5" width="12" height="6.8" rx="2.2" fill="#3B82C4"/><path d="M32 7.5 L35.8 7.5 C37 7.5 38 8.5 38 9.7 L38 12.1 C38 13.3 37 14.3 35.8 14.3 L32 14.3 Z" fill="#2A659E"/><path d="M25.5 14.3 L38.5 14.3 C44 16 47 20.5 47 26.5 L47 52.5 C47 54.8 45.2 56.5 42.5 56.5 L21.5 56.5 C18.8 56.5 17 54.8 17 52.5 L17 26.5 C17 20.5 20 16 25.5 14.3 Z" fill="#52A6E8"/><path d="M32 14.3 L38.5 14.3 C44 16 47 20.5 47 26.5 L47 52.5 C47 54.8 45.2 56.5 42.5 56.5 L32 56.5 Z" fill="#3688CC"/><rect x="20.5" y="27.5" width="23" height="20.5" rx="4" fill="#FAFDFE"/><path d="M32 27.5 L39.5 27.5 C41.7 27.5 43.5 29.3 43.5 31.5 L43.5 44 C43.5 46.2 41.7 48 39.5 48 L32 48 Z" fill="#E3F0FA"/><circle cx="29" cy="36.5" r="4.2" fill="#77B9F2"/><circle cx="35.8" cy="40.5" r="3.4" fill="#52A6E8"/><circle cx="34.5" cy="33" r="2.2" fill="#BAE6FD"/><path d="M21 19.5 L21 24.5" stroke="#BAE6FD" stroke-opacity="0.72" stroke-width="2" stroke-linecap="round"/></svg>

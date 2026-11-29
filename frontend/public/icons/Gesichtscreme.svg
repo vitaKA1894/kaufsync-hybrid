@@ -1,12 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-gesichtscreme" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#EC4899" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Cosmetic luxury face cream glass jar with screw lid -->
-  <rect x="5" y="10" width="14" height="10" rx="2.5" fill="#EC4899" fill-opacity="0.14"/>
-  <rect x="5" y="10" width="14" height="10" rx="2.5" fill="none" stroke="#EC4899" filter="url(#glow-gesichtscreme)" stroke-width="2"/>
-  <rect x="4" y="6" width="16" height="4" rx="1.5" fill="#EC4899" fill-opacity="0.14" stroke="#EC4899" stroke-width="1.8"/>
-  <ellipse cx="12" cy="15" rx="3.5" ry="1.8" fill="#EC4899" fill-opacity="0.14"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="54.5" rx="22" ry="3.2" fill="#090D18" fill-opacity="0.34"/><path d="M10.5 31 L53.5 31 L51 50 C50.5 53.2 44 55.2 32 55.2 C20 55.2 13.5 53.2 13 50 Z" fill="#F2E4EC"/><path d="M32 31 L53.5 31 L51 50 C50.5 53.2 44 55.2 32 55.2 Z" fill="#DEC9D6"/><path d="M11.5 39 C20 42 44 42 52.5 39 L51.6 46.5 C43.5 49.5 20.5 49.5 12.4 46.5 Z" fill="#E6B863"/><path d="M32 40.5 C40 40.5 47.5 40 52.5 39 L51.6 46.5 C47 48 40 48.8 32 48.8 Z" fill="#CCA04B"/><ellipse cx="32" cy="31" rx="22" ry="6" fill="#E8C272"/><ellipse cx="32" cy="30.6" rx="19" ry="4.5" fill="#FAF6F8"/><path d="M16 30.8 C16.5 23.5 23 19.5 29.8 20.5 C29.5 16.5 33.5 13 38.8 12.5 C37 16 39.5 18.5 43.8 20.8 C47.5 22.8 48.5 26.8 48 30.8 C43 33.8 21 33.8 16 30.8 Z" fill="#FFFFFF"/><path d="M33.5 15.8 C35.5 14.5 37.5 13.2 38.8 12.5 C37 16 39.5 18.5 43.8 20.8 C47.5 22.8 48.5 26.8 48 30.8 C44 33 38 33.6 32 33.6 C36.2 28.5 37 21.5 33.5 15.8 Z" fill="#F0E6EC"/></svg>

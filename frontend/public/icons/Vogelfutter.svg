@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-vogelfutter" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FACC15" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Bird silhouette eating grains from feeder -->
-  <path d="M5 15c0-4 3-7 7-7 2 0 3.5 1 4 2l4-2-2 4c1 1.5 1 3 0 4.5-1.5 2-4 2.5-7 2.5-3 0-6-1.5-6-4z" fill="#FACC15" fill-opacity="0.14"/>
-  <path d="M5 15c0-4 3-7 7-7 2 0 3.5 1 4 2l4-2-2 4c1 1.5 1 3 0 4.5-1.5 2-4 2.5-7 2.5-3 0-6-1.5-6-4z" fill="none" stroke="#FACC15" filter="url(#glow-vogelfutter)" stroke-width="2"/>
-  <circle cx="14" cy="11.5" r="1" fill="#0b0f19"/>
-  <!-- Bird seeds -->
-  <circle cx="19" cy="18" r="0.8" fill="#FACC15" fill-opacity="0.35"/>
-  <circle cx="21" cy="17" r="0.8" fill="#FACC15" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56" rx="17" ry="2.6" fill="#090D18" fill-opacity="0.32"/><path d="M14 10 L50 10 L48.5 16.5 L15.5 16.5 Z" fill="#6B9E58"/><path d="M15.5 15.5 L48.5 15.5 L49.5 52.5 C49.5 54.8 47.8 56 45.2 56 L18.8 56 C16.2 56 14.5 54.8 14.5 52.5 Z" fill="#E3C48A"/><path d="M32 15.5 L48.5 15.5 L49.5 52.5 C49.5 54.8 47.8 56 45.2 56 L32 56 Z" fill="#CFA968"/><rect x="18.5" y="23" width="27" height="24.5" rx="4.5" fill="#FAF6EB"/><path d="M22.5 39 C23.5 32.5 28.5 28.5 35 29.5 C38 30 40 31.8 41.2 33.8 L44.5 34.5 L41.5 36.8 C40 40.5 35.5 43.2 29.5 43.2 L23 44.5 Z" fill="#5294C4"/><path d="M27.5 38 C29.5 35.2 34 34.8 36.8 37.2 C35.5 40.5 31.5 41.8 27.5 38 Z" fill="#DF7842"/><circle cx="37.2" cy="33" r="1.2" fill="#1E293B"/><path d="M41.2 33.8 L44.5 34.5 L41.5 36.8 Z" fill="#F2BE36"/><ellipse cx="26" cy="51.2" rx="1.8" ry="2.8" transform="rotate(-24 26 51.2)" fill="#475569"/><ellipse cx="32.5" cy="51.8" rx="1.8" ry="2.8" transform="rotate(14 32.5 51.8)" fill="#334155"/><ellipse cx="38.5" cy="51" rx="1.8" ry="2.8" transform="rotate(28 38.5 51)" fill="#475569"/></svg>

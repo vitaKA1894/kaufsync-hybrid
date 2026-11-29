@@ -1,16 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-schwamm" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FACC15" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Cleaning sponge with grooved scouring top layer & pores -->
-  <rect x="4" y="8" width="16" height="11" rx="2" fill="#FACC15" fill-opacity="0.14"/>
-  <rect x="4" y="8" width="16" height="11" rx="2" fill="none" stroke="#FACC15" filter="url(#glow-schwamm)" stroke-width="2"/>
-  <!-- Green scouring fleece layer -->
-  <rect x="4" y="8" width="16" height="3.5" rx="1" fill="#FACC15" fill-opacity="0.14"/>
-  <!-- Sponge pores -->
-  <circle cx="8" cy="14" r="1" fill="#FACC15" fill-opacity="0.35"/>
-  <circle cx="12" cy="16" r="1.3" fill="#FACC15" fill-opacity="0.35"/>
-  <circle cx="16" cy="14" r="0.8" fill="#FACC15" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="53" rx="22" ry="3.4" fill="#090D18" fill-opacity="0.32"/><g transform="rotate(-10 32 36)"><path d="M9 32 L55 32 L55 44.5 C55 48.2 52 51 48.2 51 L15.8 51 C12 51 9 48.2 9 44.5 Z" fill="#F5CB49"/><path d="M32 32 L55 32 L55 44.5 C55 48.2 52 51 48.2 51 L32 51 Z" fill="#DFAD28"/><path d="M15.8 23.5 L48.2 23.5 C52 23.5 55 26.2 55 30 L55 33.5 L9 33.5 L9 30 C9 26.2 12 23.5 15.8 23.5 Z" fill="#3B874B"/><path d="M32 23.5 L48.2 23.5 C52 23.5 55 26.2 55 30 L55 33.5 L32 33.5 Z" fill="#2A6B38"/><circle cx="18" cy="40" r="2.6" fill="#C98E14" fill-opacity="0.62"/><circle cx="29.5" cy="43.5" r="2.2" fill="#C98E14" fill-opacity="0.62"/><circle cx="43.5" cy="39.5" r="2.8" fill="#B57B0E" fill-opacity="0.62"/><circle cx="38" cy="46.5" r="1.8" fill="#B57B0E" fill-opacity="0.58"/><circle cx="22.5" cy="46.8" r="1.6" fill="#C98E14" fill-opacity="0.55"/></g><circle cx="46" cy="17.5" r="6.8" fill="#BAE6FD" fill-opacity="0.58"/><path d="M43 14 C44.5 12.8 46.8 12.8 48.2 13.8" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/><circle cx="35.5" cy="12" r="4.2" fill="#E0F2FE" fill-opacity="0.62"/><circle cx="18.5" cy="18.5" r="3.6" fill="#BAE6FD" fill-opacity="0.55"/></svg>

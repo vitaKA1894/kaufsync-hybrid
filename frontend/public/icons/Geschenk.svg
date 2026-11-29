@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-geschenk" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#EC4899" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<rect x="5" y="10" width="14" height="11" rx="1.5" fill="#EC4899" fill-opacity="0.14"/>
-  <rect x="5" y="10" width="14" height="11" rx="1.5" fill="none" stroke="#EC4899" filter="url(#glow-geschenk)" stroke-width="2"/>
-  <rect x="4" y="6" width="16" height="4" rx="1" fill="#EC4899" fill-opacity="0.14"/>
-  <rect x="4" y="6" width="16" height="4" rx="1" fill="none" stroke="#EC4899" stroke-width="2"/>
-  <path d="M12 6v15" stroke="#EC4899" stroke-width="2"/>
-  <path d="M12 6c-2.2-2.5-4.5-2.5-4.5 0s2.3 2.5 4.5 0zm0 0c2.2-2.5 4.5-2.5 4.5 0s-2.3 2.5-4.5 0z" fill="#EC4899" fill-opacity="0.14" stroke="#EC4899" stroke-width="1.8"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56" rx="20" ry="2.8" fill="#090D18" fill-opacity="0.34"/><path d="M32 21 C23 21 17 15.5 19.5 11 C22 7 29.5 11 32 19.5 Z" fill="#F5C742"/><path d="M32 21 C41 21 47 15.5 44.5 11 C42 7 34.5 11 32 19.5 Z" fill="#DFA524"/><rect x="13" y="27.5" width="38" height="28.5" rx="3.5" fill="#E0464E"/><path d="M32 27.5 L47.5 27.5 C49.4 27.5 51 29.1 51 31 L51 52.5 C51 54.4 49.4 56 47.5 56 L32 56 Z" fill="#BF323A"/><rect x="10" y="19.5" width="44" height="9.5" rx="2.8" fill="#EB5A62"/><path d="M32 19.5 L51.2 19.5 C52.7 19.5 54 20.8 54 22.3 L54 26.2 C54 27.7 52.7 29 51.2 29 L32 29 Z" fill="#CC3E47"/><rect x="28" y="19.5" width="8" height="36.5" fill="#F5C742"/><rect x="32" y="19.5" width="4" height="36.5" fill="#DFA524"/><rect x="13" y="38.5" width="38" height="6.5" fill="#F5C742"/><rect x="32" y="38.5" width="19" height="6.5" fill="#DFA524"/></svg>

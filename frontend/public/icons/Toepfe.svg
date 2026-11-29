@@ -1,16 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-toepfe" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#94A3B8" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<rect x="5" y="10" width="14" height="9.5" rx="2" fill="#E2E8F0" fill-opacity="0.14"/>
-  <rect x="5" y="10" width="14" height="9.5" rx="2" fill="none" stroke="#E2E8F0" filter="url(#glow-toepfe)" stroke-width="2"/>
-  <!-- Side handles -->
-  <path d="M5 12H3a1 1 0 0 1-1-1v-.5a1 1 0 0 1 1-1h2 M19 12h2a1 1 0 0 0 1-1v-.5a1 1 0 0 0-1-1h-2" stroke="#E2E8F0" stroke-width="1.8" stroke-linecap="round"/>
-  <!-- Lid -->
-  <path d="M4 10h16" stroke="#E2E8F0" stroke-width="2" stroke-linecap="round"/>
-  <path d="M10 10V8a2 2 0 0 1 4 0v2" stroke="#E2E8F0" stroke-width="1.8" stroke-linecap="round"/>
-  <!-- Steam swirls -->
-  <path d="M9 5.5c-.6-1 .6-1.8 0-2.8 M12 5.5c-.6-1 .6-1.8 0-2.8 M15 5.5c-.6-1 .6-1.8 0-2.8" stroke="#E2E8F0" stroke-width="1.4" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="55.5" rx="20" ry="2.8" fill="#090D18" fill-opacity="0.34"/><path d="M24 14.5 C22.5 11.8 25.8 9.2 23.8 6.5 M39.5 14.5 C38 11.8 41.2 9.2 39.2 6.5" fill="none" stroke="#94A8BF" stroke-width="2.2" stroke-linecap="round" stroke-opacity="0.68"/><rect x="27" y="13.5" width="10" height="4.2" rx="2.1" fill="#475569"/><path d="M14 25.5 C15.5 19.5 22.5 17 32 17 C41.5 17 48.5 19.5 50 25.5 Z" fill="#CBD7E3"/><path d="M32 17 C41.5 17 48.5 19.5 50 25.5 L32 25.5 Z" fill="#9EB0C4"/><path d="M6.5 31 L14 31 L14 35.5 L8.5 35.5 C7.2 35.5 6.5 34.4 6.5 33.2 Z" fill="#475569"/><path d="M50 31 L57.5 31 L57.5 33.2 C57.5 34.4 56.8 35.5 55.5 35.5 L50 35.5 Z" fill="#334155"/><path d="M13 27 L51 27 L51 49.5 C51 53.2 48 55.5 44 55.5 L20 55.5 C16 55.5 13 53.2 13 49.5 Z" fill="#94A8BD"/><path d="M32 27 L51 27 L51 49.5 C51 53.2 48 55.5 44 55.5 L32 55.5 Z" fill="#748AA3"/><rect x="11.5" y="25" width="41" height="3.8" rx="1.9" fill="#DCE6F0"/><path d="M18 32 L18 49" stroke="#E8F0F7" stroke-opacity="0.58" stroke-width="2.6" stroke-linecap="round"/></svg>

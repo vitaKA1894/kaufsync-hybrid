@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-tampons" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FB7185" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Tampon with absorbent cotton grooves and string -->
-  <rect x="9" y="4" width="6" height="12" rx="3" fill="#FB7185" fill-opacity="0.14"/>
-  <rect x="9" y="4" width="6" height="12" rx="3" fill="none" stroke="#FB7185" filter="url(#glow-tampons)" stroke-width="2"/>
-  <line x1="11" y1="7" x2="11" y2="13" stroke="#FB7185" stroke-width="1.2"/>
-  <line x1="13" y1="7" x2="13" y2="13" stroke="#FB7185" stroke-width="1.2"/>
-  <!-- Pull string -->
-  <path d="M12 16v4c0 1.5 1 2.5 2 2" fill="none" stroke="#FB7185" stroke-width="1.8" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><g transform="rotate(-18 24 30)"><path d="M23 44 C23 50 18.5 54.5 14 55.5" fill="none" stroke="#93C5FD" stroke-width="2.2" stroke-linecap="round"/><rect x="17" y="10.5" width="12" height="33.5" rx="6" fill="#FAF8F5"/><path d="M23 10.5 C26.3 10.5 29 13.2 29 16.5 L29 38 C29 41.3 26.3 44 23 44 Z" fill="#E3E8F0"/><path d="M20.5 16.5 L20.5 37.5 M25.5 16.5 L25.5 37.5" stroke="#CBD7E3" stroke-width="1.4" stroke-linecap="round"/></g><g transform="rotate(14 42 32)"><path d="M41.5 45 C41.5 51 46 55 50.5 56" fill="none" stroke="#F49AB8" stroke-width="2.2" stroke-linecap="round"/><rect x="35.5" y="11.5" width="12" height="33.5" rx="6" fill="#FFFFFF"/><path d="M41.5 11.5 C44.8 11.5 47.5 14.2 47.5 17.5 L47.5 39 C47.5 42.3 44.8 45 41.5 45 Z" fill="#E8E3EC"/><path d="M35.5 27 L47.5 27 L47.5 35 L35.5 35 Z" fill="#F29AB8" fill-opacity="0.72"/><path d="M39 17.5 L39 24.5 M44 17.5 L44 24.5" stroke="#D5CEDB" stroke-width="1.4" stroke-linecap="round"/></g></svg>

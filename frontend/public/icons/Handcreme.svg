@@ -1,12 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-handcreme" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#38BDF8" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Squeeze tube of hand cream with HAND label -->
-  <path d="M6 19l2.5-12h7L18 19a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z" fill="#38BDF8" fill-opacity="0.14"/>
-  <path d="M6 19l2.5-12h7L18 19a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z" fill="none" stroke="#38BDF8" filter="url(#glow-handcreme)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="9.5" y="3" width="5" height="4" rx="1" fill="#38BDF8" fill-opacity="0.14" stroke="#38BDF8" stroke-width="1.8"/>
-  <text x="12" y="15" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.5" font-weight="900" letter-spacing="0.3" fill="#38BDF8" fill-opacity="0.35" text-anchor="middle">HAND</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><g transform="rotate(-38 30 30)"><rect x="6" y="20.5" width="6.5" height="23" rx="1.4" fill="#D98B9E"/><path d="M12.5 21 L46 24.5 L46 39.5 L12.5 43 Z" fill="#F2B8C6"/><path d="M12.5 32 L46 32 L46 39.5 L12.5 43 Z" fill="#DF99AB"/><rect x="20.5" y="26.5" width="17" height="11" rx="2.4" fill="#FAF6F8"/><path d="M29 29 C30.8 29 32.2 30.8 32.2 32.5 C32.2 34.2 30.8 35.5 29 35.5 C27.2 35.5 25.8 34.2 25.8 32.5 C25.8 30.8 27.2 29 29 29 Z" fill="#E38CA3"/><path d="M46 28.2 L52.5 29.2 L52.5 34.8 L46 35.8 Z" fill="#FAF8F2"/><path d="M46 32 L52.5 32 L52.5 34.8 L46 35.8 Z" fill="#DCE3EC"/></g><path d="M41 51.5 C42.8 46.8 48.2 46.2 51.8 49.2 C54.8 51.8 53.8 55.8 49.2 56.4 C44.8 56.8 39.5 54.6 41 51.5 Z" fill="#FFFFFF"/><path d="M43.5 51 C45.5 49 49 49.2 51 51" fill="none" stroke="#E8DCE0" stroke-width="1.8" stroke-linecap="round"/></svg>

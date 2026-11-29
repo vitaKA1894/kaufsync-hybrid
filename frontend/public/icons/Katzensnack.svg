@@ -1,11 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-katzensnack" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#F97316" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Little fish-shaped crunchy cat treat -->
-  <path d="M5 12c3-4 8-5 12-2l4-3v8l-4-3c-4 3-9 2-12-2z" fill="#F97316" fill-opacity="0.14"/>
-  <path d="M5 12c3-4 8-5 12-2l4-3v8l-4-3c-4 3-9 2-12-2z" fill="none" stroke="#F97316" filter="url(#glow-katzensnack)" stroke-width="2" stroke-linejoin="round"/>
-  <circle cx="8" cy="11.5" r="1" fill="#0b0f19"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="29" cy="56" rx="17" ry="2.6" fill="#090D18" fill-opacity="0.32"/><path d="M12 10.5 L44 10.5 L43 16 L13 16 Z" fill="#D9725B"/><path d="M13 15 L43 15 L44.5 52.5 C44.5 54.8 42.8 56 40.2 56 L15.8 56 C13.2 56 11.5 54.8 11.5 52.5 Z" fill="#F0947A"/><path d="M28 15 L43 15 L44.5 52.5 C44.5 54.8 42.8 56 40.2 56 L28 56 Z" fill="#DC7A60"/><rect x="15.5" y="23.5" width="25" height="22" rx="4" fill="#FAF6EB"/><path d="M20 34.5 C22.5 30.5 28 30.2 32 32.8 L34.5 34.5 L37.8 30.8 L36.8 34.5 L37.8 38.2 L34.5 34.5 L32 36.2 C28 38.8 22.5 38.5 20 34.5 Z" fill="#E37B5C"/><path d="M37 47.5 C39.5 44 45 43.8 48.5 46.2 L51 47.5 L54.5 44 L53.5 47.5 L54.5 51 L51 47.5 L48.5 48.8 C45 51.2 39.5 51 37 47.5 Z" fill="#DF9E46"/><path d="M40 53.5 C42.2 50.8 46.8 50.6 49.8 52.5 L51.8 53.5 L54.5 50.8 L53.8 53.5 L54.5 56.2 L51.8 53.5 L49.8 54.5 C46.8 56.4 42.2 56.2 40 53.5 Z" fill="#C7822E"/></svg>

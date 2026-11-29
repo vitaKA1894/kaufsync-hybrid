@@ -1,11 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-backpapier" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#F59E0B" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Baking parchment paper roll unrolling sheet -->
-  <rect x="3" y="6" width="18" height="6" rx="2" fill="#F59E0B" fill-opacity="0.14" stroke="#F59E0B" filter="url(#glow-backpapier)" stroke-width="2"/>
-  <path d="M5 12v7a1 1 0 0 0 1 1h12" fill="none" stroke="#F59E0B" stroke-width="2" stroke-linecap="round"/>
-  <text x="12" y="10.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.2" font-weight="900" letter-spacing="0.2" fill="#F59E0B" fill-opacity="0.35" text-anchor="middle">BACK</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="54.5" rx="23" ry="3.2" fill="#090D18" fill-opacity="0.32"/><path d="M12 29 L48 29 L54.5 51.5 C44.5 54.5 21 54.5 9.5 51.5 Z" fill="#EBD8B5"/><path d="M32 29 L48 29 L54.5 51.5 C47.5 53.5 40 54 32 54 Z" fill="#D9C196"/><path d="M15 44 C22 42 42 42 51 44" fill="none" stroke="#C4A676" stroke-width="1.6" stroke-linecap="round"/><path d="M10 15.5 L44 10.5 L54 16.5 L54 31.5 L10 31.5 Z" fill="#A66D3C"/><path d="M44 10.5 L54 16.5 L54 31.5 L44 27 Z" fill="#85532A"/><path d="M10 15.5 L44 10.5 L44 26.5 L10 31.5 Z" fill="#BF824B"/><path d="M16 20 L38 16.8 L38 22.2 L16 25.4 Z" fill="#FAF2E0"/><ellipse cx="49" cy="21" rx="3" ry="5.5" fill="#EBD8B5"/></svg>

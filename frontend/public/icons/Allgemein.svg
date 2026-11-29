@@ -1,12 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-allgemein" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#60A5FA" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<path d="M5 8h14l-1.5 12a2 2 0 0 1-2 1.8H8.5a2 2 0 0 1-2-1.8L5 8z" fill="#60A5FA" fill-opacity="0.14"/>
-  <path d="M5 8h14l-1.5 12a2 2 0 0 1-2 1.8H8.5a2 2 0 0 1-2-1.8L5 8z" fill="none" stroke="#60A5FA" filter="url(#glow-allgemein)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M9 8V5.5a3 3 0 0 1 6 0V8" fill="none" stroke="#60A5FA" stroke-width="2" stroke-linecap="round"/>
-  <path d="M12 11v5 M9.5 13.5h5" stroke="#60A5FA" stroke-width="2" stroke-linecap="round"/>
-  <circle cx="12" cy="13.5" r="3.5" fill="#60A5FA" fill-opacity="0.14"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56" rx="19" ry="2.8" fill="#090D18" fill-opacity="0.34"/><path d="M22 22 C22 12.5 42 12.5 42 22" fill="none" stroke="#DFB263" stroke-width="4" stroke-linecap="round"/><path d="M13 21.5 L51 21.5 L53.5 52 C53.8 54.5 51.8 56 49 56 L15 56 C12.2 56 10.2 54.5 10.5 52 Z" fill="#E8B24B"/><path d="M32 21.5 L51 21.5 L53.5 52 C53.8 54.5 51.8 56 49 56 L32 56 Z" fill="#D4982B"/><path d="M13 21.5 L51 21.5 L51.5 27.5 L12.5 27.5 Z" fill="#F5CB6E"/><circle cx="22.5" cy="24.5" r="2" fill="#8C5918"/><circle cx="41.5" cy="24.5" r="2" fill="#8C5918"/><path d="M24 39.5 L29.5 45 L41 33.5" fill="none" stroke="#FAF6EB" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>

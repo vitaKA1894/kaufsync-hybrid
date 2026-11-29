@@ -1,17 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-zigaretten" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#EF4444" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Pack body -->
-  <rect x="7" y="9" width="10" height="12" rx="1.5" fill="#F59E0B" fill-opacity="0.14"/>
-  <rect x="7" y="9" width="10" height="12" rx="1.5" fill="none" stroke="#F59E0B" filter="url(#glow-zigaretten)" stroke-width="2"/>
-  <!-- Open flip top -->
-  <path d="M7 9l2-4.5h7l1.5 4.5" fill="#F59E0B" fill-opacity="0.14" stroke="#F59E0B" stroke-width="1.8" stroke-linejoin="round"/>
-  <!-- Cigarette popping out -->
-  <rect x="10" y="3" width="2.2" height="6.5" rx="0.5" fill="none" stroke="#F59E0B" stroke-width="1.5"/>
-  <rect x="10" y="3" width="2.2" height="2.2" fill="#F59E0B" fill-opacity="0.14"/>
-  <!-- Smoke -->
-  <path d="M11 1.8c-.4-.8.4-1.2 0-1.8" stroke="#F59E0B" stroke-width="1.2" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56" rx="18" ry="2.6" fill="#090D18" fill-opacity="0.34"/><rect x="20" y="9" width="6.2" height="22" rx="1.5" fill="#FAF8F2"/><rect x="20" y="9" width="6.2" height="8" rx="1.5" fill="#E39B46"/><rect x="28.5" y="7" width="6.2" height="24" rx="1.5" fill="#FFFFFF"/><rect x="28.5" y="7" width="6.2" height="8.5" rx="1.5" fill="#EBAA54"/><rect x="37" y="10.5" width="6.2" height="20.5" rx="1.5" fill="#EAE6DC"/><rect x="37" y="10.5" width="6.2" height="7.5" rx="1.5" fill="#CF8634"/><rect x="14" y="21" width="36" height="35" rx="3.5" fill="#FAF8F2"/><path d="M32 21 L46.5 21 C48.4 21 50 22.6 50 24.5 L50 52.5 C50 54.4 48.4 56 46.5 56 L32 56 Z" fill="#E6E2D8"/><path d="M14 21 L50 21 L50 32.5 L32 39 L14 32.5 Z" fill="#D9363E"/><path d="M32 21 L50 21 L50 32.5 L32 39 Z" fill="#B5222B"/><rect x="19" y="44.5" width="26" height="6.5" rx="1.5" fill="#E2E8F0"/><line x1="22" y1="47.8" x2="42" y2="47.8" stroke="#475569" stroke-width="2" stroke-linecap="round"/></svg>

@@ -1,12 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-binden" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FB7185" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Sanitary pad with side wings -->
-  <path d="M9 3c-2 0-3 3-3 9s1 9 3 9 3-3 3-9-1-9-3-9z" fill="#FB7185" fill-opacity="0.14"/>
-  <path d="M9 3c-2 0-3 3-3 9s1 9 3 9 3-3 3-9-1-9-3-9z" fill="none" stroke="#FB7185" filter="url(#glow-binden)" stroke-width="2"/>
-  <!-- Side wings -->
-  <path d="M6 10H3a2 2 0 0 0-2 2v0a2 2 0 0 0 2 2h3m6-4h3a2 2 0 0 1 2 2v0a2 2 0 0 1-2 2h-3" stroke="#FB7185" stroke-width="1.8" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56.5" rx="15" ry="2.4" fill="#090D18" fill-opacity="0.28"/><path d="M21 24.5 L11.5 27.5 C9.2 28.2 9.2 35.8 11.5 36.5 L21 39.5 Z" fill="#F2DCE4"/><path d="M43 24.5 L52.5 27.5 C54.8 28.2 54.8 35.8 52.5 36.5 L43 39.5 Z" fill="#DEC4CE"/><path d="M32 8 C38.5 8 42.5 12.2 42 18.5 C41.5 23.5 40 27.5 40 32 C40 36.5 41.5 40.5 42 45.5 C42.5 51.8 38.5 56 32 56 C25.5 56 21.5 51.8 22 45.5 C22.5 40.5 24 36.5 24 32 C24 27.5 22.5 23.5 22 18.5 C21.5 12.2 25.5 8 32 8 Z" fill="#FAF6F8"/><path d="M32 8 C38.5 8 42.5 12.2 42 18.5 C41.5 23.5 40 27.5 40 32 C40 36.5 41.5 40.5 42 45.5 C42.5 51.8 38.5 56 32 56 Z" fill="#EDE2E7"/><ellipse cx="32" cy="32" rx="5.8" ry="15.5" fill="#F2B8CC" fill-opacity="0.62"/><path d="M28.5 21.5 C27 25.5 27 38.5 28.5 42.5 M35.5 21.5 C37 25.5 37 38.5 35.5 42.5" fill="none" stroke="#DF8CA8" stroke-width="1.6" stroke-linecap="round"/></svg>

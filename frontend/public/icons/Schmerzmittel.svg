@@ -1,17 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-schmerzmittel" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#EF4444" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Blister pack of medicine pills with medical cross -->
-  <rect x="5" y="4" width="14" height="16" rx="2" fill="#EF4444" fill-opacity="0.2"/>
-  <rect x="5" y="4" width="14" height="16" rx="2" fill="none" stroke="#EF4444" filter="url(#glow-schmerzmittel)" stroke-width="2"/>
-  <!-- Pills in blister -->
-  <circle cx="8.5" cy="8" r="1.8" fill="#EF4444" fill-opacity="0.35"/>
-  <circle cx="15.5" cy="8" r="1.8" fill="#EF4444" fill-opacity="0.35"/>
-  <!-- Medical cross in center -->
-  <path d="M12 12v4m-2-2h4" stroke="#EF4444" stroke-width="2.2" stroke-linecap="round"/>
-  <circle cx="8.5" cy="16.5" r="1.8" fill="#EF4444" fill-opacity="0.35"/>
-  <circle cx="15.5" cy="16.5" r="1.8" fill="#EF4444" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><g transform="rotate(-14 29 31)"><rect x="10" y="10" width="36" height="44" rx="5" fill="#CBD7E3"/><path d="M28 10 L41 10 C43.8 10 46 12.2 46 15 L46 49 C46 51.8 43.8 54 41 54 L28 54 Z" fill="#B0C0D1"/><rect x="14.5" y="16" width="11" height="13.5" rx="5.5" fill="#FAFDFE"/><path d="M14.5 22.8 L25.5 22.8 L25.5 24 C25.5 27 23 29.5 20 29.5 C17 29.5 14.5 27 14.5 24 Z" fill="#DE454B"/><rect x="30.5" y="16" width="11" height="13.5" rx="5.5" fill="#FAFDFE"/><path d="M30.5 22.8 L41.5 22.8 L41.5 24 C41.5 27 39 29.5 36 29.5 C33 29.5 30.5 27 30.5 24 Z" fill="#C4333A"/><rect x="14.5" y="34.5" width="11" height="13.5" rx="5.5" fill="#FAFDFE"/><path d="M14.5 41.2 L25.5 41.2 L25.5 42.5 C25.5 45.5 23 48 20 48 C17 48 14.5 45.5 14.5 42.5 Z" fill="#DE454B"/><rect x="30.5" y="34.5" width="11" height="13.5" rx="5.5" fill="#FAFDFE"/><path d="M30.5 41.2 L41.5 41.2 L41.5 42.5 C41.5 45.5 39 48 36 48 C33 48 30.5 45.5 30.5 42.5 Z" fill="#C4333A"/></g><circle cx="48.5" cy="48.5" r="8.8" fill="#090D18" fill-opacity="0.26"/><circle cx="48.5" cy="47.5" r="8.5" fill="#FFFFFF"/><path d="M48.5 39 A8.5 8.5 0 0 1 48.5 56 Z" fill="#E3EAF2"/><line x1="42.5" y1="47.5" x2="54.5" y2="47.5" stroke="#B5C4D4" stroke-width="1.8" stroke-linecap="round"/></svg>

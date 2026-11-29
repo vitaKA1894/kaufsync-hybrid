@@ -170,6 +170,56 @@ for (const file of expectedBatch6) {
   assert.ok(svg.includes('fill="#') || svg.includes('stroke="#'), `${file} must contain multi-color hex fills/strokes`);
 }
 
+// 1g. All 37 Body/Hair/Oral, Cosmetics/Hygiene/Baby & Medicine/Protection Batch 7 SVGs
+const expectedBatch7 = [
+  'Bodylotion.svg', 'Conditioner.svg', 'Deo.svg', 'Duschmittel.svg',
+  'Gesichtscreme.svg', 'Haargel.svg', 'Haarspray.svg', 'Handcreme.svg',
+  'Mundspuelung.svg', 'Rasierer.svg', 'Rasierklingen.svg', 'Rasierschaum.svg',
+  'Seife.svg', 'Shampoo.svg', 'Zahnbuersten.svg', 'Zahnpasta.svg',
+  'Zahnseide.svg',
+  'Babynahrung.svg', 'Binden.svg', 'Feuchttuecher.svg', 'Kosmetiktuecher.svg',
+  'Lippenbalsam.svg', 'Makeup Entferner.svg', 'Nagellack.svg', 'Nagellackentferner.svg',
+  'Sonnencreme.svg', 'Tampons.svg', 'Taschentuecher.svg', 'Wattepads.svg',
+  'Wattestaebchen.svg', 'Windeln.svg',
+  'Insektenschutzmittel.svg', 'Kondome.svg', 'Linsenmittel.svg', 'Pflaster.svg',
+  'Schmerzmittel.svg', 'Vitamine.svg'
+];
+assert.strictEqual(expectedBatch7.length, 37);
+
+for (const file of expectedBatch7) {
+  const fullPath = path.join(iconsDir, file);
+  assert.ok(fs.existsSync(fullPath), `Missing Batch 7 SVG: ${file}`);
+  const svg = fs.readFileSync(fullPath, 'utf8');
+  assert.ok(svg.includes('viewBox="0 0 64 64"'), `${file} must have 64x64 viewBox`);
+  assert.ok(!svg.includes('currentColor'), `${file} must NOT use currentColor`);
+  assert.ok(svg.includes('fill="#') || svg.includes('stroke="#'), `${file} must contain multi-color hex fills/strokes`);
+}
+
+const expectedBatch8 = [
+  'Alufolie.svg', 'Backpapier.svg', 'Badreiniger.svg', 'Frischhaltefolie.svg',
+  'Geschirrglanz.svg', 'Geschirrsalz.svg', 'Geschirrtabs.svg', 'Glasreiniger.svg',
+  'Haushaltspapier.svg', 'Muellbeutel.svg', 'Putzmittel.svg', 'Schwamm.svg',
+  'Servietten.svg', 'Spuelmittel.svg', 'Strohhalme.svg', 'Toepfe.svg',
+  'Waschmittel.svg', 'WC Reiniger.svg', 'Weichspueler.svg', 'Zahnstocher.svg',
+  'Batterien.svg', 'Blumen.svg', 'Blumenerde.svg', 'Duenger.svg',
+  'Gartenwerkzeug.svg', 'Giesskanne.svg', 'Gluehbirne.svg', 'Grill.svg',
+  'Holzkohle.svg', 'Naegel.svg', 'Pflanzen.svg', 'Pinsel.svg',
+  'Propangas.svg', 'Rasenmaeher.svg', 'Samen.svg', 'Schrauben.svg',
+  'Sonnenschirm.svg', 'Fischfutter.svg', 'Hundefutter.svg', 'Hundesnack.svg',
+  'Katzenfutter.svg', 'Katzensnack.svg', 'Katzenstreu.svg', 'Vogelfutter.svg',
+  'Allgemein.svg', 'Briefmarken.svg', 'Geschenk.svg', 'Geschenkpapier.svg',
+  'Kerzen.svg', 'Streichhoelzer.svg', 'Zigaretten.svg',
+];
+
+for (const file of expectedBatch8) {
+  const fullPath = path.join(iconsDir, file);
+  assert.ok(fs.existsSync(fullPath), `Missing Batch 8 SVG: ${file}`);
+  const svg = fs.readFileSync(fullPath, 'utf8');
+  assert.ok(svg.includes('viewBox="0 0 64 64"'), `${file} must have 64x64 viewBox`);
+  assert.ok(!svg.includes('currentColor'), `${file} must NOT use currentColor`);
+  assert.ok(svg.includes('fill="#') || svg.includes('stroke="#'), `${file} must contain multi-color hex fills/strokes`);
+}
+
 // 2. All 29 alphabet fallback SVGs (a-z + ae/oe/ue) exist with multi-color fills
 const expectedLetters = [
   ...'abcdefghijklmnopqrstuvwxyz'.split('').map(ch => `${ch}.svg`),
@@ -243,6 +293,24 @@ assert.strictEqual(resolveItemIcon('Pop Corn'), '/icons/Pop Corn.svg');
 assert.strictEqual(resolveItemIcon('Süßigkeiten'), '/icons/Suessigkeiten.svg');
 assert.strictEqual(resolveItemIcon('Tortilla Chips'), '/icons/Tortilla Chips.svg');
 assert.strictEqual(resolveItemIcon('Walnüsse'), '/icons/Walnuesse.svg');
+assert.strictEqual(resolveItemIcon('Mundspülung'), '/icons/Mundspuelung.svg');
+assert.strictEqual(resolveItemIcon('Zahnbürsten'), '/icons/Zahnbuersten.svg');
+assert.strictEqual(resolveItemIcon('Feuchttücher'), '/icons/Feuchttuecher.svg');
+assert.strictEqual(resolveItemIcon('Kosmetiktücher'), '/icons/Kosmetiktuecher.svg');
+assert.strictEqual(resolveItemIcon('Makeup Entferner'), '/icons/Makeup Entferner.svg');
+assert.strictEqual(resolveItemIcon('Taschentücher'), '/icons/Taschentuecher.svg');
+assert.strictEqual(resolveItemIcon('Wattestäbchen'), '/icons/Wattestaebchen.svg');
+assert.strictEqual(resolveItemIcon('Müllbeutel'), '/icons/Muellbeutel.svg');
+assert.strictEqual(resolveItemIcon('Spülmittel'), '/icons/Spuelmittel.svg');
+assert.strictEqual(resolveItemIcon('Töpfe'), '/icons/Toepfe.svg');
+assert.strictEqual(resolveItemIcon('WC Reiniger'), '/icons/WC Reiniger.svg');
+assert.strictEqual(resolveItemIcon('Weichspüler'), '/icons/Weichspueler.svg');
+assert.strictEqual(resolveItemIcon('Dünger'), '/icons/Duenger.svg');
+assert.strictEqual(resolveItemIcon('Gießkanne'), '/icons/Giesskanne.svg');
+assert.strictEqual(resolveItemIcon('Glühbirne'), '/icons/Gluehbirne.svg');
+assert.strictEqual(resolveItemIcon('Nägel'), '/icons/Naegel.svg');
+assert.strictEqual(resolveItemIcon('Rasenmäher'), '/icons/Rasenmaeher.svg');
+assert.strictEqual(resolveItemIcon('Streichhölzer'), '/icons/Streichhoelzer.svg');
 assert.strictEqual(resolveItemIcon('Xylophon-Fantasieartikel'), '/icons/letters/x.svg');
 assert.strictEqual(isLetterIcon(resolveItemIcon('Xylophon-Fantasieartikel')), true);
 assert.strictEqual(resolveItemIcon('Ärmelschoner-Unbekannt'), '/icons/letters/ae.svg');

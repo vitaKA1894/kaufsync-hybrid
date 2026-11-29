@@ -1,17 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-waschmittel" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#0EA5E9" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-  <!-- Heavy-duty laundry detergent jug with ergonomic integrated handle & measuring cap -->
-  <path d="M7 8 L10 4 L14 4 L14 7 L17 9 C19 10.5 19.5 13 19.5 16 C19.5 19.5 18 22 14 22 L8 22 C5 22 4.5 19.5 4.5 16 C4.5 12.5 5.5 10 7 8 Z" fill="#0EA5E9" fill-opacity="0.16"/>
-  <path d="M7 8 L10 4 L14 4 L14 7 L17 9 C19 10.5 19.5 13 19.5 16 C19.5 19.5 18 22 14 22 L8 22 C5 22 4.5 19.5 4.5 16 C4.5 12.5 5.5 10 7 8 Z" fill="none" stroke="#0EA5E9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow-waschmittel)"/>
-  <!-- Ergonomic handle cutout hole -->
-  <path d="M14 11 C15.5 12 16 13.5 16 15.5 C16 17.5 15.5 18.5 14 19 Z" fill="#0B0F19" stroke="#0EA5E9" stroke-width="1.8" stroke-linejoin="round"/>
-  <!-- Dosing measuring cap on spout -->
-  <rect x="9.5" y="2" width="5" height="3" rx="0.8" fill="#F59E0B" fill-opacity="0.4" stroke="#F59E0B" stroke-width="1.6"/>
-  <!-- Fresh clean bubbles -->
-  <circle cx="8" cy="14" r="1.2" fill="#F8FAFC"/>
-  <circle cx="10" cy="12" r="0.8" fill="#F8FAFC"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56.5" rx="19" ry="2.6" fill="#090D18" fill-opacity="0.34"/><rect x="20" y="7.5" width="12.5" height="6.8" rx="2.2" fill="#F59E0B"/><path d="M26.2 7.5 L30.3 7.5 C31.5 7.5 32.5 8.5 32.5 9.7 L32.5 12.1 C32.5 13.3 31.5 14.3 30.3 14.3 L26.2 14.3 Z" fill="#D97706"/><path d="M21 14.3 L31.5 14.3 L36 18.8 L46 21.5 C49.5 22.5 51.5 25.5 51.5 29.5 L51.5 52 C51.5 54.8 49.2 56.5 46.2 56.5 L17.8 56.5 C14.8 56.5 12.5 54.8 12.5 52 L12.5 27.5 C12.5 22 16 17.5 21 14.3 Z" fill="#3B82F6"/><path d="M32 14.3 L36 18.8 L46 21.5 C49.5 22.5 51.5 25.5 51.5 29.5 L51.5 52 C51.5 54.8 49.2 56.5 46.2 56.5 L32 56.5 Z" fill="#2563EB"/><rect x="39.5" y="25.5" width="6.8" height="14.5" rx="3.4" fill="#0B1120"/><rect x="16" y="30" width="20.5" height="20" rx="4" fill="#FAFDFE"/><circle cx="26.2" cy="40" r="6.8" fill="#60A5FA"/><circle cx="26.2" cy="40" r="4" fill="#FAFDFE"/><path d="M23.5 40 C25 38.2 27.5 41.8 29 40" stroke="#3B82F6" stroke-width="1.8" stroke-linecap="round"/></svg>

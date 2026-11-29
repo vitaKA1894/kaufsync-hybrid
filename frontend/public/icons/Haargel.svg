@@ -1,12 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-haargel" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#8B5CF6" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Hair styling gel tub labeled GEL -->
-  <rect x="4" y="9" width="16" height="11" rx="2.5" fill="#8B5CF6" fill-opacity="0.14"/>
-  <rect x="4" y="9" width="16" height="11" rx="2.5" fill="none" stroke="#8B5CF6" filter="url(#glow-haargel)" stroke-width="2"/>
-  <rect x="3" y="6" width="18" height="3.5" rx="1" fill="#8B5CF6" fill-opacity="0.14" stroke="#8B5CF6" stroke-width="1.8"/>
-  <text x="12" y="16.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="3.5" font-weight="900" letter-spacing="0.5" fill="#8B5CF6" fill-opacity="0.35" text-anchor="middle">GEL</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="54.5" rx="21.5" ry="3.2" fill="#090D18" fill-opacity="0.36"/><path d="M11 31.5 L53 31.5 L50.5 50.5 C50 53.5 43.5 55.2 32 55.2 C20.5 55.2 14 53.5 13.5 50.5 Z" fill="#1E3A6B"/><path d="M32 31.5 L53 31.5 L50.5 50.5 C50 53.5 43.5 55.2 32 55.2 Z" fill="#152A52"/><path d="M12.2 39.5 C20.5 42.5 43.5 42.5 51.8 39.5 L51 46.5 C43 49.5 21 49.5 13 46.5 Z" fill="#3B82F6"/><path d="M32 41 C40 41 47 40.4 51.8 39.5 L51 46.5 C46.5 48 39.8 48.8 32 48.8 Z" fill="#2563EB"/><ellipse cx="32" cy="31.5" rx="21.5" ry="5.8" fill="#334155"/><ellipse cx="32" cy="31.2" rx="18.5" ry="4.4" fill="#38BDF8"/><path d="M16.5 31.2 C16.5 22.5 22.5 17.5 28 21.2 C30.5 13.5 38.5 10.5 43 13 C39.5 17 42.5 19.8 46 21.8 C48.5 23.5 48.2 27.5 47.5 31.2 C42 34 22 34 16.5 31.2 Z" fill="#60A5FA"/><path d="M34 14.5 C37 12.2 40.5 11.8 43 13 C39.5 17 42.5 19.8 46 21.8 C48.5 23.5 48.2 27.5 47.5 31.2 C43.2 33.2 37.5 33.8 32 33.8 Z" fill="#3B82F6"/><path d="M23 24.5 C25.5 22 29 22 31.5 24.5" stroke="#BAE6FD" stroke-width="2" stroke-linecap="round"/></svg>

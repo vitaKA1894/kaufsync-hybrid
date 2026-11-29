@@ -1,18 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-blumenerde" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#78350F" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-  <!-- Soil sack with garden trowel and tender green sprout (NO text) -->
-  <!-- Soil sack body -->
-  <path d="M6 8 L18 8 L19 21 L5 21 Z" fill="#78350F" fill-opacity="0.2"/>
-  <path d="M6 8 L18 8 L19 21 L5 21 Z" fill="none" stroke="#78350F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow-blumenerde)"/>
-  <!-- Sack top fold & handle -->
-  <path d="M7 5 L17 5 L18 8 L6 8 Z" fill="#92400E" fill-opacity="0.3" stroke="#92400E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="10" y="6" width="4" height="1" rx="0.5" fill="#F8FAFC"/>
-  <!-- Fresh young two-leaf seedling sprout on front of bag -->
-  <path d="M12 17 L12 12" fill="none" stroke="#22C55E" stroke-width="2" stroke-linecap="round"/>
-  <path d="M12 12 C10 10.5 8 11.5 9 13.5 C10.5 13.5 11.5 12.5 12 12 Z" fill="#22C55E" fill-opacity="0.4" stroke="#22C55E" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M12 12 C14 10.5 16 11.5 15 13.5 C13.5 13.5 12.5 12.5 12 12 Z" fill="#22C55E" fill-opacity="0.4" stroke="#22C55E" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56" rx="19" ry="2.6" fill="#090D18" fill-opacity="0.34"/><path d="M13 10.5 L51 10.5 L49 16 L15 16 Z" fill="#467A4B"/><path d="M13 50 L51 50 L49 56 L15 56 Z" fill="#3B241A"/><path d="M15 15 L49 15 C51.5 26 51.5 40 49 51 L15 51 C12.5 40 12.5 26 15 15 Z" fill="#5E3D2E"/><path d="M32 15 L49 15 C51.5 26 51.5 40 49 51 L32 51 Z" fill="#472C20"/><path d="M14.5 15 L49.5 15 L50.2 26.5 L13.8 26.5 Z" fill="#52945B"/><path d="M32 15 L49.5 15 L50.2 26.5 L32 26.5 Z" fill="#3D7845"/><circle cx="32" cy="37.5" r="10.5" fill="#FAF4E4"/><path d="M24 41.5 C26.5 36.5 37.5 36.5 40 41.5 Z" fill="#593828"/><path d="M32 39 L32 32" stroke="#4B8756" stroke-width="2" stroke-linecap="round"/><path d="M32 35 C28.5 33 27.5 29.5 30.5 29 C32.5 30.5 32.5 33 32 35 Z" fill="#68B074"/><path d="M32 35 C35.5 33 36.5 29.5 33.5 29 C31.5 30.5 31.5 33 32 35 Z" fill="#4B8756"/></svg>

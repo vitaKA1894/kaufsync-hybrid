@@ -1,16 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-zahnseide" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#38BDF8" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Dental floss dispenser with string loop & cutting notch -->
-  <rect x="5" y="6" width="14" height="14" rx="4" fill="#38BDF8" fill-opacity="0.14"/>
-  <rect x="5" y="6" width="14" height="14" rx="4" fill="none" stroke="#38BDF8" filter="url(#glow-zahnseide)" stroke-width="2"/>
-  <!-- Flip cap top -->
-  <path d="M7 6V4a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2" fill="none" stroke="#38BDF8" stroke-width="1.8"/>
-  <!-- Floss spool circle in center -->
-  <circle cx="12" cy="13" r="3.5" fill="#38BDF8" fill-opacity="0.14" stroke="#38BDF8" stroke-width="1.5"/>
-  <!-- Floss string emerging -->
-  <path d="M12 6c0-2-2-3-3-2" stroke="#38BDF8" stroke-width="1.5" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="29" cy="56" rx="16" ry="2.5" fill="#090D18" fill-opacity="0.32"/><path d="M39 14.5 C46 11 54.5 14 55 21.5 C55.5 29 48.5 31.5 51.5 40.5 C53 45 51.5 49.5 48 52" fill="none" stroke="#E8F4FA" stroke-width="2.4" stroke-linecap="round"/><rect x="13" y="13" width="32" height="42.5" rx="8" fill="#4EB5C4"/><path d="M29 13 L37 13 C41.4 13 45 16.6 45 21 L45 47.5 C45 51.9 41.4 55.5 37 55.5 L29 55.5 Z" fill="#3596A6"/><path d="M13 21 C13 16.6 16.6 13 21 13 L37 13 C41.4 13 45 16.6 45 21 L45 25 L13 25 Z" fill="#FAFDFE"/><path d="M29 13 L37 13 C41.4 13 45 16.6 45 21 L45 25 L29 25 Z" fill="#DCEBF2"/><rect x="35.5" y="15.5" width="4.5" height="6.5" rx="1.4" fill="#94A3B8"/><circle cx="29" cy="40" r="9.5" fill="#FAFDFE"/><circle cx="29" cy="40" r="4.5" fill="#4EB5C4"/></svg>

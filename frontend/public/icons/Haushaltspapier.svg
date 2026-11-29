@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-haushaltspapier" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#38BDF8" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Kitchen paper towel roll with sheet unrolling -->
-  <ellipse cx="9" cy="6" rx="5" ry="2.5" fill="#F8FAFC" fill-opacity="0.14" stroke="#F8FAFC" filter="url(#glow-haushaltspapier)" stroke-width="2"/>
-  <circle cx="9" cy="6" r="1.5" fill="#0b0f19" stroke="#F8FAFC" stroke-width="1.2"/>
-  <path d="M4 6v12c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5V6" fill="#F8FAFC" fill-opacity="0.14"/>
-  <path d="M4 6v12c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5V6" fill="none" stroke="#F8FAFC" stroke-width="2"/>
-  <!-- Unrolled sheet with perforations -->
-  <path d="M14 10h5v8h-5" fill="none" stroke="#F8FAFC" stroke-width="1.8" stroke-dasharray="2 1.5"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="29" cy="56" rx="18" ry="2.8" fill="#090D18" fill-opacity="0.32"/><path d="M38 19 L55 19 L55 52 C55 53.5 53.8 54.5 52 54.5 L38 54.5 Z" fill="#E3EAF2"/><path d="M44 19 L44 54.5" stroke="#B5C4D4" stroke-dasharray="2.4 2.4" stroke-width="1.5"/><path d="M11 16 L43 16 L43 52 C43 54.5 35.8 56.5 27 56.5 C18.2 56.5 11 54.5 11 52 Z" fill="#FFFFFF"/><path d="M27 16 L43 16 L43 52 C43 54.5 35.8 56.5 27 56.5 Z" fill="#E8EEF5"/><ellipse cx="27" cy="16" rx="16" ry="5.5" fill="#F2F6FA"/><ellipse cx="27" cy="16" rx="12.5" ry="3.8" fill="none" stroke="#DCE3EC" stroke-width="1.4"/><ellipse cx="27" cy="16" rx="6.2" ry="2.2" fill="#9E734B"/><ellipse cx="27" cy="16" rx="4.2" ry="1.4" fill="#63452A"/><path d="M16 29 L38 29 M16 39 L38 39 M16 49 L38 49" stroke="#DCE3EC" stroke-dasharray="2.2 2.8" stroke-width="1.4" stroke-linecap="round"/></svg>

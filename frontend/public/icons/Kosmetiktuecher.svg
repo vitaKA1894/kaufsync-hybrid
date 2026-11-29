@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-kosmetiktuecher" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#EC4899" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Rectangular facial tissue box with tissue pulled out -->
-  <rect x="3" y="11" width="18" height="9" rx="2" fill="#F8FAFC" fill-opacity="0.14"/>
-  <rect x="3" y="11" width="18" height="9" rx="2" fill="none" stroke="#F8FAFC" filter="url(#glow-kosmetiktuecher)" stroke-width="2"/>
-  <ellipse cx="12" cy="11" rx="5" ry="2" stroke="#F8FAFC" stroke-width="1.5"/>
-  <!-- Puffed tissue emerging -->
-  <path d="M9 11c0-4 2-7 3-7s3 3 3 7H9z" fill="#F8FAFC" fill-opacity="0.14" stroke="#F8FAFC" stroke-width="1.5"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="54.5" rx="23" ry="3.2" fill="#090D18" fill-opacity="0.32"/><path d="M10 31.5 L32 21.5 L54 31.5 L32 41.5 Z" fill="#9ED6C8"/><path d="M10 31.5 L32 41.5 L32 54.5 L10 44.5 Z" fill="#6EB8A6"/><path d="M32 41.5 L54 31.5 L54 44.5 L32 54.5 Z" fill="#509988"/><ellipse cx="32" cy="31.5" rx="10.5" ry="3.5" fill="#2A5E52"/><path d="M23.5 32 C20 22.5 22.5 12 29.5 10 C34 8.8 36 13.5 38.5 12.2 C43 10 45 18 41.5 25 C40.2 27.8 39 30 39 32 Z" fill="#FFFFFF"/><path d="M32 11 C34.8 11.5 36.2 13.2 38.5 12.2 C43 10 45 18 41.5 25 C40.2 27.8 39 30 39 32 L32 32 Z" fill="#E3EDE9"/><path d="M27.5 16.5 C28.5 21 29.5 26 29.5 31" stroke="#CBDCD6" stroke-width="1.6" stroke-linecap="round"/></svg>

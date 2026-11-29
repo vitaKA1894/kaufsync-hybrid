@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-rasierschaum" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#38BDF8" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Shaving foam aerosol can with fluffy foam cloud -->
-  <rect x="7" y="9" width="10" height="12" rx="2" fill="#38BDF8" fill-opacity="0.14"/>
-  <rect x="7" y="9" width="10" height="12" rx="2" fill="none" stroke="#38BDF8" filter="url(#glow-rasierschaum)" stroke-width="2"/>
-  <rect x="9.5" y="6" width="5" height="3" rx="0.5" stroke="#38BDF8" stroke-width="1.8"/>
-  <!-- Fluffy foam dollop on top -->
-  <circle cx="12" cy="4" r="2.2" fill="#38BDF8" fill-opacity="0.14"/>
-  <text x="12" y="16" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.4" font-weight="900" letter-spacing="0.3" fill="#38BDF8" fill-opacity="0.35" text-anchor="middle">FOAM</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56.5" rx="14.5" ry="2.5" fill="#090D18" fill-opacity="0.34"/><path d="M21 20.5 C19.5 16.5 22.8 13.5 26.5 14 C27.8 9.5 35.5 9 38.5 13.8 C43.2 13.8 45.8 17.5 44 21.5 L21 21.5 Z" fill="#FFFFFF"/><path d="M32 10.2 C35 10.2 37.2 11.8 38.5 13.8 C43.2 13.8 45.8 17.5 44 21.5 L32 21.5 Z" fill="#E6EEF5"/><rect x="27" y="19" width="10" height="4.5" rx="1.6" fill="#CBD7E3"/><path d="M20.5 27 C20.5 24 24.5 22 32 22 C39.5 22 43.5 24 43.5 27 Z" fill="#94A8BD"/><path d="M19 27 L45 27 L45 53 C45 54.8 43.2 56 40.8 56 L23.2 56 C20.8 56 19 54.8 19 53 Z" fill="#2A5EA8"/><path d="M32 27 L45 27 L45 53 C45 54.8 43.2 56 40.8 56 L32 56 Z" fill="#1E4682"/><path d="M19 36 L45 36 L45 45.5 L19 45.5 Z" fill="#FAFDFE"/><path d="M32 36 L45 36 L45 45.5 L32 45.5 Z" fill="#DCEBF7"/><path d="M19 45.5 L45 45.5 L45 48.5 L19 48.5 Z" fill="#E04646"/></svg>

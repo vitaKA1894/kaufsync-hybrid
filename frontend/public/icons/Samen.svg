@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-samen" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#F59E0B" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Seed packet with sunflower seed emblem -->
-  <rect x="6" y="5" width="12" height="15" rx="1.5" fill="#F59E0B" fill-opacity="0.14"/>
-  <rect x="6" y="5" width="12" height="15" rx="1.5" fill="none" stroke="#F59E0B" filter="url(#glow-samen)" stroke-width="2"/>
-  <!-- Striped sunflower seed -->
-  <path d="M12 9c-2 2-3 4-1.5 6s4 1 4.5 0 0-4-3-6z" fill="#F59E0B" fill-opacity="0.14" stroke="#F59E0B" stroke-width="1.3"/>
-  <line x1="12" y1="10" x2="12" y2="15" stroke="#0b0f19" stroke-width="0.8"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="29" cy="56" rx="17" ry="2.6" fill="#090D18" fill-opacity="0.3"/><rect x="12" y="9.5" width="34" height="46" rx="4" fill="#DFBE8F"/><path d="M29 9.5 L42 9.5 C44.2 9.5 46 11.3 46 13.5 L46 51.5 C46 53.7 44.2 55.5 42 55.5 L29 55.5 Z" fill="#C9A372"/><rect x="12" y="9.5" width="34" height="5.5" rx="1.8" fill="#52945B"/><rect x="16" y="20" width="26" height="27.5" rx="3.8" fill="#FAF6EB"/><path d="M29 42.5 L29 30.5" stroke="#469658" stroke-width="2.2" stroke-linecap="round"/><path d="M29 35.5 C24 34 22.5 29 26.2 28 C29 29.8 29.5 33 29 35.5 Z" fill="#68B878"/><path d="M29 33.5 C34 32 35.5 27 31.8 26 C29 27.8 28.5 31 29 33.5 Z" fill="#469658"/><ellipse cx="47.5" cy="48" rx="2.6" ry="4.2" transform="rotate(-24 47.5 48)" fill="#5C3D2E"/><ellipse cx="53.5" cy="51.5" rx="2.4" ry="3.8" transform="rotate(28 53.5 51.5)" fill="#7D543E"/><ellipse cx="44" cy="54" rx="2.4" ry="3.8" transform="rotate(14 44 54)" fill="#472E22"/></svg>

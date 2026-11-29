@@ -1,11 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-wc-reiniger" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#06B6D4" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Angled neck toilet cleaner bottle (WC-Ente duck neck) -->
-  <path d="M8 12v8a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-8l-2-3V5l3-2-2-1-4 2v5l-1 2z" fill="#06B6D4" fill-opacity="0.14"/>
-  <path d="M8 12v8a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2v-8l-2-3V5l3-2-2-1-4 2v5l-1 2z" fill="none" stroke="#06B6D4" filter="url(#glow-wc-reiniger)" stroke-width="2" stroke-linejoin="round"/>
-  <text x="12" y="17.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.6" font-weight="900" letter-spacing="0.3" fill="#06B6D4" fill-opacity="0.35" text-anchor="middle">WC</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56.5" rx="15" ry="2.5" fill="#090D18" fill-opacity="0.34"/><path d="M26 20 C26 12.5 31.5 8 39.5 8.5 L42.5 12.5 C36.5 12.5 33.5 15 33.5 20.5 Z" fill="#E04646"/><path d="M39.5 8.5 L45 9.8 L44 13.8 L41 12.8 Z" fill="#BD2B2B"/><path d="M25.5 20 L34 20 C42.5 23 46.5 29.5 46.5 38 L46.5 52.5 C46.5 54.8 44.5 56.5 41.8 56.5 L22.2 56.5 C19.5 56.5 17.5 54.8 17.5 52.5 L17.5 38 C17.5 29.5 20.5 23 25.5 20 Z" fill="#1E40AF"/><path d="M32 20 L34 20 C42.5 23 46.5 29.5 46.5 38 L46.5 52.5 C46.5 54.8 44.5 56.5 41.8 56.5 L32 56.5 Z" fill="#172F82"/><rect x="21" y="31.5" width="22" height="17.5" rx="3.5" fill="#FAFDFE"/><path d="M32 34.5 C32 34.5 27.5 39.2 27.5 42 C27.5 44.4 29.5 46 32 46 C34.5 46 36.5 44.4 36.5 42 C36.5 39.2 32 34.5 32 34.5 Z" fill="#38BDF8"/><circle cx="48.5" cy="14.5" r="1.8" fill="#7DD3FC"/></svg>

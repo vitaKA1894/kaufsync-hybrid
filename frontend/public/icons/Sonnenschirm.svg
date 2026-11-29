@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-sonnenschirm" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FACC15" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<path d="M3 13c0-5.5 4-8.5 9-8.5s9 3 9 8.5c-3-1-6-1-9 0-3-1-6-1-9 0z" fill="#FACC15" fill-opacity="0.14"/>
-  <path d="M3 13c0-5.5 4-8.5 9-8.5s9 3 9 8.5c-3-1-6-1-9 0-3-1-6-1-9 0z" fill="none" stroke="#FACC15" filter="url(#glow-sonnenschirm)" stroke-width="2" stroke-linejoin="round"/>
-  <path d="M12 4.5V2.5" stroke="#FACC15" stroke-width="2" stroke-linecap="round"/>
-  <!-- Ribs -->
-  <path d="M12 4.5c-2.5 3-3.8 5.5-4 8.5 M12 4.5c2.5 3 3.8 5.5 4 8.5" stroke="#FACC15" stroke-width="1.8"/>
-  <!-- Pole & stand -->
-  <path d="M12 13v8 M9 21h6" stroke="#FACC15" stroke-width="2" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><g transform="rotate(14 32 34)"><rect x="30.2" y="9" width="3.6" height="48.5" rx="1.8" fill="#B57E46"/><path d="M9 32 C10 19.5 20 12 32 12 C44 12 54 19.5 55 32 Z" fill="#E3584B"/><path d="M17.5 32 C19.5 20 25 12 32 12 C39 12 44.5 20 46.5 32 Z" fill="#FAF6EB"/><path d="M26 32 C27 20 29.2 12 32 12 C34.8 12 37 20 38 32 Z" fill="#E3584B"/><path d="M32 12 C44 12 54 19.5 55 32 L32 32 Z" fill="#090D18" fill-opacity="0.12"/><path d="M9 32 C12 35 16 35 18 32 C21 35 24 35 26.5 32 C29.5 35 34.5 35 37.5 32 C40 35 43 35 46 32 C48 35 52 35 55 32" fill="none" stroke="#C43E34" stroke-width="2.4" stroke-linecap="round"/></g></svg>

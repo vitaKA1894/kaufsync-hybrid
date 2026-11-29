@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-deo" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#8B5CF6" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Roll-on deodorant with roller ball and cap -->
-  <path d="M7 11h10v8a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3v-8z" fill="#8B5CF6" fill-opacity="0.14"/>
-  <path d="M7 11h10v8a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3v-8z" fill="none" stroke="#8B5CF6" filter="url(#glow-deo)" stroke-width="2"/>
-  <!-- Roller ball dome -->
-  <path d="M8 11c0-4 1.8-7 4-7s4 3 4 7H8z" fill="#8B5CF6" fill-opacity="0.14" stroke="#8B5CF6" stroke-width="1.8"/>
-  <circle cx="12" cy="7" r="1.5" fill="#0b0f19"/>
-  <text x="12" y="17.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.6" font-weight="900" letter-spacing="0.4" fill="#8B5CF6" fill-opacity="0.35" text-anchor="middle">DEO</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56.5" rx="14.5" ry="2.5" fill="#090D18" fill-opacity="0.32"/><circle cx="32" cy="18.5" r="10.2" fill="#FAF8F2"/><path d="M32 8.3 A10.2 10.2 0 0 1 32 28.7 Z" fill="#DCE6F0"/><path d="M26 14.5 C24.5 16.5 24.2 19.2 25.2 21.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/><path d="M19.5 23.5 C19.5 21.8 21 20.5 23 20.5 L41 20.5 C43 20.5 44.5 21.8 44.5 23.5 L46.5 52 C46.8 54.5 44.8 56.5 42 56.5 L22 56.5 C19.2 56.5 17.2 54.5 17.5 52 Z" fill="#4E9EE0"/><path d="M32 20.5 L41 20.5 C43 20.5 44.5 21.8 44.5 23.5 L46.5 52 C46.8 54.5 44.8 56.5 42 56.5 L32 56.5 Z" fill="#3680C4"/><path d="M18.6 33.5 L45.4 33.5 L46 44.5 L18 44.5 Z" fill="#FAFDFE"/><path d="M32 33.5 L45.4 33.5 L46 44.5 L32 44.5 Z" fill="#DCEBF7"/><path d="M25.5 39 C28 36.5 36 36.5 38.5 39 C36 41.5 28 41.5 25.5 39 Z" fill="#4EB5A8"/><circle cx="15.5" cy="15.5" r="1.6" fill="#93C5FD"/><circle cx="48.5" cy="14.5" r="1.8" fill="#93C5FD"/><circle cx="46" cy="19.5" r="1.2" fill="#BAE6FD"/></svg>

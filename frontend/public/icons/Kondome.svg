@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-kondome" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#EC4899" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Square sealed foil condom wrapper with circular embossed center -->
-  <rect x="4" y="4" width="16" height="16" rx="2" fill="#EC4899" fill-opacity="0.14"/>
-  <rect x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="#EC4899" filter="url(#glow-kondome)" stroke-width="2"/>
-  <!-- Circular embossed seal ring -->
-  <circle cx="12" cy="12" r="5" fill="#EC4899" fill-opacity="0.14" stroke="#EC4899" stroke-width="1.8"/>
-  <circle cx="12" cy="12" r="2" fill="#0b0f19"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56" rx="21" ry="2.8" fill="#090D18" fill-opacity="0.32"/><path d="M11 10 L53 10 L53 54 L11 54 Z" fill="#3B82C4"/><path d="M32 10 L53 10 L53 54 L32 54 Z" fill="#2A68A3"/><path d="M11 10 L53 10 L53 14.5 L11 14.5 Z" fill="#63A8E8"/><path d="M11 49.5 L53 49.5 L53 54 L11 54 Z" fill="#1F5082"/><path d="M15 10 L15 14.5 M21 10 L21 14.5 M27 10 L27 14.5 M33 10 L33 14.5 M39 10 L39 14.5 M45 10 L45 14.5 M15 49.5 L15 54 M21 49.5 L21 54 M27 49.5 L27 54 M33 49.5 L33 54 M39 49.5 L39 54 M45 49.5 L45 54" stroke="#0B1120" stroke-opacity="0.22" stroke-width="1.5"/><circle cx="32" cy="32" r="12.5" fill="#5CA6E8" fill-opacity="0.55"/><circle cx="32" cy="32" r="9.5" fill="none" stroke="#FAFDFE" stroke-width="3.2"/><circle cx="32" cy="32" r="4" fill="#FAFDFE" fill-opacity="0.45"/></svg>

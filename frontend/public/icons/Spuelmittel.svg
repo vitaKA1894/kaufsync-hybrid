@@ -1,12 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-spuelmittel" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#06B6D4" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Dish soap squeeze bottle with flip cap and dish plate -->
-  <path d="M8 9v11a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V9l-1-4V2h-4v3L8 9z" fill="#06B6D4" fill-opacity="0.14"/>
-  <path d="M8 9v11a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V9l-1-4V2h-4v3L8 9z" fill="none" stroke="#06B6D4" filter="url(#glow-spuelmittel)" stroke-width="2"/>
-  <ellipse cx="12" cy="15" rx="2.5" ry="3.5" fill="#06B6D4" fill-opacity="0.14"/>
-  <circle cx="12" cy="15" r="1.2" fill="#0b0f19"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56.5" rx="15" ry="2.5" fill="#090D18" fill-opacity="0.34"/><path d="M29.5 7.5 L34.5 7.5 L35.5 13 L28.5 13 Z" fill="#FACC15"/><rect x="26" y="13" width="12" height="4.8" rx="1.6" fill="#EAB308"/><path d="M26 17.8 L38 17.8 L41 25 C45 27.5 47 32 46.5 38 L44.5 52.5 C44.2 54.8 42.5 56.5 39.8 56.5 L24.2 56.5 C21.5 56.5 19.8 54.8 19.5 52.5 L17.5 38 C17 32 19 27.5 23 25 Z" fill="#42B565"/><path d="M32 17.8 L38 17.8 L41 25 C45 27.5 47 32 46.5 38 L44.5 52.5 C44.2 54.8 42.5 56.5 39.8 56.5 L32 56.5 Z" fill="#2E964E"/><rect x="21" y="30.5" width="22" height="18" rx="4" fill="#FAF6EB"/><circle cx="32" cy="39.5" r="5.5" fill="#F5D34C"/><path d="M32 34 A5.5 5.5 0 0 1 32 45 Z" fill="#DFB32B"/><circle cx="14.5" cy="18.5" r="3" fill="#A6E6B8" fill-opacity="0.65"/><circle cx="49.5" cy="21" r="3.6" fill="#BAE6FD" fill-opacity="0.65"/><circle cx="50" cy="14" r="1.8" fill="#FFFFFF" fill-opacity="0.72"/></svg>

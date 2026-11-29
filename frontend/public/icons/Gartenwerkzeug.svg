@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-gartenwerkzeug" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#10B981" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Small trowel blade -->
-  <path d="M6 18l5-5" stroke="#10B981" filter="url(#glow-gartenwerkzeug)" stroke-width="2" stroke-linecap="round"/>
-  <path d="M11 13l4-4c1.5-1.5 3.5-1 4 .5s1 2.5-.5 4l-4 4-3.5-4.5z" fill="#10B981" fill-opacity="0.14"/>
-  <path d="M11 13l4-4c1.5-1.5 3.5-1 4 .5s1 2.5-.5 4l-4 4-3.5-4.5z" fill="none" stroke="#10B981" stroke-width="2" stroke-linejoin="round"/>
-  <!-- Handle grip -->
-  <path d="M4 20l2-2" stroke="#10B981" stroke-width="3" stroke-linecap="round"/>
-  <circle cx="16" cy="11" r="1.5" fill="#10B981" fill-opacity="0.14"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><g transform="rotate(42 32 32)"><rect x="29.5" y="32" width="5" height="24" rx="2.5" fill="#BA7B45"/><path d="M32 32 L34.5 32 L34.5 53.5 C34.5 54.9 33.4 56 32 56 Z" fill="#996030"/><path d="M22 12 L25.5 12 L25.5 24 L30.2 24 L30.2 10 L33.8 10 L33.8 24 L38.5 24 L38.5 12 L42 12 L42 26 C42 28.5 40 30 37.5 30 L34 30 L34 33 L30 33 L30 30 L26.5 30 C24 30 22 28.5 22 26 Z" fill="#8FA3B8"/></g><g transform="rotate(-42 32 32)"><rect x="29" y="34" width="6" height="23" rx="3" fill="#D49257"/><path d="M32 34 L35 34 L35 54 C35 55.7 33.7 57 32 57 Z" fill="#B5753E"/><path d="M32 7.5 C38.5 12 42 19.5 40.5 29 C40 32.5 37 34.5 32 34.5 C27 34.5 24 32.5 23.5 29 C22 19.5 25.5 12 32 7.5 Z" fill="#CBD7E3"/><path d="M32 7.5 C38.5 12 42 19.5 40.5 29 C40 32.5 37 34.5 32 34.5 Z" fill="#A6B7C9"/></g></svg>

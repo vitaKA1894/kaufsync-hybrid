@@ -1,18 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-haarspray" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#C084FC" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-  <!-- Sleek aerosol spray can with actuator button and expanding fine mist spray (NO text) -->
-  <rect x="8" y="9" width="8" height="13" rx="1.5" fill="#C084FC" fill-opacity="0.16"/>
-  <rect x="8" y="9" width="8" height="13" rx="1.5" fill="none" stroke="#C084FC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow-haarspray)"/>
-  <!-- Domed shoulder & actuator push button -->
-  <path d="M8 9 C8 7.5 10 6.5 12 6.5 C14 6.5 16 7.5 16 9" fill="none" stroke="#C084FC" stroke-width="1.8" stroke-linecap="round"/>
-  <rect x="10.5" y="4" width="3" height="2.5" rx="0.5" fill="#F8FAFC" stroke="#F8FAFC" stroke-width="1.2"/>
-  <!-- Expanding conical fine mist spray to the left -->
-  <path d="M9.5 4.8 L4 2 M9.5 5.2 L3 5.2 M9.5 5.6 L4 8.5" fill="none" stroke="#38BDF8" stroke-width="1.4" stroke-linecap="round"/>
-  <circle cx="5" cy="3.5" r="0.6" fill="#38BDF8"/>
-  <circle cx="2" cy="5.2" r="0.7" fill="#38BDF8"/>
-  <circle cx="5" cy="7" r="0.6" fill="#38BDF8"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="28" cy="56.5" rx="13" ry="2.4" fill="#090D18" fill-opacity="0.34"/><rect x="24" y="8" width="8" height="6" rx="1.8" fill="#E8EEF5"/><circle cx="30" cy="11" r="1.4" fill="#334155"/><path d="M19.5 19 C19.5 15.5 23 13.5 28 13.5 C33 13.5 36.5 15.5 36.5 19 Z" fill="#CBD7E3"/><path d="M18 19 L38 19 L38 53 C38 54.8 36.5 56 34.5 56 L21.5 56 C19.5 56 18 54.8 18 53 Z" fill="#B84B8C"/><path d="M28 19 L38 19 L38 53 C38 54.8 36.5 56 34.5 56 L28 56 Z" fill="#94356E"/><rect x="18" y="29" width="20" height="16.5" fill="#FAF5F8"/><rect x="28" y="29" width="10" height="16.5" fill="#E8DBE3"/><path d="M22.5 35.5 C25.5 32.5 29.5 38.5 33.5 35.5 M22.5 40.5 C25.5 37.5 29.5 43.5 33.5 40.5" fill="none" stroke="#B84B8C" stroke-width="2" stroke-linecap="round"/><circle cx="38" cy="11" r="1.3" fill="#CBD7E3"/><circle cx="43.5" cy="9" r="1.6" fill="#E8EEF5"/><circle cx="44" cy="13.5" r="1.6" fill="#E8EEF5"/><circle cx="50" cy="7.2" r="2" fill="#FFFFFF"/><circle cx="51" cy="12" r="2" fill="#E8EEF5"/><circle cx="50" cy="16.8" r="1.8" fill="#CBD7E3"/></svg>

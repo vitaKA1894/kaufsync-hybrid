@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-muellbeutel" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#64748B" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Heavy duty garbage trash bag tied at top with drawstring knot -->
-  <path d="M6 10c0-2 2-3 4-3h4c2 0 4 1 4 3l1 9a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2l1-9z" fill="#94A3B8" fill-opacity="0.14"/>
-  <path d="M6 10c0-2 2-3 4-3h4c2 0 4 1 4 3l1 9a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2l1-9z" fill="none" stroke="#94A3B8" filter="url(#glow-muellbeutel)" stroke-width="2"/>
-  <!-- Drawstring cinch neck & ears -->
-  <ellipse cx="12" cy="7" rx="3.5" ry="1.5" stroke="#94A3B8" stroke-width="2"/>
-  <path d="M10 6L9 3m5 3l1-3" stroke="#94A3B8" stroke-width="2" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56" rx="19" ry="2.8" fill="#090D18" fill-opacity="0.38"/><path d="M21 12 L26 19.5 L38 19.5 L43 12 C40 8.8 35.5 9.8 32 12.2 C28.5 9.8 24 8.8 21 12 Z" fill="#334155"/><path d="M32 12.2 C35.5 9.8 40 8.8 43 12 L38 19.5 L32 19.5 Z" fill="#1E293B"/><path d="M23.5 20 C14.5 25.5 11 36.5 12.5 47.5 C13.5 53.2 19.2 56.2 32 56.2 C44.8 56.2 50.5 53.2 51.5 47.5 C53 36.5 49.5 25.5 40.5 20 Z" fill="#2A3447"/><path d="M32 20 L40.5 20 C49.5 25.5 53 36.5 51.5 47.5 C50.5 53.2 44.8 56.2 32 56.2 Z" fill="#182032"/><rect x="22.5" y="17.8" width="19" height="4" rx="2" fill="#E04646"/><path d="M28 19.5 C24 14.5 26 9.5 30 11.5 M36 19.5 C40 14.5 38 9.5 34 11.5" fill="none" stroke="#E04646" stroke-width="2.4" stroke-linecap="round"/><path d="M19.5 30.5 C16.8 35.5 16.5 42.5 18.8 47.5" stroke="#475569" stroke-opacity="0.72" stroke-width="2.4" stroke-linecap="round"/></svg>

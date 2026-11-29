@@ -1,11 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-frischhaltefolie" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#38BDF8" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Roll of transparent cling film unrolling -->
-  <rect x="3" y="6" width="18" height="6" rx="2" fill="#38BDF8" fill-opacity="0.2" stroke="#38BDF8" filter="url(#glow-frischhaltefolie)" stroke-width="2"/>
-  <path d="M5 12v7a1 1 0 0 0 1 1h12" fill="none" stroke="#38BDF8" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="2 2"/>
-  <text x="12" y="10.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.2" font-weight="900" letter-spacing="0.2" fill="#38BDF8" fill-opacity="0.35" text-anchor="middle">FOLIE</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="54.5" rx="23" ry="3.2" fill="#090D18" fill-opacity="0.3"/><path d="M12 29 L48 29 L54.5 51.5 C45 54.5 21 54.5 9.5 51.5 Z" fill="#DCEEF7" fill-opacity="0.72"/><path d="M17 32 L26 52 M36 32 L45 52" stroke="#FFFFFF" stroke-opacity="0.72" stroke-width="2.4" stroke-linecap="round"/><path d="M10 15.5 L44 10.5 L54 16.5 L54 31.5 L10 31.5 Z" fill="#3DA68A"/><path d="M44 10.5 L54 16.5 L54 31.5 L44 27 Z" fill="#2A856D"/><path d="M10 15.5 L44 10.5 L44 26.5 L10 31.5 Z" fill="#52C4A6"/><path d="M15 20.5 L39 17 L39 22.5 L15 26 Z" fill="#FAFDFE"/><ellipse cx="49" cy="21" rx="3" ry="5.5" fill="#E8F6FC"/></svg>

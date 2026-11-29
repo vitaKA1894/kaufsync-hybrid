@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-hundefutter" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#D97706" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Dog food tin can with dog bone emblem -->
-  <rect x="6" y="6" width="12" height="14" rx="2" fill="#D97706" fill-opacity="0.14"/>
-  <rect x="6" y="6" width="12" height="14" rx="2" fill="none" stroke="#D97706" filter="url(#glow-hundefutter)" stroke-width="2"/>
-  <ellipse cx="12" cy="6" rx="6" ry="1.5" fill="#D97706" fill-opacity="0.14" stroke="#D97706" stroke-width="1.5"/>
-  <!-- Dog bone emblem on can -->
-  <path d="M10 12h4m-4 0a1 1 0 1 0-1-1 1 1 0 0 0 1 1zm0 0a1 1 0 1 1-1 1 1 1 0 0 1 1-1zm4 0a1 1 0 1 0 1-1 1 1 0 0 0-1 1zm0 0a1 1 0 1 1 1 1 1 1 0 0 1-1-1z" stroke="#D97706" stroke-width="1.8" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M15 15 L49 15 L49 52.5 C49 55.5 41.4 57.5 32 57.5 C22.6 57.5 15 55.5 15 52.5 Z" fill="#B5C4D4"/><path d="M32 15 L49 15 L49 52.5 C49 55.5 41.4 57.5 32 57.5 Z" fill="#8FA3B8"/><path d="M15 21.5 C22 23.5 42 23.5 49 21.5 L49 50 C42 52 22 52 15 50 Z" fill="#C97338"/><path d="M32 22.5 C39 22.5 44.5 22.2 49 21.5 L49 50 C44.5 51.2 39 51.5 32 51.5 Z" fill="#A85A26"/><path d="M24 34.5 C22 34.5 20.5 33 20.5 31.2 C20.5 29.2 22.2 28 24 28.5 C25.2 28.8 25.8 30 26.5 30.5 L37.5 30.5 C38.2 30 38.8 28.8 40 28.5 C41.8 28 43.5 29.2 43.5 31.2 C43.5 33 42 34.5 40 34.5 L40 38.5 C42 38.5 43.5 40 43.5 41.8 C43.5 43.8 41.8 45 40 44.5 C38.8 44.2 38.2 43 37.5 42.5 L26.5 42.5 C25.8 43 25.2 44.2 24 44.5 C22.2 45 20.5 43.8 20.5 41.8 C20.5 40 22 38.5 24 38.5 Z" fill="#FAF6EB"/><ellipse cx="32" cy="15" rx="17" ry="4.8" fill="#E2EBF2"/><ellipse cx="32" cy="15" rx="13.5" ry="3.2" fill="#B5C4D4"/><path d="M33.5 14.2 C35.5 10.6 41.5 10.4 42 13.4 C42.4 15.8 37.8 16.5 35 15.4 Z" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round"/><circle cx="32" cy="14.8" r="1.4" fill="#475569"/></svg>

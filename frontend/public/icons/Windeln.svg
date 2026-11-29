@@ -1,15 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-windeln" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#60A5FA" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Baby diaper with elastic leg cuffs and side adhesive tabs -->
-  <path d="M4 8h16v3c0 6-3.5 10-8 10s-8-4-8-10V8z" fill="#60A5FA" fill-opacity="0.14"/>
-  <path d="M4 8h16v3c0 6-3.5 10-8 10s-8-4-8-10V8z" fill="none" stroke="#60A5FA" filter="url(#glow-windeln)" stroke-width="2" stroke-linejoin="round"/>
-  <!-- Leg cuffs curves -->
-  <path d="M4 11c3 1 4.5 4 4.5 7m11.5-7c-3 1-4.5 4-4.5 7" stroke="#60A5FA" stroke-width="1.8" stroke-linecap="round"/>
-  <!-- Fastening tape tabs -->
-  <rect x="3" y="8" width="4" height="2.5" rx="0.5" fill="#60A5FA" fill-opacity="0.35"/>
-  <rect x="17" y="8" width="4" height="2.5" rx="0.5" fill="#60A5FA" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="54.5" rx="18" ry="2.8" fill="#090D18" fill-opacity="0.3"/><path d="M10.5 16.5 L53.5 16.5 C54.5 16.5 55.2 17.5 55 18.8 L52.5 34.5 C46 35.8 41.5 42.5 40 52 C39.5 53.8 38 54.8 36 54.8 L28 54.8 C26 54.8 24.5 53.8 24 52 C22.5 42.5 18 35.8 11.5 34.5 L9 18.8 C8.8 17.5 9.5 16.5 10.5 16.5 Z" fill="#FFFFFF"/><path d="M32 16.5 L53.5 16.5 C54.5 16.5 55.2 17.5 55 18.8 L52.5 34.5 C46 35.8 41.5 42.5 40 52 C39.5 53.8 38 54.8 36 54.8 L32 54.8 Z" fill="#E8EEF5"/><path d="M9.5 16.5 L54.5 16.5 L53.8 25.5 L10.2 25.5 Z" fill="#8CC4F5"/><path d="M32 16.5 L54.5 16.5 L53.8 25.5 L32 25.5 Z" fill="#63A8E8"/><rect x="8.5" y="19" width="11.5" height="6.5" rx="3.2" fill="#468FD1"/><rect x="44" y="19" width="11.5" height="6.5" rx="3.2" fill="#3273B5"/><path d="M12.5 34.5 C19.5 36.2 24 42.5 25.5 51.5 M51.5 34.5 C44.5 36.2 40 42.5 38.5 51.5" fill="none" stroke="#CBD7E3" stroke-width="1.8" stroke-linecap="round"/><path d="M32 34.5 L33.5 37.8 L37 38.2 L34.4 40.6 L35.2 44 L32 42.2 L28.8 44 L29.6 40.6 L27 38.2 L30.5 37.8 Z" fill="#F5CB54"/></svg>

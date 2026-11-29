@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-streichhoelzer" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#EF4444" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Matchbox with match striking fire -->
-  <rect x="5" y="10" width="14" height="10" rx="1.5" fill="#F59E0B" fill-opacity="0.14"/>
-  <rect x="5" y="10" width="14" height="10" rx="1.5" fill="none" stroke="#F59E0B" filter="url(#glow-streichhoelzer)" stroke-width="2"/>
-  <!-- Match striking -->
-  <line x1="11" y1="10" x2="18" y2="3" stroke="#F59E0B" stroke-width="2" stroke-linecap="round"/>
-  <circle cx="18.5" cy="2.5" r="1.5" fill="#F59E0B" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56" rx="18" ry="2.6" fill="#090D18" fill-opacity="0.34"/><rect x="17" y="13" width="30" height="21" rx="2.5" fill="#EBD8B5"/><rect x="20.5" y="15" width="3.2" height="16" rx="1.4" fill="#DFB882"/><circle cx="22.1" cy="14.5" r="3.2" fill="#DE3E3A"/><rect x="26.5" y="12.5" width="3.2" height="18" rx="1.4" fill="#F0CE9B"/><circle cx="28.1" cy="12" r="3.2" fill="#E84B46"/><rect x="33" y="14" width="3.2" height="17" rx="1.4" fill="#DFB882"/><circle cx="34.6" cy="13.5" r="3.2" fill="#DE3E3A"/><rect x="39.5" y="12" width="3.2" height="19" rx="1.4" fill="#F0CE9B"/><circle cx="41.1" cy="11.5" r="3.2" fill="#C42B28"/><rect x="15" y="26.5" width="34" height="29.5" rx="3.5" fill="#D9453E"/><path d="M32 26.5 L45.5 26.5 C47.4 26.5 49 28.1 49 30 L49 52.5 C49 54.4 47.4 56 45.5 56 L32 56 Z" fill="#B8322C"/><rect x="19" y="32" width="26" height="18.5" rx="3" fill="#FAF4E4"/><path d="M32 34.5 C35 37.5 36.2 40.5 35.8 43.5 C35.4 45.8 33.8 47.2 32 47.2 C30.2 47.2 28.6 45.8 28.2 43.5 C27.8 40.5 29 37.5 32 34.5 Z" fill="#EB7B28"/><path d="M32 39.2 C33.5 41 34.2 42.8 33.8 44.5 C33.6 45.8 32.8 46.5 32 46.5 C31.2 46.5 30.4 45.8 30.2 44.5 C29.8 42.8 30.5 41 32 39.2 Z" fill="#FACC15"/></svg>

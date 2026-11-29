@@ -1,16 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-katzenstreu" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#F97316" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Cat litter sack with handle and litter granules -->
-  <path d="M6 7h12l-1.5 13a2 2 0 0 1-2 1.8H9.5a2 2 0 0 1-2-1.8L6 7z" fill="#F97316" fill-opacity="0.14"/>
-  <path d="M6 7h12l-1.5 13a2 2 0 0 1-2 1.8H9.5a2 2 0 0 1-2-1.8L6 7z" fill="none" stroke="#F97316" filter="url(#glow-katzenstreu)" stroke-width="2"/>
-  <path d="M9 7V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v3" fill="none" stroke="#F97316" stroke-width="2"/>
-  <!-- Cat paw print emblem -->
-  <circle cx="12" cy="14.5" r="2.2" fill="#F97316" fill-opacity="0.35"/>
-  <circle cx="9.5" cy="12" r="0.9" fill="#F97316" fill-opacity="0.35"/>
-  <circle cx="12" cy="10.5" r="0.9" fill="#F97316" fill-opacity="0.35"/>
-  <circle cx="14.5" cy="12" r="0.9" fill="#F97316" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="29" cy="56" rx="18" ry="2.6" fill="#090D18" fill-opacity="0.32"/><path d="M12 10 L44 10 L43 16.5 L13 16.5 Z" fill="#3B82A6"/><path d="M13 15.5 L43 15.5 L44.5 52.5 C44.5 54.8 42.8 56 40.2 56 L15.8 56 C13.2 56 11.5 54.8 11.5 52.5 Z" fill="#529EC4"/><path d="M28 15.5 L43 15.5 L44.5 52.5 C44.5 54.8 42.8 56 40.2 56 L28 56 Z" fill="#3A82A6"/><rect x="16" y="23.5" width="24" height="23.5" rx="4" fill="#FAF8F2"/><ellipse cx="28" cy="39.5" rx="5.2" ry="4.4" fill="#64788F"/><circle cx="22.8" cy="33.5" r="2.2" fill="#64788F"/><circle cx="28" cy="31" r="2.2" fill="#64788F"/><circle cx="33.2" cy="33.5" r="2.2" fill="#64788F"/><g transform="rotate(14 48 44)"><rect x="46.5" y="22" width="4.2" height="16" rx="2.1" fill="#CBD7E3"/><path d="M40.5 36.5 L56.5 36.5 L54.5 53.5 C54.2 55.2 52.8 56 51 56 L46 56 C44.2 56 42.8 55.2 42.5 53.5 Z" fill="#94A8BD"/><line x1="45" y1="41" x2="45.5" y2="52" stroke="#1E293B" stroke-width="1.8" stroke-linecap="round"/><line x1="48.5" y1="41" x2="48.5" y2="52" stroke="#1E293B" stroke-width="1.8" stroke-linecap="round"/><line x1="52" y1="41" x2="51.5" y2="52" stroke="#1E293B" stroke-width="1.8" stroke-linecap="round"/></g></svg>

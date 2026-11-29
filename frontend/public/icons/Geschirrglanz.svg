@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-geschirrglanz" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#38BDF8" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Rinse aid bottle (Klarspüler) with sparkling clean glass plate -->
-  <path d="M8 8l-1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2L16 8V3h-8v5z" fill="#38BDF8" fill-opacity="0.14"/>
-  <path d="M8 8l-1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2L16 8V3h-8v5z" fill="none" stroke="#38BDF8" filter="url(#glow-geschirrglanz)" stroke-width="2"/>
-  <!-- Sparkles -->
-  <polygon points="12,11 12.8,13 15,13.8 12.8,14.6 12,16.8 11.2,14.6 9,13.8 11.2,13" fill="#38BDF8" fill-opacity="0.35"/>
-  <polygon points="15,9 15.5,10.2 16.8,10.7 15.5,11.2 15,12.5 14.5,11.2 13.2,10.7 14.5,10.2" fill="#38BDF8" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56.5" rx="14.5" ry="2.5" fill="#090D18" fill-opacity="0.32"/><rect x="27" y="7.5" width="10" height="6" rx="2" fill="#1E40AF"/><path d="M27.5 13.5 L36.5 13.5 L38 20 C43.5 22.5 46 27 46 33.5 L46 52.5 C46 54.8 44.2 56.5 41.5 56.5 L22.5 56.5 C19.8 56.5 18 54.8 18 52.5 L18 33.5 C18 27 20.5 22.5 26 20 Z" fill="#38BDF8"/><path d="M32 13.5 L36.5 13.5 L38 20 C43.5 22.5 46 27 46 33.5 L46 52.5 C46 54.8 44.2 56.5 41.5 56.5 L32 56.5 Z" fill="#0EA5E9"/><rect x="20.5" y="28.5" width="23" height="20.5" rx="3.8" fill="#FAFDFE"/><path d="M27.5 32.5 L36.5 32.5 L35.5 39 C35.2 41 33.8 42.2 32 42.2 C30.2 42.2 28.8 41 28.5 39 Z" fill="#7DD3FC"/><rect x="31" y="42" width="2" height="4" fill="#529CE0"/><path d="M28.5 46.2 L35.5 46.2" stroke="#529CE0" stroke-width="1.8" stroke-linecap="round"/><path d="M40.5 30 L41.5 32.5 L44 33.5 L41.5 34.5 L40.5 37 L39.5 34.5 L37 33.5 L39.5 32.5 Z" fill="#FACC15"/></svg>

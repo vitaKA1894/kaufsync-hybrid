@@ -1,16 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-batterien" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FACC15" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- AA battery with (+) and (-) terminals and charge indicator -->
-  <rect x="7" y="6" width="10" height="15" rx="2" fill="#FACC15" fill-opacity="0.14"/>
-  <rect x="7" y="6" width="10" height="15" rx="2" fill="none" stroke="#FACC15" filter="url(#glow-batterien)" stroke-width="2"/>
-  <!-- Positive (+) terminal stud -->
-  <rect x="10" y="3" width="4" height="3" rx="0.5" fill="#FACC15" fill-opacity="0.35" stroke="#FACC15" stroke-width="1.2"/>
-  <!-- Positive (+) symbol -->
-  <path d="M12 9v4m-2-2h4" stroke="#FACC15" stroke-width="2" stroke-linecap="round"/>
-  <!-- Negative (-) symbol -->
-  <line x1="10" y1="18" x2="14" y2="18" stroke="#FACC15" stroke-width="2" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56" rx="20" ry="2.6" fill="#090D18" fill-opacity="0.34"/><g transform="rotate(-10 22 33)"><rect x="17" y="8" width="9" height="4.2" rx="1.4" fill="#CBD7E3"/><rect x="12" y="12" width="19" height="43" rx="3.2" fill="#1E293B"/><path d="M21.5 12 L27.8 12 C29.6 12 31 13.4 31 15.2 L31 51.8 C31 53.6 29.6 55 27.8 55 L21.5 55 Z" fill="#111827"/><path d="M12 15.2 C12 13.4 13.4 12 15.2 12 L27.8 12 C29.6 12 31 13.4 31 15.2 L31 24.5 L12 24.5 Z" fill="#D98A36"/><path d="M21.5 12 L27.8 12 C29.6 12 31 13.4 31 15.2 L31 24.5 L21.5 24.5 Z" fill="#B86E20"/><path d="M21.5 15.5 L21.5 21.5 M18.5 18.5 L24.5 18.5" stroke="#FAF6EB" stroke-width="2.2" stroke-linecap="round"/></g><g transform="rotate(10 42 34)"><rect x="37.5" y="9" width="9" height="4.2" rx="1.4" fill="#CBD7E3"/><rect x="32.5" y="13" width="19" height="43" rx="3.2" fill="#2A384D"/><path d="M42 13 L48.3 13 C50.1 13 51.5 14.4 51.5 16.2 L51.5 52.8 C51.5 54.6 50.1 56 48.3 56 L42 56 Z" fill="#182233"/><path d="M32.5 16.2 C32.5 14.4 33.9 13 35.7 13 L48.3 13 C50.1 13 51.5 14.4 51.5 16.2 L51.5 25.5 L32.5 25.5 Z" fill="#E69C42"/><path d="M42 13 L48.3 13 C50.1 13 51.5 14.4 51.5 16.2 L51.5 25.5 L42 25.5 Z" fill="#C47B26"/><path d="M42 16.5 L42 22.5 M39 19.5 L45 19.5" stroke="#FAF6EB" stroke-width="2.2" stroke-linecap="round"/><polygon points="43.5,31.5 38.5,39.5 42,39.5 40.5,46.5 45.5,38.5 42,38.5" fill="#FACC15"/></g></svg>
