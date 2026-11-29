@@ -1,15 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-sellerie" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#22C55E" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Celery bunch with deeply grooved stalks and bushy leafy heads -->
-  <path d="M7 21V9a2.5 2.5 0 0 1 2.5-2.5h5A2.5 2.5 0 0 1 17 9v12" fill="#22C55E" fill-opacity="0.14"/>
-  <path d="M7 21V9a2.5 2.5 0 0 1 2.5-2.5h5A2.5 2.5 0 0 1 17 9v12" fill="none" stroke="#22C55E" filter="url(#glow-sellerie)" stroke-width="2"/>
-  <!-- Individual ribbed stalk lines -->
-  <line x1="10.5" y1="7" x2="10.5" y2="21" stroke="#22C55E" stroke-width="1.8"/>
-  <line x1="13.5" y1="7" x2="13.5" y2="21" stroke="#22C55E" stroke-width="1.8"/>
-  <!-- Bushy leafy crowns -->
-  <path d="M8 7c-1-2-3-3-4-2s0 3 2 3 M16 7c1-2 3-3 4-2s0 3-2 3 M12 6.5c0-2-1.5-3.5-2.5-3.5s-1 2 0 3.5 M12 6.5c0-2 1.5-3.5 2.5-3.5s1 2 0 3.5" fill="#22C55E" fill-opacity="0.35" stroke="#22C55E" stroke-width="1.2"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M21 24 L15.5 14 M22 23 L21.5 12 M32 23 L29 10.5 M32 23 L36 10.5 M43 24 L48.5 14 M42 23 L42.5 12" stroke="#5EA164" stroke-width="2.2" stroke-linecap="round"/><circle cx="15.5" cy="13.5" r="4" fill="#6BB070"/><circle cx="22" cy="12" r="4.2" fill="#599E5E"/><circle cx="29" cy="10.5" r="4.5" fill="#6BB070"/><circle cx="36" cy="10.5" r="4.5" fill="#4D8C53"/><circle cx="43" cy="12" r="4.2" fill="#599E5E"/><circle cx="48.5" cy="13.5" r="4" fill="#47824D"/><path d="M17.5 21.5 L25 22 L27 52 L21 52 Z" fill="#8CC278"/><path d="M46.5 21.5 L39 22 L37 52 L43 52 Z" fill="#6EA65C"/><path d="M22 22.5 L29.5 22.5 L29.5 54.5 L24 54.5 Z" fill="#A9D48C"/><path d="M29 21 L35 21 L35 55 L29 55 Z" fill="#BEE0A0"/><path d="M34.5 22.5 L42 22.5 L40 54.5 L34.5 54.5 Z" fill="#8EC474"/><path d="M26 25 L26.5 51 M32 23.5 L32 51 M38 25 L37.5 51" stroke="#E0F0C9" stroke-opacity="0.72" stroke-width="1.6" stroke-linecap="round"/><path d="M21 48.5 C26.5 50.5 37.5 50.5 43 48.5 L41.5 55.5 C36.5 57.2 27.5 57.2 22.5 55.5 Z" fill="#E3EAD0"/><path d="M32 50 L43 48.5 L41.5 55.5 C38 56.6 35 57 32 57 Z" fill="#CBD6B2"/></svg>

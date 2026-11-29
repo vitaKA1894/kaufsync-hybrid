@@ -1,17 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-kohlrabi" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#4ADE80" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Kohlrabi: spherical stem tuber with long leaf stalks radiating out -->
-  <circle cx="12" cy="15" r="6" fill="#4ADE80" fill-opacity="0.14"/>
-  <circle cx="12" cy="15" r="6" fill="none" stroke="#4ADE80" filter="url(#glow-kohlrabi)" stroke-width="2"/>
-  <!-- Root tuft at bottom -->
-  <path d="M12 21v2" stroke="#4ADE80" stroke-width="1.8" stroke-linecap="round"/>
-  <!-- Radiating leaf stalks with small leaf blades -->
-  <path d="M12 9V2.5 M12 3c-1-1-2 0-2 1s1 1 2-1z" stroke="#4ADE80" stroke-width="1.8" stroke-linecap="round"/>
-  <path d="M8 11L4 5 M4 5.5c-1-1 0-2 1-1.5s.5 1.5-1 1.5z" stroke="#4ADE80" stroke-width="1.8" stroke-linecap="round"/>
-  <path d="M16 11l4-5.5 M20 5.5c1-1 0-2-1-1.5s-.5 1.5 1 1.5z" stroke="#4ADE80" stroke-width="1.8" stroke-linecap="round"/>
-  <path d="M6.5 15H2.5 M17.5 15H21.5" stroke="#4ADE80" stroke-width="1.8" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M24 31 L14 15.5 M32 28 L32 13 M40 31 L50 15.5 M21 37 L10.5 29 M43 37 L53.5 29" stroke="#5EA169" stroke-width="2.6" stroke-linecap="round"/><path d="M32 16 C27.5 13 27.5 7.5 32 6.5 C36.5 7.5 36.5 13 32 16 Z" fill="#6BB076"/><path d="M32 6.5 C36.5 7.5 36.5 13 32 16 Z" fill="#4E8F59"/><path d="M16.5 18 C11 17.5 7.5 13 10.5 9.2 C14.5 8 18.5 12.2 16.5 18 Z" fill="#6BB076"/><path d="M47.5 18 C53 17.5 56.5 13 53.5 9.2 C49.5 8 45.5 12.2 47.5 18 Z" fill="#4E8F59"/><path d="M12.5 30.5 C7.5 30.8 5.5 26.8 8.2 23.8 C11.5 22.8 14.5 26.2 12.5 30.5 Z" fill="#6BB076"/><path d="M51.5 30.5 C56.5 30.8 58.5 26.8 55.8 23.8 C52.5 22.8 49.5 26.2 51.5 30.5 Z" fill="#4E8F59"/><path d="M32 25.5 C21.5 25.5 15 32.5 15 41.5 C15 50.2 22 56.5 32 56.5 Z" fill="#CBE3B8"/><path d="M32 25.5 C42.5 25.5 49 32.5 49 41.5 C49 50.2 42 56.5 32 56.5 Z" fill="#AED199"/><path d="M23 30.5 C19 33.5 17.8 39 19.2 44.5 C21.2 40.2 22.8 35 25 30.5 Z" fill="#E8F5DC" fill-opacity="0.72"/><path d="M29.5 55.5 L34.5 55.5 L32 59 Z" fill="#A6C48D"/></svg>

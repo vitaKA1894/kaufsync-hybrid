@@ -1,12 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-rucola" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#16A34A" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-  <!-- Iconic lobed arugula / rocket leaf with deep sinuses and rounded top -->
-  <path d="M12 22 L12 17 C9.5 16.5 7 15 7.5 13.5 C9 13.5 10.5 14 11.5 13 C8.5 12 6 10.5 6.5 9 C8.5 9 10 10 11.5 9 C8.5 8 8 6 9 5 C10.5 5 11 6.5 12 6 C11.5 4 11 2 12 2 C13 2 12.5 4 12 6 C13 6.5 13.5 5 15 5 C16 6 15.5 8 12.5 9 C14 10 15.5 9 17.5 9 C18 10.5 15.5 12 12.5 13 C13.5 14 15 13.5 16.5 13.5 C17 15 14.5 16.5 12 17 Z" fill="#16A34A" fill-opacity="0.18"/>
-  <path d="M12 22 L12 17 C9.5 16.5 7 15 7.5 13.5 C9 13.5 10.5 14 11.5 13 C8.5 12 6 10.5 6.5 9 C8.5 9 10 10 11.5 9 C8.5 8 8 6 9 5 C10.5 5 11 6.5 12 6 C11.5 4 11 2 12 2 C13 2 12.5 4 12 6 C13 6.5 13.5 5 15 5 C16 6 15.5 8 12.5 9 C14 10 15.5 9 17.5 9 C18 10.5 15.5 12 12.5 13 C13.5 14 15 13.5 16.5 13.5 C17 15 14.5 16.5 12 17 Z" fill="none" stroke="#16A34A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow-rucola)"/>
-  <!-- Central vein running from stem to tip -->
-  <path d="M12 17 L12 4" fill="none" stroke="#86EFAC" stroke-width="1.5" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><g transform="rotate(-24 27 40)"><path d="M24 52 L24 38 L15.5 36.5 L21 31 L14 27.5 L20.5 22 L16.5 17.5 L24 12 L31.5 17.5 L27.5 22 L34 27.5 L27 31 L32.5 36.5 L24 38 Z" fill="#529456"/><line x1="24" y1="53" x2="24" y2="16" stroke="#9DD197" stroke-width="1.7" stroke-linecap="round"/></g><g transform="rotate(24 37 40)"><path d="M40 52 L40 38 L31.5 36.5 L37 31 L30 27.5 L36.5 22 L32.5 17.5 L40 12 L47.5 17.5 L43.5 22 L50 27.5 L43 31 L48.5 36.5 L40 38 Z" fill="#3D7843"/><line x1="40" y1="53" x2="40" y2="16" stroke="#85BD82" stroke-width="1.7" stroke-linecap="round"/></g><path d="M32 8.5 L23.5 15 L27.8 20.2 L19.5 25.5 L27.2 29.8 L20.8 36 L29.2 38.5 L29.2 55.5 L32 55.5 Z" fill="#63AB66"/><path d="M32 8.5 L40.5 15 L36.2 20.2 L44.5 25.5 L36.8 29.8 L43.2 36 L34.8 38.5 L34.8 55.5 L32 55.5 Z" fill="#4B8C4F"/><line x1="32" y1="56" x2="32" y2="13.5" stroke="#B7E3AE" stroke-width="2" stroke-linecap="round"/></svg>

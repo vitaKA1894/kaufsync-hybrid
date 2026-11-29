@@ -1,18 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-roemersalat" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#22C55E" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-  <!-- Upright Romaine lettuce head with thick white crunchy rib and wavy outer leaves -->
-  <!-- Outer leaf body tapering to flat cut base -->
-  <path d="M9 22 C7 18 5.5 12 6.5 7 C7.5 4 10 2 12 2 C14 2 16.5 4 17.5 7 C18.5 12 17 18 15 22 Z" fill="#22C55E" fill-opacity="0.15"/>
-  <path d="M9 22 C7 18 5.5 12 6.5 7 C7.5 4 10 2 12 2 C14 2 16.5 4 17.5 7 C18.5 12 17 18 15 22 Z" fill="none" stroke="#22C55E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow-roemersalat)"/>
-  <!-- Wavy leaf apex frills -->
-  <path d="M6.5 7 C8 8.5 10 6.5 12 7 C14 6.5 16 8.5 17.5 7" fill="none" stroke="#4ADE80" stroke-width="1.6" stroke-linecap="round"/>
-  <!-- Central thick crunchy rib (white/light-green) -->
-  <path d="M12 22 L12 8" fill="none" stroke="#F8FAFC" stroke-width="2" stroke-linecap="round"/>
-  <!-- Diagonal leaf rib veins -->
-  <path d="M12 17 C9.5 15.5 8 14 7 13.5 M12 17 C14.5 15.5 16 14 17 13.5" fill="none" stroke="#86EFAC" stroke-width="1.5" stroke-linecap="round"/>
-  <path d="M12 13 C10 11.5 8.5 10 7.5 9.5 M12 13 C14 11.5 15.5 10 16.5 9.5" fill="none" stroke="#86EFAC" stroke-width="1.5" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M32 8 C23.5 8 17 15.5 16 28 C15.2 38.5 19.5 49.5 25.5 55.5 L38.5 55.5 C44.5 49.5 48.8 38.5 48 28 C47 15.5 40.5 8 32 8 Z" fill="#427D4C"/><path d="M22.5 12 C16 14 13.5 23 14.5 34.5 C15.5 45 20.5 53 27.5 56.5 L32 56.5 L32 22 C28.5 16.5 25.5 13 22.5 12 Z" fill="#5EA164"/><path d="M41.5 12 C48 14 50.5 23 49.5 34.5 C48.5 45 43.5 53 36.5 56.5 L32 56.5 L32 22 C35.5 16.5 38.5 13 41.5 12 Z" fill="#4B8A53"/><path d="M32 15.5 C26.5 17 22.5 25 22.5 36.5 C22.5 46.5 26 53.5 32 56.5 C38 53.5 41.5 46.5 41.5 36.5 C41.5 25 37.5 17 32 15.5 Z" fill="#A6CF76"/><path d="M32 15.5 C37.5 17 41.5 25 41.5 36.5 C41.5 46.5 38 53.5 32 56.5 Z" fill="#8BB85D"/><path d="M30 56 L29.5 25.5 L34.5 25.5 L34 56 Z" fill="#EDF2D3"/><path d="M26.5 55.5 C23.5 47 21 38.5 20 29.5" fill="none" stroke="#DCE8B7" stroke-width="2.2" stroke-linecap="round"/><path d="M37.5 55.5 C40.5 47 43 38.5 44 29.5" fill="none" stroke="#CCE0A2" stroke-width="2.2" stroke-linecap="round"/><rect x="26.5" y="54.5" width="11" height="2.8" rx="1.4" fill="#DCE3C3"/></svg>

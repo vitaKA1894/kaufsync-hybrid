@@ -1,12 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-kartoffeln" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#D97706" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Earthy potato with skin eyes/dimples -->
-  <path d="M4 12c0-5 4-8 10-8 4.5 0 6 3 6 7s-2.5 8-8 8c-5.5 0-8-3-8-7z" fill="#D97706" fill-opacity="0.14"/>
-  <path d="M4 12c0-5 4-8 10-8 4.5 0 6 3 6 7s-2.5 8-8 8c-5.5 0-8-3-8-7z" fill="none" stroke="#D97706" filter="url(#glow-kartoffeln)" stroke-width="2"/>
-  <!-- Potato eyes -->
-  <path d="M8 9c1 0 1.5.5 1 .8 M14 9c1 0 1.5.5 1 .8 M10 15c1 0 1.5.5 1 .8 M15 14c1 0 1.5.5 1 .8" stroke="#D97706" stroke-width="1.5" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><g transform="rotate(-18 39 24)"><path d="M22 24 C22 15.8 29.8 11.5 40 12.2 C49.5 12.8 55.5 18.2 54.8 25.5 C54.2 32.5 46.5 36.8 36.8 36.2 C27.5 35.6 22 31.5 22 24 Z" fill="#B8834B"/><path d="M22.5 26 C29 29.2 45 29.2 54.5 25.5 C53.8 32.5 46.5 36.8 36.8 36.2 C28.2 35.6 23.2 32 22.5 26 Z" fill="#996836"/><circle cx="34" cy="19.5" r="1.4" fill="#6E4721" fill-opacity="0.7"/><circle cx="45" cy="22.5" r="1.3" fill="#6E4721" fill-opacity="0.7"/></g><ellipse cx="27" cy="41.5" rx="19" ry="13.5" transform="rotate(14 27 41.5)" fill="#0B1120" fill-opacity="0.24"/><g transform="rotate(14 27 41)"><path d="M8.5 41.5 C8.5 32.5 16.8 27.5 28 28 C39.5 28.5 46.5 34.5 45.8 42.8 C45 50.8 36.8 55.5 25.5 54.8 C15 54.2 8.5 49.5 8.5 41.5 Z" fill="#D9AA64"/><path d="M9.5 44 C17.5 47.5 35.5 47.5 45.5 42.8 C44.8 50.8 36.8 55.5 25.5 54.8 C16.2 54.2 10.5 50.2 9.5 44 Z" fill="#BC8B47"/><path d="M16 33.5 C21 30.8 30 30.8 35.5 33.2 C30.5 34.2 22 34.5 16 33.5 Z" fill="#F0CF95" fill-opacity="0.65"/><path d="M19 39.5 Q20.8 41 22.6 39.5" fill="none" stroke="#855C28" stroke-width="1.7" stroke-linecap="round"/><path d="M33.5 38 Q35.2 39.5 36.8 38" fill="none" stroke="#855C28" stroke-width="1.7" stroke-linecap="round"/><circle cx="28" cy="45.2" r="1.4" fill="#855C28" fill-opacity="0.72"/></g></svg>

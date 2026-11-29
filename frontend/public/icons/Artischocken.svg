@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-artischocken" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#15803D" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Globe artichoke with overlapping pointed scales -->
-  <ellipse cx="12" cy="12" rx="7" ry="8" fill="#15803D" fill-opacity="0.14"/>
-  <ellipse cx="12" cy="12" rx="7" ry="8" fill="none" stroke="#15803D" filter="url(#glow-artischocken)" stroke-width="2"/>
-  <!-- Overlapping bracts -->
-  <path d="M12 4l-2 3h4l-2-3zm-4 4l-2 3h4l-2-3zm8 0l-2 3h4l-2-3zm-6 4l-2 3h4l-2-3zm4 0l-2 3h4l-2-3z" fill="#15803D" fill-opacity="0.35" stroke="#15803D" stroke-width="1.2"/>
-  <path d="M12 20v3" stroke="#15803D" stroke-width="2.5" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M28 45 L36 45 L37.2 57.5 C34 58.2 30 58.2 26.8 57.5 Z" fill="#6F8C58"/><path d="M32 45 L36 45 L37.2 57.5 L32 58 Z" fill="#567042"/><path d="M32 7.5 C36.5 12 39 18.5 38.5 26 L25.5 26 C25 18.5 27.5 12 32 7.5 Z" fill="#7D5C7A"/><path d="M32 12 C35.8 16 38 20.5 38 26 L26 26 C26 20.5 28.2 16 32 12 Z" fill="#9BB578"/><path d="M21 12.5 C26.5 14.5 30 20.5 30.5 29 L17.5 30.5 C16.5 22.5 17.5 16 21 12.5 Z" fill="#725270"/><path d="M21 16.2 C25.5 18.2 28.8 22.8 29.8 29 L17.8 30.5 C17.2 24 18.2 19 21 16.2 Z" fill="#8BA86A"/><path d="M43 12.5 C37.5 14.5 34 20.5 33.5 29 L46.5 30.5 C47.5 22.5 46.5 16 43 12.5 Z" fill="#634561"/><path d="M43 16.2 C38.5 18.2 35.2 22.8 34.2 29 L46.2 30.5 C46.8 24 45.8 19 43 16.2 Z" fill="#728F54"/><path d="M13 22 C19.5 22.5 25.5 29 27.5 39 L15 41 C11.5 34.5 11 27 13 22 Z" fill="#7E9C5E"/><path d="M13 22 C15.8 22.2 18.2 23.8 19.5 25.8 L13.2 27.5 C12.4 25.2 12.5 23.2 13 22 Z" fill="#7D5C7A"/><path d="M51 22 C44.5 22.5 38.5 29 36.5 39 L49 41 C52.5 34.5 53 27 51 22 Z" fill="#617D47"/><path d="M51 22 C48.2 22.2 45.8 23.8 44.5 25.8 L50.8 27.5 C51.6 25.2 51.5 23.2 51 22 Z" fill="#634561"/><path d="M32 19.5 C38.5 24 42 32.5 40 43.5 L24 43.5 C22 32.5 25.5 24 32 19.5 Z" fill="#A5C080"/><path d="M32 19.5 C38.5 24 42 32.5 40 43.5 L32 43.5 Z" fill="#89A667"/><path d="M15.5 34 C22 35 28 40 32 49.5 C22.5 49.5 15.8 44.5 15.5 34 Z" fill="#749156"/><path d="M48.5 34 C42 35 36 40 32 49.5 C41.5 49.5 48.2 44.5 48.5 34 Z" fill="#58733E"/><path d="M32 33.5 C37 37 39.2 43 37.5 49.5 L26.5 49.5 C24.8 43 27 37 32 33.5 Z" fill="#9BB578"/><path d="M32 33.5 C37 37 39.2 43 37.5 49.5 L32 49.5 Z" fill="#7F9C5E"/></svg>

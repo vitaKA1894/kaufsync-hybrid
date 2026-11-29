@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-schnittlauch" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#22C55E" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Chives: tall hollow green spears with purple blossom on top -->
-  <line x1="8" y1="21" x2="9" y2="4" stroke="#22C55E" filter="url(#glow-schnittlauch)" stroke-width="2" stroke-linecap="round"/>
-  <line x1="12" y1="21" x2="12" y2="6" stroke="#22C55E" stroke-width="2" stroke-linecap="round"/>
-  <line x1="16" y1="21" x2="15" y2="5" stroke="#22C55E" stroke-width="2" stroke-linecap="round"/>
-  <!-- Chive flower blossom on main spear -->
-  <circle cx="9" cy="3.5" r="2.2" fill="#22C55E" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M21 56 L16.5 17 L21 16.5 L25.5 56 Z" fill="#529E5B"/><path d="M26 56 L24.5 13 L29.2 13 L30.2 56 Z" fill="#63B06B"/><path d="M31.5 56 L32.5 11.5 L37.2 11.5 L36 56 Z" fill="#468C4F"/><path d="M36.5 56 L41 18.5 L45.5 19.2 L40.5 56 Z" fill="#58A360"/><path d="M40 52 L48.5 22.5" stroke="#468C4F" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="18.8" cy="16.8" rx="2.3" ry="1.2" fill="#C4EBC2"/><ellipse cx="26.8" cy="13" rx="2.4" ry="1.2" fill="#D2F2D0"/><ellipse cx="34.8" cy="11.5" rx="2.4" ry="1.2" fill="#C4EBC2"/><ellipse cx="43.2" cy="18.8" rx="2.3" ry="1.2" fill="#D2F2D0"/><circle cx="48.5" cy="20" r="8.2" fill="#9E6BB8"/><path d="M48.5 11.8 A8.2 8.2 0 0 1 48.5 28.2 Z" fill="#7D4C96"/><circle cx="45.2" cy="16.8" r="2.6" fill="#C79CE0"/><circle cx="51.2" cy="17.2" r="2.5" fill="#B282CC"/><circle cx="45.5" cy="22.8" r="2.4" fill="#B282CC"/><circle cx="51.5" cy="22.8" r="2.4" fill="#905FA8"/><circle cx="48.5" cy="20" r="2.6" fill="#D8B6ED"/><rect x="20.5" y="40.5" width="23" height="5.8" rx="2" fill="#C98D55"/><rect x="32" y="40.5" width="11.5" height="5.8" rx="2" fill="#AD713D"/><path d="M31.5 45 L28 50.5 M33 45 L36.8 50.5" stroke="#AD713D" stroke-width="2" stroke-linecap="round"/></svg>

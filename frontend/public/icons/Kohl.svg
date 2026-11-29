@@ -1,15 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-kohl" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#22C55E" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Solid head of Savoy/white cabbage with thick veined wrapping leaves -->
-  <circle cx="12" cy="12.5" r="8" fill="#22C55E" fill-opacity="0.14"/>
-  <circle cx="12" cy="12.5" r="8" fill="none" stroke="#22C55E" filter="url(#glow-kohl)" stroke-width="2"/>
-  <!-- Big curved wrapping leaf ribs -->
-  <path d="M6 8c3 4 8 4 12-1" stroke="#22C55E" stroke-width="1.8" stroke-linecap="round"/>
-  <path d="M4.5 13.5c4 3 11 3 15-1" stroke="#22C55E" stroke-width="1.8" stroke-linecap="round"/>
-  <!-- Central stalk & vein branches -->
-  <path d="M12 5v15 M12 11l-3-2 M12 14l3-2 M12 17l-2.5-1.5" stroke="#22C55E" stroke-width="1.6" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="23.5" fill="#7AB584"/><path d="M32 8.5 A23.5 23.5 0 0 1 32 55.5 Z" fill="#5E9969"/><path d="M12.5 20 C22 14.5 36.5 18.5 42.5 31 C45.5 37.5 42.5 48.5 32 54.5 C19.5 54 9 43.8 9 31.5 C9 27.2 10.2 23.2 12.5 20 Z" fill="#9FD1A2"/><path d="M51.5 20 C42.5 17 31 24 27 36.5 C25 43 27 50 32 55.2 C45 54.8 55.2 44.5 55.2 31.8 C55.2 27.5 53.8 23.2 51.5 20 Z" fill="#7EB887"/><path d="M21 26.5 C25 20.5 35.5 19.8 41 26 C45.5 31 44.2 39.5 38.5 44 C31.5 48.5 22.2 45 20.2 37.5 C19.2 33.5 19.5 29.2 21 26.5 Z" fill="#BBE0B8"/><path d="M32 21.8 C38.5 22.2 43.5 28 43 35.2 C42.5 40.5 38.5 44.5 33 45.8 C36.5 40 37 30 32 21.8 Z" fill="#95C997"/><path d="M32 54.5 C26.5 46.5 21 38.5 16.5 29 M32 54.5 C37.5 46.5 43 38.5 47.5 29 M32 54.5 C31.8 44.5 32 35.5 32 27.5" fill="none" stroke="#EDF5E4" stroke-width="2.2" stroke-linecap="round" stroke-opacity="0.85"/><path d="M22.5 39.5 L16 38 M41.5 39.5 L48 38" fill="none" stroke="#EDF5E4" stroke-width="1.6" stroke-linecap="round" stroke-opacity="0.72"/><path d="M27.5 52.5 L36.5 52.5 L35 56.8 L29 56.8 Z" fill="#E3EAD6"/></svg>

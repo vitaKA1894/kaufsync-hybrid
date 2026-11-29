@@ -1,15 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-kraeuter" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#22C55E" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Bouquet of fresh culinary herbs tied with a ribbon -->
-  <path d="M12 21V9m-3 12V11m6 10V11" stroke="#22C55E" filter="url(#glow-kraeuter)" stroke-width="2" stroke-linecap="round"/>
-  <!-- Leaves blossoming out -->
-  <circle cx="9" cy="8" r="2.5" fill="#22C55E" fill-opacity="0.14"/>
-  <circle cx="15" cy="8" r="2.5" fill="#22C55E" fill-opacity="0.14"/>
-  <circle cx="12" cy="5" r="2.5" fill="#22C55E" fill-opacity="0.14"/>
-  <!-- Ribbon tie -->
-  <rect x="7" y="15" width="10" height="2.5" rx="0.5" fill="#22C55E" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M24 34 L17 13" stroke="#7A5638" stroke-width="2" stroke-linecap="round"/><path d="M22 28 L14 25 M21 24 L13 20.5 M19.5 19.5 L12.5 16 M22 26 L26 21 M20 21 L24 16" stroke="#6D8F7B" stroke-width="2.2" stroke-linecap="round"/><path d="M32 34 L32 10" stroke="#3B7D4B" stroke-width="2.2" stroke-linecap="round"/><path d="M32 8 C26.5 10.5 24 17.5 26.5 24.5 C28 28.5 31 30 32 30 Z" fill="#52AD65"/><path d="M32 8 C37.5 10.5 40 17.5 37.5 24.5 C36 28.5 33 30 32 30 Z" fill="#3B8C4D"/><path d="M40 34 L46.5 17" stroke="#5EA363" stroke-width="2" stroke-linecap="round"/><circle cx="45" cy="16.5" r="4.5" fill="#7CC26E"/><circle cx="50.5" cy="20.5" r="4.2" fill="#63A85B"/><circle cx="41.5" cy="22.5" r="4.2" fill="#8CD17E"/><path d="M16 33 L48 33 L44.5 55 C44.2 56.5 42.5 57.5 40.5 57.5 L23.5 57.5 C21.5 57.5 19.8 56.5 19.5 55 Z" fill="#D47452"/><path d="M32 33 L48 33 L44.5 55 C44.2 56.5 42.5 57.5 40.5 57.5 L32 57.5 Z" fill="#B85A3B"/><path d="M16.6 37 L47.4 37 L47 40 L17 40 Z" fill="#7D331C" fill-opacity="0.32"/><rect x="13" y="30.5" width="38" height="7" rx="2.5" fill="#E38664"/><path d="M32 30.5 L48.5 30.5 C49.9 30.5 51 31.6 51 33 L51 35 C51 36.4 49.9 37.5 48.5 37.5 L32 37.5 Z" fill="#C96B4B"/></svg>

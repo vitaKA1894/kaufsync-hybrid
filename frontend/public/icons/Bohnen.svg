@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-bohnen" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#22C55E" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Can labeled BOHNEN with kidney bean -->
-  <rect x="6" y="5" width="12" height="15" rx="2" fill="#22C55E" fill-opacity="0.14"/>
-  <rect x="6" y="5" width="12" height="15" rx="2" fill="none" stroke="#22C55E" filter="url(#glow-bohnen)" stroke-width="2"/>
-  <rect x="6" y="9.5" width="12" height="5" fill="#22C55E" fill-opacity="0.14"/>
-  <text x="12" y="13.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.3" font-weight="900" letter-spacing="0.3" fill="#22C55E" fill-opacity="0.35" text-anchor="middle">BOHNEN</text>
-  <!-- Kidney bean shape -->
-  <path d="M10 17c0-1.5 1-2.5 2-2.5s2 1 2 2.5-1 2-2 2-2-.5-2-2z" fill="#22C55E" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><g transform="rotate(-8 32 32)"><path d="M12.5 28 C21 15 39 10.5 52 15.5 C54.5 16.5 54 20.5 51.2 21.8 C40 20.5 26 24.5 18.2 34.5 C15.2 37.2 10.5 32.5 12.5 28 Z" fill="#4E8A57"/><path d="M15.5 29.8 C23.5 19.5 39 15.5 51 18.8 C40 16.5 24 20.5 15.5 29.8 Z" fill="#6BB074"/><ellipse cx="26.5" cy="21" rx="3.4" ry="2.2" transform="rotate(-28 26.5 21)" fill="#88C98F" fill-opacity="0.45"/><ellipse cx="37.5" cy="17.2" rx="3.4" ry="2.2" transform="rotate(-10 37.5 17.2)" fill="#88C98F" fill-opacity="0.45"/></g><path d="M12 45 C23 36 39 30 53 33 C51 39 37 47 16 50 Z" fill="#0B1120" fill-opacity="0.22"/><path d="M10.5 47.5 C19.5 34.5 37.5 27.5 53 30.5 C55.8 31.2 55.8 35.8 52.8 37.5 C40.5 38 26.8 43.2 18.5 53.5 C15.5 56.5 8.5 52.2 10.5 47.5 Z" fill="#69AD6E"/><path d="M12.8 51.8 C23 43.8 38.5 37.5 53.5 35.8 C52.8 37.2 51.8 37.8 50 38.2 C38.5 39.2 26 44.5 18.5 53.5 C16.5 55.5 14 54.2 12.8 51.8 Z" fill="#498550"/><ellipse cx="23.5" cy="43.5" rx="3.8" ry="2.4" transform="rotate(-34 23.5 43.5)" fill="#96D199" fill-opacity="0.58"/><ellipse cx="34.2" cy="37.2" rx="3.8" ry="2.4" transform="rotate(-22 34.2 37.2)" fill="#96D199" fill-opacity="0.58"/><ellipse cx="45.2" cy="34" rx="3.6" ry="2.2" transform="rotate(-10 45.2 34)" fill="#96D199" fill-opacity="0.52"/><path d="M52.5 32.5 L56.5 31.2 L56.8 33.4 L53 34.5 Z" fill="#3C6E42"/><path d="M51.5 14.5 L55.2 12.8 L55.8 14.8 L52.2 16.5 Z" fill="#3C6E42"/></svg>

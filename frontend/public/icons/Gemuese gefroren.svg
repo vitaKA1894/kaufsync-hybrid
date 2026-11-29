@@ -1,18 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-gemuese-gefroren" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#38BDF8" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Frozen vegetable bag with snowflake symbol -->
-  <rect x="5" y="5" width="14" height="15" rx="2" fill="#38BDF8" fill-opacity="0.14"/>
-  <rect x="5" y="5" width="14" height="15" rx="2" fill="none" stroke="#38BDF8" filter="url(#glow-gemuese-gefroren)" stroke-width="2"/>
-  <!-- Snowflake -->
-  <line x1="12" y1="8" x2="12" y2="16" stroke="#38BDF8" stroke-width="1.8" stroke-linecap="round"/>
-  <line x1="8" y1="12" x2="16" y2="12" stroke="#38BDF8" stroke-width="1.8" stroke-linecap="round"/>
-  <line x1="9" y1="9" x2="15" y2="15" stroke="#38BDF8" stroke-width="1.5" stroke-linecap="round"/>
-  <line x1="9" y1="15" x2="15" y2="9" stroke="#38BDF8" stroke-width="1.5" stroke-linecap="round"/>
-  <!-- Frozen peas/carrots inside -->
-  <circle cx="8" cy="18" r="0.9" fill="#38BDF8" fill-opacity="0.35"/>
-  <circle cx="16" cy="18" r="0.9" fill="#38BDF8" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M18.5 38 L25.5 38 L24.8 50 L19.2 50 Z" fill="#9BBF68"/><circle cx="16.5" cy="30.5" r="7.5" fill="#5EA364"/><circle cx="27.5" cy="30.5" r="7.5" fill="#447E4B"/><circle cx="22" cy="24.5" r="8" fill="#529458"/><path d="M27.5 39.5 L49.5 32.5 C52.5 36.5 52.5 43.5 49.5 48.5 L31.5 53.5 C27 51 25.5 44.5 27.5 39.5 Z" fill="#EB823B"/><path d="M29.5 46.5 L51 40.5 C51.2 43.5 50.5 46.5 49.5 48.5 L31.5 53.5 Z" fill="#CF6725"/><circle cx="25" cy="49.5" r="5.5" fill="#9CD462"/><path d="M25 44 A5.5 5.5 0 0 1 25 55 Z" fill="#7FB849"/><circle cx="35.5" cy="51.5" r="5.5" fill="#8CC754"/><path d="M35.5 46 A5.5 5.5 0 0 1 35.5 57 Z" fill="#70A83E"/><circle cx="45.5" cy="49.2" r="5.2" fill="#9CD462"/><path d="M45.5 44 A5.2 5.2 0 0 1 45.5 54.4 Z" fill="#7FB849"/><circle cx="43.5" cy="21.5" r="14.2" fill="#3B82B8" fill-opacity="0.92"/><path d="M43.5 7.3 A14.2 14.2 0 0 1 43.5 35.7 Z" fill="#2A6696"/><g transform="translate(43.5, 21.5)" stroke="#E0F2FE" stroke-width="2.2" stroke-linecap="round"><line x1="0" y1="-9" x2="0" y2="9"/><line x1="-7.8" y1="-4.5" x2="7.8" y2="4.5"/><line x1="-7.8" y1="4.5" x2="7.8" y2="-4.5"/><path d="M-2.4 -6.8 L0 -4.5 L2.4 -6.8 M-2.4 6.8 L0 4.5 L2.4 6.8" fill="none" stroke-width="1.6"/><path d="M-6.8 -1.8 L-4.2 -2.4 L-4.6 -5.2 M6.8 1.8 L4.2 2.4 L4.6 5.2" fill="none" stroke-width="1.6"/><circle cx="0" cy="0" r="2.1" fill="#E0F2FE" stroke="none"/></g></svg>

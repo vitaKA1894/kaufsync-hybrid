@@ -1,18 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-salbei" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#4ADE80" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-  <!-- Oblong, velvety tongue-shaped sage leaves spray -->
-  <!-- Stem -->
-  <path d="M12 22 C12 17 12 14 12 12" fill="none" stroke="#16A34A" stroke-width="1.8" stroke-linecap="round"/>
-  <!-- Central main sage leaf -->
-  <path d="M12 12 C9 9.5 8 5 10.5 2.5 C11.5 2 12.5 2 13.5 2.5 C16 5 15 9.5 12 12 Z" fill="#4ADE80" fill-opacity="0.2"/>
-  <path d="M12 12 C9 9.5 8 5 10.5 2.5 C11.5 2 12.5 2 13.5 2.5 C16 5 15 9.5 12 12 Z" fill="none" stroke="#4ADE80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow-salbei)"/>
-  <path d="M12 11 L12 4" fill="none" stroke="#86EFAC" stroke-width="1.4" stroke-linecap="round"/>
-  <!-- Left leaf -->
-  <path d="M11 14 C7.5 13.5 4 12 3 9 C4.5 7.5 7 8 10 11 Z" fill="#4ADE80" fill-opacity="0.18" stroke="#4ADE80" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow-salbei)"/>
-  <!-- Right leaf -->
-  <path d="M13 14 C16.5 13.5 20 12 21 9 C19.5 7.5 17 8 14 11 Z" fill="#4ADE80" fill-opacity="0.18" stroke="#4ADE80" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow-salbei)"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M30.5 46 L33.5 46 L33 57 L31 57 Z" fill="#6D8778"/><g transform="rotate(-32 28 45)"><path d="M26 47 C20 40 18.5 24 26 11 C33.5 24 32 40 26 47 Z" fill="#8FA899"/><path d="M26 11 C33.5 24 32 40 26 47 Z" fill="#758F80"/><line x1="26" y1="45" x2="26" y2="15" stroke="#C8DBD0" stroke-width="1.8" stroke-linecap="round"/></g><g transform="rotate(32 36 45)"><path d="M38 47 C32 40 30.5 24 38 11 C45.5 24 44 40 38 47 Z" fill="#7D9687"/><path d="M38 11 C45.5 24 44 40 38 47 Z" fill="#647D6F"/><line x1="38" y1="45" x2="38" y2="15" stroke="#B8CFC1" stroke-width="1.8" stroke-linecap="round"/></g><path d="M32 7 C24.5 18.5 23.5 38 32 48.5 Z" fill="#A3BAAC"/><path d="M32 7 C39.5 18.5 40.5 38 32 48.5 Z" fill="#859E8F"/><line x1="32" y1="47" x2="32" y2="11.5" stroke="#DCEBE2" stroke-width="2.2" stroke-linecap="round"/><path d="M32 36 L27.5 32 M32 27.5 L28 24 M32 36 L36.5 32 M32 27.5 L36 24" stroke="#DCEBE2" stroke-opacity="0.6" stroke-width="1.3" stroke-linecap="round"/></svg>

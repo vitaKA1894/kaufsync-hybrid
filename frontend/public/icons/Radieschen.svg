@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-radieschen" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#F43F5E" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Round red radish with tail root and leafy greens -->
-  <circle cx="12" cy="13.5" r="6.5" fill="#F43F5E" fill-opacity="0.14"/>
-  <circle cx="12" cy="13.5" r="6.5" fill="none" stroke="#F43F5E" filter="url(#glow-radieschen)" stroke-width="2"/>
-  <!-- Taproot tail -->
-  <path d="M12 20c0 1.5-1 2.5-1 3.5" stroke="#F43F5E" stroke-width="1.8" stroke-linecap="round"/>
-  <!-- Leaves on top -->
-  <path d="M12 7V2m-2 5L7 3m7 4l3-4" stroke="#F43F5E" stroke-width="2" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><g transform="rotate(20 43 37)"><path d="M43 24 C39.5 18 39 12.5 43 10.5 C47 12.5 46.5 18 43 24 Z" fill="#4E8F5B"/><path d="M43 24 C47.5 19.5 51.5 17 52.5 19.8 C52 23 47.5 24.5 43 24 Z" fill="#63A86E"/><circle cx="43" cy="34.5" r="10.5" fill="#BF2E5E"/><path d="M43 24 A10.5 10.5 0 0 0 43 45 Z" fill="#DB3F72"/><path d="M36.5 42.5 C40.5 44.2 45.5 44.2 49.5 42.5 C47.5 46.5 44.5 49 43 54 C41.5 49 38.5 46.5 36.5 42.5 Z" fill="#F2EDE0"/></g><circle cx="24" cy="39.5" r="12.5" fill="#0B1120" fill-opacity="0.2"/><g transform="rotate(-14 23 39)"><path d="M23 25 C17.5 18.5 18 11 23 8.5 C28 11 28.5 18.5 23 25 Z" fill="#68B074"/><path d="M23 8.5 C28 11 28.5 18.5 23 25 Z" fill="#4B8C57"/><path d="M23 24.5 C16.5 20.5 11.8 18 11 21.2 C12 24.8 17.5 26 23 24.5 Z" fill="#5EA369"/><path d="M23 24.5 C29.5 20.5 34.2 18 35 21.2 C34 24.8 28.5 26 23 24.5 Z" fill="#468251"/><path d="M23 24.5 C15.2 24.5 10.5 30.2 10.5 37.5 C10.5 44.8 15.5 49.5 23 49.5 Z" fill="#E64378"/><path d="M23 24.5 C30.8 24.5 35.5 30.2 35.5 37.5 C35.5 44.8 30.5 49.5 23 49.5 Z" fill="#C42E60"/><path d="M16.2 29.5 C13.8 32 13.2 36.2 14.5 39.8 C16.2 36.5 17.2 32.8 18.5 29.5 Z" fill="#F78AB0" fill-opacity="0.62"/><path d="M14.8 45.8 C19.5 47.8 26.5 47.8 31.2 45.8 C28.8 50.2 25.2 52.8 23 58.2 C20.8 52.8 17.2 50.2 14.8 45.8 Z" fill="#FAF7EE"/><path d="M23 47.2 C26.5 47.2 29 46.6 31.2 45.8 C28.8 50.2 25.2 52.8 23 58.2 Z" fill="#E3DDD0"/></g></svg>

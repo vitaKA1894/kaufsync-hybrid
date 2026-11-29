@@ -1,15 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-salat" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#22C55E" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Fresh round head of butterhead/curly lettuce with ruffled leafy layers -->
-  <circle cx="12" cy="13" r="8" fill="#22C55E" fill-opacity="0.14"/>
-  <circle cx="12" cy="13" r="8" fill="none" stroke="#22C55E" filter="url(#glow-salat)" stroke-width="2"/>
-  <!-- Wavy ruffled outer leaf edges -->
-  <path d="M5 11c1.5-1.5 3-1 4.5.5s3.5 1.5 5 0 3-2 4.5-.5" fill="none" stroke="#22C55E" stroke-width="1.8" stroke-linecap="round"/>
-  <path d="M5.5 15c2-1 4-.5 5.5 1s3.5 1 5.5 0 2-2 3.5-1" fill="none" stroke="#22C55E" stroke-width="1.8" stroke-linecap="round"/>
-  <!-- Rosette lettuce heart swirl -->
-  <path d="M10 10.5c1-1.5 3-1.5 4 0s.5 2.5-1 3-2.5 0-3-1" fill="none" stroke="#22C55E" stroke-width="1.6" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="17.5" r="10.5" fill="#5CA35E"/><circle cx="44.5" cy="24.5" r="10.5" fill="#46874B"/><circle cx="44.5" cy="39.5" r="10.5" fill="#3E7A43"/><circle cx="32" cy="46.5" r="10.5" fill="#4B8C4F"/><circle cx="19.5" cy="39.5" r="10.5" fill="#599E5C"/><circle cx="19.5" cy="24.5" r="10.5" fill="#68B068"/><circle cx="32" cy="22" r="8.8" fill="#8CC973"/><circle cx="40.5" cy="28" r="8.8" fill="#77B562"/><circle cx="38" cy="38.5" r="8.8" fill="#6BA858"/><circle cx="26" cy="38.5" r="8.8" fill="#82C26B"/><circle cx="23.5" cy="28" r="8.8" fill="#96D17B"/><circle cx="32" cy="32" r="10.2" fill="#B8E08D"/><path d="M32 21.8 A10.2 10.2 0 0 1 32 42.2 Z" fill="#9FD175"/><path d="M27.5 31 C28 26.5 34.5 25.5 36.8 29.2 C38.8 32.5 36.2 37.5 31.8 37.5 C28.5 37.5 26.5 35 27.5 31 Z" fill="none" stroke="#5EA15B" stroke-opacity="0.55" stroke-width="1.8" stroke-linecap="round"/><circle cx="32" cy="32" r="3.4" fill="#D9F0B4"/></svg>

@@ -1,12 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-chili" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#EF4444" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Hot chili pepper with flame curve and pointy tip -->
-  <path d="M16 6c-3 1-6 4-8 8s-3 6-4 7c3 0 7-3 10-6s4-6 3-8l-1-1z" fill="#EF4444" fill-opacity="0.14"/>
-  <path d="M16 6c-3 1-6 4-8 8s-3 6-4 7c3 0 7-3 10-6s4-6 3-8l-1-1z" fill="none" stroke="#EF4444" filter="url(#glow-chili)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- Stem & cap -->
-  <path d="M16 6c1-2 2-3 4-3" stroke="#EF4444" stroke-width="2" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M35 16.5 C26.5 16 17.5 22 12 32.5 C10.8 34.8 12.2 36.2 14.5 35 C23 30.8 31.8 29 38.5 22.5 C40.5 20.5 38.5 16.8 35 16.5 Z" fill="#BA3038"/><path d="M35.5 16.5 L40.5 13.5 L42.5 16.2 L38.2 21 Z" fill="#4E8A58"/><path d="M46 21 C41 37 28 49 11 53 C25 56 44 48 52 29 Z" fill="#0B1120" fill-opacity="0.22"/><path d="M46.5 18.8 C53.5 22.8 53.5 34.5 46.2 44.2 C38.5 54 24.5 57.5 11.5 53.8 C9.2 53 9.5 50.2 12 49.5 C22.5 46.8 31.5 41.5 36.5 31.8 C38.5 27.8 38.8 23.2 41.2 19.5 C42.8 17.2 44.8 17.8 46.5 18.8 Z" fill="#E03E42"/><path d="M48 20.2 C53.5 24.5 53.2 35.2 46.2 44.2 C38.5 54 24.5 57.5 11.5 53.8 C25 53.2 36.8 47.2 43 36.5 C46.2 30.8 47.8 25.2 48 20.2 Z" fill="#B82930"/><path d="M41.5 25.5 C39 32.5 34.2 39.2 26.8 44.5 C32.8 42.5 39 36.5 42.8 28.2 Z" fill="#F57A78" fill-opacity="0.62"/><path d="M39.2 18.8 C41.8 15.8 46.2 16.2 49 19.8 C49.8 21 50.2 22.8 49.5 24.2 L45.5 21.8 L42.5 23.8 L41.2 20.5 Z" fill="#65A86E"/><path d="M44.5 17.5 C46.2 12.8 49.8 10 53.8 9.8 L54 12.8 C51 13.2 48.5 15 47.2 18.5 Z" fill="#4B8554"/></svg>

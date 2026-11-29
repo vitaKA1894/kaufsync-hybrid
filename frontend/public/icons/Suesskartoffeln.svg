@@ -1,12 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-suesskartoffeln" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#EA580C" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Elongated tapered sweet potato cut open showing vibrant interior -->
-  <ellipse cx="12" cy="13" rx="9" ry="5.5" fill="#EA580C" fill-opacity="0.14" stroke="#EA580C" filter="url(#glow-suesskartoffeln)" stroke-width="2" transform="rotate(-20 12 13)"/>
-  <!-- Cut slice face -->
-  <ellipse cx="15.5" cy="10" rx="4.5" ry="3.5" fill="#EA580C" fill-opacity="0.14" stroke="#EA580C" stroke-width="1.8" transform="rotate(-20 15.5 10)"/>
-  <circle cx="15.5" cy="10" r="1.5" fill="#0b0f19"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><g transform="rotate(-32 29 31)"><path d="M4.5 31 C11 23 20.5 19.5 30 19.5 C39.5 19.5 49 23 55.5 31 C49 39 39.5 42.5 30 42.5 C20.5 42.5 11 39 4.5 31 Z" fill="#C45E46"/><path d="M4.5 31 L55.5 31 C49 39 39.5 42.5 30 42.5 C20.5 42.5 11 39 4.5 31 Z" fill="#9E4230"/><path d="M18 24.5 C24 22.2 35 22.2 42 24.5 C35 25.4 24 25.4 18 24.5 Z" fill="#E38B74" fill-opacity="0.58"/><path d="M22 34.5 L27 34.5 M35 35.5 L40 35.5" stroke="#732B1D" stroke-opacity="0.5" stroke-width="1.5" stroke-linecap="round"/></g><circle cx="43.5" cy="44" r="12.5" fill="#0B1120" fill-opacity="0.28"/><circle cx="44" cy="43" r="12.5" fill="#A64633"/><circle cx="44" cy="43" r="10.4" fill="#F58433"/><path d="M44 32.6 A10.4 10.4 0 0 1 44 53.4 Z" fill="#E36A20"/><circle cx="44" cy="43" r="6.8" fill="#FAA455" fill-opacity="0.65"/><circle cx="44" cy="43" r="3.2" fill="#F58433" fill-opacity="0.7"/></svg>

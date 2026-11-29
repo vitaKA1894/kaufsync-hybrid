@@ -1,17 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-brokkoli" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#10B981" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Stalk in crisp light-green outline -->
-  <path d="M10 14v7h4v-7" fill="#34D399" fill-opacity="0.12" stroke="#34D399" stroke-width="2" stroke-linejoin="round"/>
-  <path d="M10 14c0-2 2-3 2-3m2 3c0-2-2-3-2-3" stroke="#34D399" stroke-width="1.6"/>
-  <!-- Bumpy florets with emerald outline glow -->
-  <path d="M7 14c-2 0-3-2-2.5-4 .5-1.5 2-2.5 3.5-2 0-2 2-4 4-4s4 2 4 4c1.5-.5 3 .5 3.5 2 .5 2-.5 4-2.5 4H7z" fill="#10B981" fill-opacity="0.16"/>
-  <path d="M7 14c-2 0-3-2-2.5-4 .5-1.5 2-2.5 3.5-2 0-2 2-4 4-4s4 2 4 4c1.5-.5 3 .5 3.5 2 .5 2-.5 4-2.5 4H7z" fill="none" stroke="#10B981" stroke-width="2" stroke-linejoin="round" filter="url(#glow-broccoli)"/>
-  <!-- Floret texture dots -->
-  <circle cx="9.5" cy="8.5" r="0.9" fill="#34D399"/>
-  <circle cx="14" cy="7.5" r="0.9" fill="#34D399"/>
-  <circle cx="12" cy="11" r="0.8" fill="#34D399"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M24.5 34 L39.5 34 L38 54.5 C38 56 35.5 57 32 57 C28.5 57 26 56 26 54.5 Z" fill="#A6C973"/><path d="M32 34 L39.5 34 L38 54.5 C38 56 35.5 57 32 57 Z" fill="#89B056"/><path d="M27.5 40 L19.5 31 L23 28.5 L30.5 37 Z" fill="#9BBF68"/><path d="M36.5 40 L44.5 31 L41 28.5 L33.5 37 Z" fill="#7CA34B"/><ellipse cx="32" cy="36.5" rx="18" ry="4" fill="#0B1120" fill-opacity="0.18"/><circle cx="19" cy="28" r="10" fill="#529158"/><circle cx="45" cy="28" r="10" fill="#3B7344"/><circle cx="25" cy="18.5" r="10" fill="#63A668"/><circle cx="39" cy="18.5" r="10" fill="#46824E"/><circle cx="32" cy="24" r="11.5" fill="#599C5E"/><path d="M32 12.5 A11.5 11.5 0 0 1 32 35.5 Z" fill="#45824D"/><circle cx="23.5" cy="15.5" r="3.2" fill="#88C78B" fill-opacity="0.55"/><circle cx="16.5" cy="25.5" r="2.8" fill="#88C78B" fill-opacity="0.48"/><circle cx="30" cy="21" r="3.4" fill="#88C78B" fill-opacity="0.5"/><circle cx="37.5" cy="16.2" r="2.5" fill="#6EB074" fill-opacity="0.45"/></svg>
