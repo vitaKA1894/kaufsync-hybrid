@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-rindfleisch" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#EF4444" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Prime Beef Steak with marbling and clean badge -->
-  <path d="M4 11c0-4 4-7 11-7 4 0 6 2 6 5.5s-2 8.5-8 8.5c-5 0-9-3-9-7z" fill="#EF4444" fill-opacity="0.14"/>
-  <path d="M4 11c0-4 4-7 11-7 4 0 6 2 6 5.5s-2 8.5-8 8.5c-5 0-9-3-9-7z" fill="none" stroke="#EF4444" filter="url(#glow-rindfleisch)" stroke-width="2"/>
-  <circle cx="8" cy="11" r="2" fill="#EF4444" fill-opacity="0.14" stroke="#EF4444" stroke-width="1.5"/>
-  <rect x="11.5" y="11.5" width="7.5" height="5" rx="1" fill="#EF4444" fill-opacity="0.14"/>
-  <text x="15.2" y="15" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.4" font-weight="900" letter-spacing="0.3" fill="#EF4444" fill-opacity="0.35" text-anchor="middle">RIND</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M9 28 L15 47.5 C16.2 51.2 19.8 53.5 24 53.5 L49 52 C53 51.8 55.5 48.5 55.5 44.5 L55.5 34.5 L9 28 Z" fill="#701824"/><path d="M12.5 16.5 L43.5 14 C48.2 13.6 52.5 16.5 54 21 L55.5 34 C56 38.5 52.8 42.5 48 42.8 L19.5 44.5 C14.8 44.8 10.8 41.5 9.8 36.8 L8.5 23.8 C8 19.8 9.8 16.8 12.5 16.5 Z" fill="#A62A39"/><path d="M27 15.3 L43.5 14 C48.2 13.6 52.5 16.5 54 21 L55.5 34 C56 38.5 52.8 42.5 48 42.8 L34 43.6 Z" fill="#8C202E"/><path d="M14 25 C21 23 27 27.5 34.5 25 C41 22.8 46.5 24.5 52.5 28" fill="none" stroke="#F7ECE0" stroke-width="2.6" stroke-linecap="round" stroke-opacity="0.9"/><path d="M26 25.5 C23.5 30.5 20.5 34.5 17 39.5 M37.5 24.8 C38.5 30 41.5 34.5 45.5 38.5" fill="none" stroke="#F2E2D0" stroke-width="2" stroke-linecap="round" stroke-opacity="0.85"/><path d="M18 19.5 C23 20.5 27.5 19.2 32 17.5" fill="none" stroke="#F5E6D6" stroke-width="1.8" stroke-linecap="round" stroke-opacity="0.72"/></svg>

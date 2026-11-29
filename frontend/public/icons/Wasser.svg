@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-wasser" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#38BDF8" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Water bottle with clean water droplet -->
-  <rect x="8" y="7" width="8" height="14" rx="2" fill="#38BDF8" fill-opacity="0.14"/>
-  <rect x="8" y="7" width="8" height="14" rx="2" fill="none" stroke="#38BDF8" filter="url(#glow-wasser)" stroke-width="2"/>
-  <path d="M10 7V3h4v4" fill="#38BDF8" fill-opacity="0.14" stroke="#38BDF8" stroke-width="1.8"/>
-  <!-- Droplet -->
-  <path d="M12 10c-1.5 2-2 3.2-2 4.5a2 2 0 0 0 4 0c0-1.3-.5-2.5-2-4.5z" fill="#38BDF8" fill-opacity="0.35" stroke="#38BDF8" stroke-width="1.2"/>
-  <text x="12" y="19.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.4" font-weight="900" letter-spacing="0.4" fill="#38BDF8" fill-opacity="0.35" text-anchor="middle">H2O</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56.5" rx="15" ry="2.5" fill="#090D18" fill-opacity="0.32"/><path d="M16 14 L48 14 L43.5 53 C43 55 41.2 56.2 38.8 56.2 L25.2 56.2 C22.8 56.2 21 55 20.5 53 Z" fill="#DCEBF7"/><path d="M32 14 L48 14 L43.5 53 C43 55 41.2 56.2 38.8 56.2 L32 56.2 Z" fill="#BDD7ED"/><path d="M18 25.5 C23 23 28 28 32 25.5 C36 23 41 28 46 25.5 L42.5 51.8 C42.2 53.4 40.8 54.2 38.8 54.2 L25.2 54.2 C23.2 54.2 21.8 53.4 21.5 51.8 Z" fill="#52B2F2"/><path d="M32 25.5 C36 23 41 28 46 25.5 L42.5 51.8 C42.2 53.4 40.8 54.2 38.8 54.2 L32 54.2 Z" fill="#3294DB"/><path d="M21.5 18.5 L24 49" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="32" cy="14" rx="16" ry="3.6" fill="#EDF5FC"/><ellipse cx="32" cy="14" rx="13.2" ry="2.4" fill="#C4DCF0"/></svg>

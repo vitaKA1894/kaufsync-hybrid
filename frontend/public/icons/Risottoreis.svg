@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-risottoreis" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#F59E0B" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Rice box labeled RISOTTO with round arborio grains -->
-  <rect x="6" y="5" width="12" height="15" rx="1.5" fill="#F8FAFC" fill-opacity="0.14"/>
-  <rect x="6" y="5" width="12" height="15" rx="1.5" fill="none" stroke="#F8FAFC" filter="url(#glow-risottoreis)" stroke-width="2"/>
-  <rect x="7" y="9.5" width="10" height="5.5" rx="1" fill="#F8FAFC" fill-opacity="0.14"/>
-  <text x="12" y="13.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.1" font-weight="900" letter-spacing="0.3" fill="#F8FAFC" fill-opacity="0.35" text-anchor="middle">RISOTTO</text>
-  <!-- Round Arborio grain -->
-  <ellipse cx="12" cy="17.5" rx="1.8" ry="1.3" fill="#F8FAFC" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="54" rx="21" ry="3.2" fill="#090D18" fill-opacity="0.32"/><path d="M7.5 35 L56.5 35 C55 46.5 45.8 53.2 32 53.2 C18.2 53.2 9 46.5 7.5 35 Z" fill="#E8DFCE"/><path d="M32 35 L56.5 35 C55 46.5 45.8 53.2 32 53.2 Z" fill="#D4C7B0"/><ellipse cx="32" cy="34.5" rx="24.5" ry="9.5" fill="#F7F2E6"/><ellipse cx="32" cy="34.5" rx="20.5" ry="7.2" fill="#F2CB54"/><path d="M32 27.3 A20.5 7.2 0 0 1 32 41.7 Z" fill="#DFB234"/><path d="M16 34 C18 26.5 24.5 23 32 23 C39.5 23 46 26.5 48 34 C43 38.5 21 38.5 16 34 Z" fill="#FAE082"/><path d="M32 23 C39.5 23 46 26.5 48 34 C43.5 37.8 37.8 38.5 32 38.5 Z" fill="#EBC85B"/><ellipse cx="25" cy="30.5" rx="2.6" ry="1.8" fill="#FFF7D6"/><ellipse cx="33.5" cy="27.5" rx="2.6" ry="1.8" fill="#FFF7D6"/><ellipse cx="39.5" cy="31.5" rx="2.6" ry="1.8" fill="#F5D56E"/><ellipse cx="29.5" cy="34.5" rx="2.6" ry="1.8" fill="#FFF7D6"/><path d="M29.5 24.5 C27 18.5 32.5 14 38 17 C36 22 32.5 24.8 29.5 24.5 Z" fill="#52A663"/><path d="M29.5 24.5 C33.5 21 36 18.8 38 17 C36 22 32.5 24.8 29.5 24.5 Z" fill="#3B874B"/><path d="M25.5 26 L36.5 23.5" stroke="#C94128" stroke-width="1.6" stroke-linecap="round"/></svg>

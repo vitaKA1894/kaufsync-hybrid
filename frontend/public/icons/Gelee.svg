@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-gelee" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#F43F5E" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Molded shimmering jelly dessert on plate -->
-  <path d="M6 18l2-8a3 3 0 0 1 3-2h2a3 3 0 0 1 3 2l2 8H6z" fill="#F43F5E" fill-opacity="0.14"/>
-  <path d="M6 18l2-8a3 3 0 0 1 3-2h2a3 3 0 0 1 3 2l2 8H6z" fill="none" stroke="#F43F5E" filter="url(#glow-gelee)" stroke-width="2" stroke-linejoin="round"/>
-  <line x1="3" y1="21" x2="21" y2="21" stroke="#F43F5E" stroke-width="2" stroke-linecap="round"/>
-  <!-- Shimmer ribs -->
-  <line x1="10" y1="9" x2="9" y2="18" stroke="#F43F5E" stroke-width="1.5"/>
-  <line x1="14" y1="9" x2="15" y2="18" stroke="#F43F5E" stroke-width="1.5"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="55.5" rx="16.5" ry="2.6" fill="#090D18" fill-opacity="0.32"/><rect x="20.5" y="9.5" width="23" height="6.5" rx="2.4" fill="#E8C252"/><path d="M32 9.5 L41.1 9.5 C42.4 9.5 43.5 10.6 43.5 11.9 L43.5 13.6 C43.5 14.9 42.4 16 41.1 16 L32 16 Z" fill="#CCA032"/><rect x="23" y="16" width="18" height="3.5" fill="#DCE6F0"/><path d="M18.5 19.5 L45.5 19.5 L50 32 L45.5 54.5 L18.5 54.5 L14 32 Z" fill="#D93662"/><path d="M32 19.5 L45.5 19.5 L50 32 L45.5 54.5 L32 54.5 Z" fill="#B5224B"/><path d="M18.5 19.5 L26 32 L22 54.5 L18.5 54.5 L14 32 Z" fill="#EB5E84" fill-opacity="0.45"/><path d="M45.5 19.5 L38 32 L42 54.5 L45.5 54.5 L50 32 Z" fill="#8C1436" fill-opacity="0.38"/><rect x="22" y="30" width="20" height="16.5" rx="3.2" fill="#FAF6EB"/><path d="M32 33.2 L35.8 38.2 L32 43.2 L28.2 38.2 Z" fill="#D93662"/><path d="M32 33.2 L35.8 38.2 L32 43.2 Z" fill="#B5224B"/></svg>

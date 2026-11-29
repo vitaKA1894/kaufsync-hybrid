@@ -1,16 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-kartoffelpueree" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FDE047" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Bowl of fluffy mashed potatoes (Kartoffelstock) with melting butter pat & steam -->
-  <path d="M4 13c0 4.5 3.5 7.5 8 7.5s8-3 8-7.5H4z" fill="#FDE047" fill-opacity="0.14"/>
-  <path d="M4 13c0 4.5 3.5 7.5 8 7.5s8-3 8-7.5H4z" fill="none" stroke="#FDE047" filter="url(#glow-kartoffelpueree)" stroke-width="2"/>
-  <!-- Fluffy potato swirl mound -->
-  <path d="M5 13c1-3 3.5-5 7-5s6 2 7 5" fill="#FDE047" fill-opacity="0.14" stroke="#FDE047" stroke-width="1.8"/>
-  <!-- Melting butter cube on top -->
-  <rect x="10" y="8" width="4" height="3" rx="0.5" fill="#FDE047" fill-opacity="0.35" stroke="#FDE047" stroke-width="1.2"/>
-  <!-- Steam -->
-  <path d="M12 5V2m-3 3L8 3m7 2l1-2" stroke="#FDE047" stroke-width="1.5" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="54.5" rx="18" ry="2.8" fill="#090D18" fill-opacity="0.32"/><path d="M12.5 32 C13 22 19.5 17 25.5 17.5 C28 11.5 37 11 40 17.2 C46.5 17.5 51 22.5 51.5 32 Z" fill="#FAF0C5"/><path d="M32 12.2 C36 12.2 38.8 14.5 40 17.2 C46.5 17.5 51 22.5 51.5 32 L32 32 Z" fill="#EDE0A6"/><path d="M19 26.5 C24 23.2 36 23.2 42.5 26.5 M24 20.5 C28 18.2 35.5 18.2 39.5 20.8" fill="none" stroke="#DFCE8A" stroke-width="2" stroke-linecap="round"/><rect x="27" y="13.5" width="10.5" height="7.5" rx="2" transform="rotate(-10 32.2 17.2)" fill="#F5C742"/><path d="M32 13 L37 12.2 L38.2 19.6 L33.2 20.4 Z" transform="rotate(-10 32.2 17.2)" fill="#E0AB24"/><circle cx="22.5" cy="23.5" r="1.5" fill="#52A663"/><circle cx="40.5" cy="24.5" r="1.4" fill="#3B874B"/><path d="M8.5 31.5 L55.5 31.5 C54.2 45 45 53.5 32 53.5 C19 53.5 9.8 45 8.5 31.5 Z" fill="#5B7DA8"/><path d="M32 31.5 L55.5 31.5 C54.2 45 45 53.5 32 53.5 Z" fill="#42628C"/><path d="M22 52.2 L42 52.2 L40.5 55.8 L23.5 55.8 Z" fill="#304A6E"/><rect x="7.5" y="30" width="49" height="3.8" rx="1.9" fill="#7D9EC7"/></svg>

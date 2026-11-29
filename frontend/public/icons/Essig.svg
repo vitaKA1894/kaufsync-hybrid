@@ -1,11 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-essig" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#F59E0B" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Glass vinegar cruet bottle with pourer spout -->
-  <path d="M9 10c-3 3-4 7-2 10s6 3 8 1 2-6-1-9L13 6V2h-2v4l-2 4z" fill="#F59E0B" fill-opacity="0.14"/>
-  <path d="M9 10c-3 3-4 7-2 10s6 3 8 1 2-6-1-9L13 6V2h-2v4l-2 4z" fill="none" stroke="#F59E0B" filter="url(#glow-essig)" stroke-width="2"/>
-  <text x="12" y="16.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.4" font-weight="900" letter-spacing="0.3" fill="#F59E0B" fill-opacity="0.35" text-anchor="middle">ESSIG</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56.5" rx="13" ry="2.4" fill="#090D18" fill-opacity="0.34"/><rect x="28" y="7.5" width="8" height="5.5" rx="1.6" fill="#C48F59"/><rect x="28.5" y="13" width="7" height="11" fill="#D9A86C"/><path d="M28.5 22.5 C22 25 19.5 29.5 19.5 34.5 L19.5 53 C19.5 55 21 56.5 23.2 56.5 L40.8 56.5 C43 56.5 44.5 55 44.5 53 L44.5 34.5 C44.5 29.5 42 25 35.5 22.5 Z" fill="#D47E38"/><path d="M32 22.5 L35.5 22.5 C42 25 44.5 29.5 44.5 34.5 L44.5 53 C44.5 55 43 56.5 40.8 56.5 L32 56.5 Z" fill="#B86222"/><rect x="21.5" y="33.5" width="21" height="16.5" rx="3" fill="#FAF4E6"/><path d="M32 33.5 L39.5 33.5 C41.2 33.5 42.5 34.8 42.5 36.5 L42.5 47 C42.5 48.7 41.2 50 39.5 50 L32 50 Z" fill="#EAE0C8"/><path d="M32 36.2 C32 36.2 27.8 40.8 27.8 43.4 C27.8 45.6 29.6 47.2 32 47.2 C34.4 47.2 36.2 45.6 36.2 43.4 C36.2 40.8 32 36.2 32 36.2 Z" fill="#C94B38"/><path d="M23 28.5 L23 31.5" stroke="#FCE0A6" stroke-opacity="0.65" stroke-width="2" stroke-linecap="round"/></svg>

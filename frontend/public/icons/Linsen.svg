@@ -1,11 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-linsen" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#EA580C" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Lens-shaped brown/red lentils -->
-  <ellipse cx="9" cy="15" rx="5" ry="3" fill="#EA580C" fill-opacity="0.14" stroke="#EA580C" filter="url(#glow-linsen)" stroke-width="2" transform="rotate(-15 9 15)"/>
-  <ellipse cx="15" cy="12" rx="5" ry="3" fill="#EA580C" fill-opacity="0.14" stroke="#EA580C" stroke-width="2" transform="rotate(20 15 12)"/>
-  <ellipse cx="11" cy="9" rx="4" ry="2.5" fill="#EA580C" fill-opacity="0.14" stroke="#EA580C" stroke-width="1.8" transform="rotate(-5 11 9)"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="54.5" rx="18" ry="2.8" fill="#090D18" fill-opacity="0.32"/><path d="M13 31 C15 20.5 22.8 15 32 15 C41.2 15 49 20.5 51 31 Z" fill="#DF6E36"/><path d="M32 15 C41.2 15 49 20.5 51 31 L32 31 Z" fill="#C45623"/><ellipse cx="22.5" cy="25.5" rx="4" ry="2.6" transform="rotate(-14 22.5 25.5)" fill="#F29152"/><ellipse cx="32" cy="21" rx="4.2" ry="2.8" fill="#ED8345"/><ellipse cx="41.5" cy="25" rx="4" ry="2.6" transform="rotate(16 41.5 25)" fill="#A64419"/><ellipse cx="27.5" cy="28.5" rx="3.8" ry="2.4" fill="#7D5236"/><ellipse cx="36.8" cy="28.2" rx="3.8" ry="2.4" fill="#F29152"/><ellipse cx="17.5" cy="29.2" rx="3.2" ry="2" fill="#9E6A47"/><ellipse cx="46.5" cy="29" rx="3.2" ry="2" fill="#8C593A"/><path d="M9 30.5 L55 30.5 C53.8 44.5 44.8 53.5 32 53.5 C19.2 53.5 10.2 44.5 9 30.5 Z" fill="#8C5E3C"/><path d="M32 30.5 L55 30.5 C53.8 44.5 44.8 53.5 32 53.5 Z" fill="#6E462A"/><path d="M22.5 52 L41.5 52 L40 55.5 L24 55.5 Z" fill="#52321C"/><rect x="7.5" y="29" width="49" height="3.8" rx="1.9" fill="#AD7A52"/></svg>

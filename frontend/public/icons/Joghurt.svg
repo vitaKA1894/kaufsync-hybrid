@@ -1,15 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-joghurt" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#EC4899" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Yogurt cup with peeled back foil lid and spoon -->
-  <path d="M6 9h12l-1.5 11a2 2 0 0 1-2 1.8H9.5a2 2 0 0 1-2-1.8L6 9z" fill="#F8FAFC" fill-opacity="0.14"/>
-  <path d="M6 9h12l-1.5 11a2 2 0 0 1-2 1.8H9.5a2 2 0 0 1-2-1.8L6 9z" fill="none" stroke="#F8FAFC" filter="url(#glow-joghurt)" stroke-width="2"/>
-  <!-- Peeled back foil lid -->
-  <path d="M5 9c2-3 6-4 9-2l4 2" stroke="#F8FAFC" stroke-width="1.8" stroke-linecap="round"/>
-  <!-- Spoon dipping in -->
-  <path d="M15 4l-4 7" stroke="#F8FAFC" stroke-width="2" stroke-linecap="round"/>
-  <circle cx="11.5" cy="15" r="2" fill="#F8FAFC" fill-opacity="0.14"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><g transform="rotate(28 43 18)"><rect x="41.5" y="4.5" width="4.5" height="24" rx="2.2" fill="#B8C7D9"/><path d="M43.8 4.5 L46 4.5 L46 28.5 L43.8 28.5 Z" fill="#90A4BD"/></g><ellipse cx="30" cy="55.5" rx="14.5" ry="2.6" fill="#090D18" fill-opacity="0.32"/><path d="M13 24.5 L47 24.5 L42.5 53 C42.1 55 40.4 56 38.2 56 L21.8 56 C19.6 56 17.9 55 17.5 53 Z" fill="#FAF5EA"/><path d="M30 24.5 L47 24.5 L42.5 53 C42.1 55 40.4 56 38.2 56 L30 56 Z" fill="#EAE2D0"/><path d="M14.8 34.5 L45.2 34.5 L43.6 46.5 L16.4 46.5 Z" fill="#E36275"/><path d="M30 34.5 L45.2 34.5 L43.6 46.5 L30 46.5 Z" fill="#C94B5F"/><circle cx="30" cy="40.8" r="3.6" fill="#FAF5EA"/><circle cx="30" cy="41.2" r="2.2" fill="#E36275"/><path d="M28.2 38.8 L30 37.5 L31.8 38.8 Z" fill="#63A86E"/><ellipse cx="30" cy="24.5" rx="18.2" ry="5" fill="#E36275"/><ellipse cx="30" cy="24.2" rx="15.6" ry="3.8" fill="#FFFFFF"/><path d="M17 24.2 C18 18.8 23.5 16.5 29.5 17.5 C34.5 18.2 40.5 19.2 43 24.2 C38 26.8 22 26.8 17 24.2 Z" fill="#FFFFFF"/><path d="M21.5 22.8 C25 20 31.5 20.5 35.5 23.2" fill="none" stroke="#E36275" stroke-width="2.2" stroke-linecap="round"/></svg>

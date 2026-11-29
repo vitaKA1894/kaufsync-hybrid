@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-kalbfleisch" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#F43F5E" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Tender Veal medallion cutlet with clean badge -->
-  <path d="M4 12c0-4 4.5-7 10-7 4.5 0 6.5 2 6.5 5.5s-2 8-8 8c-5 0-8.5-2.5-8.5-6.5z" fill="#F43F5E" fill-opacity="0.2"/>
-  <path d="M4 12c0-4 4.5-7 10-7 4.5 0 6.5 2 6.5 5.5s-2 8-8 8c-5 0-8.5-2.5-8.5-6.5z" fill="none" stroke="#F43F5E" filter="url(#glow-kalbfleisch)" stroke-width="2"/>
-  <circle cx="8" cy="11.5" r="1.6" fill="#F43F5E" fill-opacity="0.14" stroke="#F43F5E" stroke-width="1.3"/>
-  <rect x="11.5" y="11.5" width="7.5" height="5" rx="1" fill="#F43F5E" fill-opacity="0.14"/>
-  <text x="15.2" y="15" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.3" font-weight="900" letter-spacing="0.3" fill="#F43F5E" fill-opacity="0.35" text-anchor="middle">KALB</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M10 35 C10 23 19.5 15.5 32 15.5 C44.5 15.5 54 23 54 35 C54 46 44.5 53.5 32 53.5 C19.5 53.5 10 46 10 35 Z" fill="#C4868C"/><path d="M10 30.5 C10 19 19.5 12 32 12 C44.5 12 54 19 54 30.5 C54 41.5 44.5 48.5 32 48.5 C19.5 48.5 10 41.5 10 30.5 Z" fill="#F5EDE0"/><path d="M13.5 30.5 C13.5 21.2 21.5 15.5 32 15.5 C42.5 15.5 50.5 21.2 50.5 30.5 C50.5 39.2 42.5 45 32 45 C21.5 45 13.5 39.2 13.5 30.5 Z" fill="#EAABB2"/><path d="M16 37.5 C24.5 39.5 40.5 36.5 49.5 27.5 C50.2 28.5 50.5 29.5 50.5 30.5 C50.5 39.2 42.5 45 32 45 C24.5 45 18.8 42 16 37.5 Z" fill="#D9939B"/><path d="M21 25 C25.5 22.5 31 24 35.5 28.5 M25.5 35.5 C31.5 34.5 37.5 31.5 42.5 26 M20 31.5 C22.5 32.5 25.5 32.2 28 30.5" fill="none" stroke="#FAF2EC" stroke-width="1.6" stroke-linecap="round" stroke-opacity="0.82"/><path d="M19.5 21.2 C23.5 18.5 29.5 17.8 34.5 18.8 C29 20.5 24 22.2 19.5 21.2 Z" fill="#F7D0D5" fill-opacity="0.7"/></svg>

@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-cola-light" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#94A3B8" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<rect x="7" y="3" width="10" height="18" rx="2.5" fill="#94A3B8" fill-opacity="0.18"/>
-  <rect x="7" y="3" width="10" height="18" rx="2.5" fill="none" stroke="#94A3B8" filter="url(#glow-cola-light)" stroke-width="2"/>
-  <ellipse cx="12" cy="5" rx="3.5" ry="1" fill="none" stroke="#94A3B8" stroke-width="1.5"/>
-  <rect x="7" y="10" width="10" height="7" fill="#94A3B8" fill-opacity="0.14"/>
-  <text x="12" y="12.8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.1" font-weight="900" letter-spacing="0.2" fill="#94A3B8" fill-opacity="0.35" text-anchor="middle">LIGHT</text>
-  <text x="12" y="15.8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="1.6" font-weight="800" letter-spacing="0.3" fill="#94A3B8" fill-opacity="0.35" text-anchor="middle">ZERO</text>
-  <path d="M11 3.5h2" stroke="#94A3B8" stroke-width="1.5" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56.5" rx="14.5" ry="2.5" fill="#090D18" fill-opacity="0.34"/><path d="M20 12 L44 12 L46 16.5 L46 52 C46 54.5 44 56 41.5 56 L22.5 56 C20 56 18 54.5 18 52 L18 16.5 Z" fill="#DCE4ED"/><path d="M32 12 L44 12 L46 16.5 L46 52 C46 54.5 44 56 41.5 56 L32 56 Z" fill="#BAC6D4"/><path d="M18 32.5 C25 27.5 37 36.5 46 31 L46 39 C37 44.5 25 35.5 18 40.5 Z" fill="#D9363E"/><path d="M32 32.8 C37.5 34.5 42.5 33.2 46 31 L46 39 C42.5 41.2 37.5 42.5 32 40.8 Z" fill="#B5222B"/><path d="M18 24.5 L46 24.5 L46 27.5 L18 27.5 Z" fill="#2A3447"/><ellipse cx="32" cy="12" rx="12" ry="3.2" fill="#E8F0F7"/><ellipse cx="32" cy="12" rx="9.2" ry="2.1" fill="#A6B7C9"/><path d="M31 11.2 L36 10.5 L37.2 12.8 L32.2 13.4 Z" fill="#5C7088"/><path d="M21 19 L21 22.5 M21 43 L21 49.5" stroke="#FFFFFF" stroke-opacity="0.72" stroke-width="2" stroke-linecap="round"/><path d="M18 52.5 L46 52.5 C45.5 54.8 43.8 56 41.5 56 L22.5 56 C20.2 56 18.5 54.8 18 52.5 Z" fill="#8FA3B8"/></svg>

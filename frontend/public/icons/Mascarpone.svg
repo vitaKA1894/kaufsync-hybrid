@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-mascarpone" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#F59E0B" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Wide low tub of Italian mascarpone with cream swirl -->
-  <rect x="4" y="9" width="16" height="10" rx="2" fill="#F8FAFC" fill-opacity="0.14"/>
-  <rect x="4" y="9" width="16" height="10" rx="2" fill="none" stroke="#F8FAFC" filter="url(#glow-mascarpone)" stroke-width="2"/>
-  <rect x="3" y="7" width="18" height="2.5" rx="1" fill="#F8FAFC" fill-opacity="0.14" stroke="#F8FAFC" stroke-width="1.5"/>
-  <rect x="5.5" y="11.5" width="13" height="5.5" rx="1" fill="#F8FAFC" fill-opacity="0.14"/>
-  <text x="12" y="15.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.4" font-weight="900" letter-spacing="0.3" fill="#F8FAFC" fill-opacity="0.35" text-anchor="middle">MASC.</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="54" rx="22" ry="3.2" fill="#090D18" fill-opacity="0.34"/><g transform="rotate(-16 32 22)"><ellipse cx="33" cy="19.5" rx="21.5" ry="5.5" fill="#C96F3C"/><ellipse cx="33" cy="18.2" rx="19.5" ry="4.4" fill="#DF884E"/></g><path d="M9.5 31 L54.5 31 L51 49.5 C50.2 53 42.5 55 32 55 C21.5 55 13.8 53 13 49.5 Z" fill="#F5ECE0"/><path d="M32 31 L54.5 31 L51 49.5 C50.2 53 42.5 55 32 55 Z" fill="#E3D4BF"/><path d="M11 38 C19.5 41.2 44.5 41.2 53 38 L51.4 47.5 C43.5 50.5 20.5 50.5 12.6 47.5 Z" fill="#CF743E"/><path d="M32 39.6 C40.5 39.6 48 39 53 38 L51.4 47.5 C46.8 49 40 49.8 32 49.8 Z" fill="#B35C2B"/><polygon points="32,40.5 38.5,44.5 32,48.5 25.5,44.5" fill="#F5D37A"/><ellipse cx="32" cy="31" rx="22.8" ry="5.5" fill="#D9B78C"/><ellipse cx="32" cy="30.6" rx="19.8" ry="4.2" fill="#FAF5EB"/><path d="M14.5 30.8 C15 24 22.5 20.5 29.8 22.2 C35.5 23.5 40.2 19.2 44.5 21 C48.2 22.5 50 26.8 49.5 30.8 C44 33.8 20 33.8 14.5 30.8 Z" fill="#FFFDF7"/><path d="M29.8 22.2 C35.5 23.5 40.2 19.2 44.5 21 C48.2 22.5 50 26.8 49.5 30.8 C45 33 38.5 33.6 32 33.6 C35 29.2 34.5 24.8 29.8 22.2 Z" fill="#EFE6D3"/><path d="M19.5 27.5 C24.5 24.8 32 25.8 39.5 28" fill="none" stroke="#DFD3BA" stroke-width="1.8" stroke-linecap="round"/></svg>

@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-tomatenmark" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#EF4444" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Concentrated tomato paste tube with ridged cap -->
-  <path d="M7 19l2.5-12h5L17 19a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1z" fill="#EF4444" fill-opacity="0.14"/>
-  <path d="M7 19l2.5-12h5L17 19a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1z" fill="none" stroke="#EF4444" filter="url(#glow-tomatenmark)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="9" y="3" width="6" height="4" rx="1" fill="#EF4444" fill-opacity="0.14" stroke="#EF4444" stroke-width="1.8"/>
-  <!-- Tomato emblem on tube -->
-  <circle cx="12" cy="14" r="2.5" fill="#EF4444" fill-opacity="0.35"/>
-  <path d="M12 11.5v-1" stroke="#0b0f19" stroke-width="1"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><g transform="rotate(-38 30 30)"><rect x="6" y="21" width="6.5" height="22" rx="1.2" fill="#B5C4D4"/><path d="M12.5 21.5 L46 25 L46 39 L12.5 42.5 Z" fill="#DE3E3A"/><path d="M12.5 32 L46 32 L46 39 L12.5 42.5 Z" fill="#BD2B28"/><rect x="21" y="26.5" width="16.5" height="11" rx="2.2" fill="#FAF6EB"/><circle cx="29.2" cy="32" r="3.6" fill="#E0433E"/><path d="M46 28.5 L51.5 29.5 L51.5 34.5 L46 35.5 Z" fill="#CBD5E1"/><path d="M51.5 30.2 L55.5 30.8 L55.5 33.2 L51.5 33.8 Z" fill="#94A3B8"/></g><path d="M40.5 51.5 C42.5 47 48 46.5 51.5 49.5 C54.5 52 53.5 56 49 56.5 C44.5 57 39.2 54.8 40.5 51.5 Z" fill="#C92E2B"/><path d="M43 51 C45 49 48.5 49.2 50.5 51" fill="none" stroke="#F27D78" stroke-width="1.8" stroke-linecap="round" stroke-opacity="0.65"/></svg>

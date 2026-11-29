@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-lebkuchen" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#D97706" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Gingerbread man with icing buttons and smile -->
-  <circle cx="12" cy="6" r="3" fill="#78350F" fill-opacity="0.14" stroke="#78350F" filter="url(#glow-lebkuchen)" stroke-width="2"/>
-  <path d="M12 9v7m-4-4h8m-6 4l-2 5m4-5l2 5" stroke="#78350F" stroke-width="3" stroke-linecap="round"/>
-  <!-- Icing buttons -->
-  <circle cx="12" cy="11.5" r="0.8" fill="#0b0f19"/>
-  <circle cx="12" cy="14" r="0.8" fill="#0b0f19"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M26 16.5 C23 9.5 27.5 6 32 10.5 C36.5 6 41 9.5 38 16.5" fill="none" stroke="#D9454E" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32" cy="14" r="2.5" fill="#BF323B"/><path d="M32 21.5 C26.5 14 14 14.5 11.5 25 C9 35.5 20.5 47 32 55.5 Z" fill="#8A4B26"/><path d="M32 21.5 C37.5 14 50 14.5 52.5 25 C55 35.5 43.5 47 32 55.5 Z" fill="#6E381A"/><path d="M32 24.8 C27.2 18.2 17.5 18.8 15.5 26.8 C13.5 34.8 23 44.5 32 51.2 C41 44.5 50.5 34.8 48.5 26.8 C46.5 18.8 36.8 18.2 32 24.8 Z" fill="none" stroke="#FAF6EE" stroke-width="2.6" stroke-dasharray="1.5 4.2" stroke-linecap="round"/><path d="M32 30 C29.5 27 24.5 27.5 23.5 31.8 C22.5 36.2 27.5 40.5 32 43.8 C36.5 40.5 41.5 36.2 40.5 31.8 C39.5 27.5 34.5 27 32 30 Z" fill="#E36878"/><path d="M32 30 C34.5 27 39.5 27.5 40.5 31.8 C41.5 36.2 36.5 40.5 32 43.8 Z" fill="#C95060"/><circle cx="32" cy="35" r="2.4" fill="#FAF6EE"/></svg>

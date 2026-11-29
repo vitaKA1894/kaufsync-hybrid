@@ -1,12 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-mandelmus" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#D97706" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<rect x="6" y="8" width="12" height="13" rx="2" fill="#D97706" fill-opacity="0.14"/>
-  <rect x="6" y="8" width="12" height="13" rx="2" fill="none" stroke="#D97706" filter="url(#glow-mandelmus)" stroke-width="2"/>
-  <rect x="5" y="5" width="14" height="3" rx="1" fill="#D97706" fill-opacity="0.14" stroke="#D97706" stroke-width="1.8"/>
-  <text x="12" y="13.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2" font-weight="900" letter-spacing="0.2" fill="#D97706" fill-opacity="0.35" text-anchor="middle">MANDEL</text>
-  <text x="12" y="17" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.6" font-weight="900" letter-spacing="0.3" fill="#D97706" fill-opacity="0.35" text-anchor="middle">MUS</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56" rx="16.5" ry="2.6" fill="#090D18" fill-opacity="0.3"/><rect x="20" y="9.5" width="24" height="6.5" rx="2.4" fill="#9E6E47"/><path d="M32 9.5 L41.6 9.5 C42.9 9.5 44 10.6 44 11.9 L44 13.6 C44 14.9 42.9 16 41.6 16 L32 16 Z" fill="#7D5232"/><rect x="22.5" y="16" width="19" height="3.5" fill="#DCE6F0"/><path d="M16.5 22.5 C16.5 20.5 18 19 20.5 19 L43.5 19 C46 19 47.5 20.5 47.5 22.5 L47.5 51.5 C47.5 54.2 45.2 56 42.5 56 L21.5 56 C18.8 56 16.5 54.2 16.5 51.5 Z" fill="#DFBE92"/><path d="M32 19 L43.5 19 C46 19 47.5 20.5 47.5 22.5 L47.5 51.5 C47.5 54.2 45.2 56 42.5 56 L32 56 Z" fill="#C9A372"/><rect x="19" y="28" width="26" height="20" rx="4" fill="#FAF5EB"/><path d="M32 31.2 C35.5 34.5 37.5 38.8 36.2 42.8 C35.2 45.2 33.8 46.2 32 46.2 C30.2 46.2 28.8 45.2 27.8 42.8 C26.5 38.8 28.5 34.5 32 31.2 Z" fill="#AD7244"/><path d="M32 31.2 C35.5 34.5 37.5 38.8 36.2 42.8 C35.2 45.2 33.8 46.2 32 46.2 Z" fill="#8C562E"/><path d="M30.2 37.5 L30.2 42.5 M33.5 36.5 L33.5 41.8" stroke="#D9A878" stroke-opacity="0.55" stroke-width="1.2" stroke-linecap="round"/></svg>

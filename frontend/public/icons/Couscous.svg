@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-couscous" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FBBF24" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<rect x="6" y="6" width="12" height="14" rx="2" fill="#FBBF24" fill-opacity="0.14"/>
-  <rect x="6" y="6" width="12" height="14" rx="2" fill="none" stroke="#FBBF24" filter="url(#glow-couscous)" stroke-width="2"/>
-  <!-- Wheat / semolina grains -->
-  <circle cx="10" cy="9.5" r="0.8" fill="#FBBF24" fill-opacity="0.35"/>
-  <circle cx="14" cy="9.5" r="0.8" fill="#FBBF24" fill-opacity="0.35"/>
-  <rect x="6.5" y="12.5" width="11" height="5.5" rx="1" fill="#FBBF24" fill-opacity="0.14"/>
-  <text x="12" y="16.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="1.8" font-weight="900" letter-spacing="0.2" fill="#FBBF24" fill-opacity="0.35" text-anchor="middle">COUSCOUS</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="54.5" rx="19" ry="3" fill="#090D18" fill-opacity="0.32"/><path d="M12.5 31.5 C14.5 20 22.5 14 32 14 C41.5 14 49.5 20 51.5 31.5 Z" fill="#F5D36C"/><path d="M32 14 C41.5 14 49.5 20 51.5 31.5 L32 31.5 Z" fill="#E3BC4B"/><circle cx="24" cy="24" r="1.5" fill="#C99B2A"/><circle cx="29" cy="19.5" r="1.4" fill="#FFF3C4"/><circle cx="35.5" cy="22" r="1.5" fill="#C99B2A"/><circle cx="41.5" cy="25.5" r="1.5" fill="#B88A1E"/><circle cx="20.5" cy="28" r="1.4" fill="#FFF3C4"/><circle cx="31.5" cy="26.5" r="1.5" fill="#FFF3C4"/><circle cx="44.5" cy="28.5" r="1.4" fill="#C99B2A"/><path d="M29 18.5 C27 12.5 33 8.5 38.5 11.5 C36.5 16.5 32.5 19 29 18.5 Z" fill="#52A663"/><path d="M29 18.5 C33.5 15.5 36.2 13.5 38.5 11.5 C36.5 16.5 32.5 19 29 18.5 Z" fill="#3B874B"/><path d="M8.5 31 L55.5 31 C54.2 44.5 45 53 32 53 C19 53 9.8 44.5 8.5 31 Z" fill="#C9643C"/><path d="M32 31 L55.5 31 C54.2 44.5 45 53 32 53 Z" fill="#A84C28"/><path d="M10.5 38.5 L16 42 L21.5 38.5 L27 42 L32 38.5 L37 42 L42.5 38.5 L48 42 L53.5 38.5" fill="none" stroke="#F5D36C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.78"/><path d="M22 52 L42 52 L40.5 55.5 L23.5 55.5 Z" fill="#82371A"/><rect x="7.5" y="29.5" width="49" height="3.8" rx="1.9" fill="#DE7C52"/></svg>

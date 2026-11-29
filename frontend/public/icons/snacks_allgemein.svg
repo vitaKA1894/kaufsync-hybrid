@@ -1,11 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-snacks-allgemein" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FACC15" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<path d="M4 12c0 5 3.5 8 8 8s8-3 8-8H4z" fill="#FACC15" fill-opacity="0.14"/>
-  <path d="M4 12c0 5 3.5 8 8 8s8-3 8-8H4z" fill="none" stroke="#FACC15" filter="url(#glow-snacks-allgemein)" stroke-width="2"/>
-  <circle cx="9" cy="8.5" r="2.5" fill="#FACC15" fill-opacity="0.14" stroke="#FACC15" stroke-width="1.5"/>
-  <polygon points="14,11 18,5 20,11" fill="#FACC15" fill-opacity="0.14" stroke="#FACC15" stroke-width="1.5" stroke-linejoin="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="26" cy="56" rx="15" ry="2.5" fill="#090D18" fill-opacity="0.32"/><path d="M10.5 11.5 L39.5 11.5 L38 17 L12 17 Z" fill="#3266A3"/><path d="M12 16 L38 16 C39.8 25.5 39.8 39.5 38 50.5 L12 50.5 C10.2 39.5 10.2 25.5 12 16 Z" fill="#4685C4"/><path d="M25 16 L38 16 C39.8 25.5 39.8 39.5 38 50.5 L25 50.5 Z" fill="#326BA6"/><path d="M10.5 49.5 L39.5 49.5 L38 55.5 L12 55.5 Z" fill="#255285"/><circle cx="25" cy="33.5" r="7.5" fill="#F5CB49"/><path d="M25 26 A7.5 7.5 0 0 1 25 41 Z" fill="#DFAD28"/><circle cx="44" cy="43.5" r="12.5" fill="#090D18" fill-opacity="0.26"/><circle cx="44" cy="42.5" r="12" fill="#E3A454"/><path d="M44 30.5 A12 12 0 0 1 44 54.5 Z" fill="#CC8B3D"/><circle cx="39.5" cy="38.5" r="1.9" fill="#593224"/><circle cx="48.5" cy="39.5" r="1.8" fill="#422217"/><circle cx="43.5" cy="46.5" r="2" fill="#593224"/></svg>

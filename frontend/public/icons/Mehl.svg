@@ -1,18 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-mehl" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#F59E0B" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Flour paper bag with wheat ear emblem and MEHL typography -->
-  <path d="M6 7h12l-1.5 13a2 2 0 0 1-2 1.8H9.5a2 2 0 0 1-2-1.8L6 7z" fill="#F8FAFC" fill-opacity="0.14"/>
-  <path d="M6 7h12l-1.5 13a2 2 0 0 1-2 1.8H9.5a2 2 0 0 1-2-1.8L6 7z" fill="none" stroke="#F8FAFC" filter="url(#glow-mehl)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- Top folded paper crimp -->
-  <path d="M6 7l3-3 3 2 3-2 3 3" fill="none" stroke="#F8FAFC" stroke-width="1.8" stroke-linejoin="round"/>
-  <rect x="7.5" y="10.5" width="9" height="5.5" rx="1" fill="#F8FAFC" fill-opacity="0.14"/>
-  <text x="12" y="14.3" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.5" font-weight="900" letter-spacing="0.3" fill="#F8FAFC" fill-opacity="0.35" text-anchor="middle">MEHL</text>
-  <!-- Wheat grains -->
-  <circle cx="10" cy="18" r="0.7" fill="#F8FAFC" fill-opacity="0.35"/>
-  <circle cx="12" cy="18" r="0.7" fill="#F8FAFC" fill-opacity="0.35"/>
-  <circle cx="14" cy="18" r="0.7" fill="#F8FAFC" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56" rx="18" ry="2.6" fill="#090D18" fill-opacity="0.3"/><path d="M16 16 L48 16 L49.5 52.5 C49.5 54.8 47.8 56 45.2 56 L18.8 56 C16.2 56 14.5 54.8 14.5 52.5 Z" fill="#F5EFE2"/><path d="M32 16 L48 16 L49.5 52.5 C49.5 54.8 47.8 56 45.2 56 L32 56 Z" fill="#E3DAC6"/><path d="M15 9.5 L49 9.5 L48 17.5 L16 17.5 Z" fill="#DFD2B6"/><path d="M32 9.5 L49 9.5 L48 17.5 L32 17.5 Z" fill="#C9BA9B"/><rect x="16" y="16" width="32" height="3.2" fill="#4E85C4"/><path d="M32 48 L32 25.5" stroke="#C9963B" stroke-width="2" stroke-linecap="round"/><ellipse cx="27.5" cy="39" rx="2.6" ry="4.4" transform="rotate(-38 27.5 39)" fill="#E6B954"/><ellipse cx="36.5" cy="39" rx="2.6" ry="4.4" transform="rotate(38 36.5 39)" fill="#D1A13B"/><ellipse cx="27.5" cy="31.5" rx="2.6" ry="4.4" transform="rotate(-38 27.5 31.5)" fill="#E6B954"/><ellipse cx="36.5" cy="31.5" rx="2.6" ry="4.4" transform="rotate(38 36.5 31.5)" fill="#D1A13B"/><ellipse cx="32" cy="24.5" rx="2.5" ry="4.2" fill="#E6B954"/><path d="M15.2 50 L48.8 50 L48.5 54 L15.5 54 Z" fill="#4E85C4" fill-opacity="0.85"/></svg>

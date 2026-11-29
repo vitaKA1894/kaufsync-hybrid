@@ -1,12 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-erdnuesse" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#D97706" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Double-lobed peanut shell with indented waist & netted texture -->
-  <path d="M12 3c-2.5 0-4.5 2-4.5 4.5 0 1.5.8 2.8 1.5 3.5-1 1-2 2-2 4 0 3 2.5 5 5 5s5-2 5-5c0-2-1-3-2-4 .8-.7 1.5-2 1.5-3.5C16.5 5 14.5 3 12 3z" fill="#D97706" fill-opacity="0.14"/>
-  <path d="M12 3c-2.5 0-4.5 2-4.5 4.5 0 1.5.8 2.8 1.5 3.5-1 1-2 2-2 4 0 3 2.5 5 5 5s5-2 5-5c0-2-1-3-2-4 .8-.7 1.5-2 1.5-3.5C16.5 5 14.5 3 12 3z" fill="none" stroke="#D97706" filter="url(#glow-erdnuesse)" stroke-width="2"/>
-  <!-- Net pattern indentations -->
-  <path d="M10 6l4 2m-4 2l4-2m-5 7l6 2m-6 2l6-2" stroke="#D97706" stroke-width="1.3"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><g transform="rotate(-38 28 30)"><path d="M10 29 C10 21 16 17.5 22 18.5 C25.5 19.2 27.5 21 30 21 C32.5 21 34.5 19.2 38 18.5 C44 17.5 50 21 50 29 C50 37 44 40.5 38 39.5 C34.5 38.8 32.5 37 30 37 C27.5 37 25.5 38.8 22 39.5 C16 40.5 10 37 10 29 Z" fill="#DFB678"/><path d="M10 29 L50 29 C50 37 44 40.5 38 39.5 C34.5 38.8 32.5 37 30 37 C27.5 37 25.5 38.8 22 39.5 C16 40.5 10 37 10 29 Z" fill="#C49656"/><path d="M17 22.5 L23 26.5 M16 32 L22.5 35.5 M35 22.5 L42 26.5 M36 32.5 L42.5 35.5" stroke="#9E7238" stroke-opacity="0.52" stroke-width="1.5" stroke-linecap="round"/></g><ellipse cx="44" cy="46.5" rx="11" ry="8.5" fill="#090D18" fill-opacity="0.24"/><g transform="rotate(24 44 45)"><ellipse cx="44" cy="45" rx="10.5" ry="7.2" fill="#C97D42"/><path d="M33.5 45 L54.5 45 C54.5 49 49.8 52.2 44 52.2 C38.2 52.2 33.5 49 33.5 45 Z" fill="#A65E2A"/><path d="M38.5 41.5 C41.5 40 46.5 40 49.5 41.5" stroke="#E8AA74" stroke-opacity="0.65" stroke-width="1.8" stroke-linecap="round"/></g></svg>

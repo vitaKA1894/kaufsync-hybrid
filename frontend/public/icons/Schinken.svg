@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-schinken" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FB7185" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Traditional bone-in cured ham leg (Jamon / Hinterschinken) -->
-  <path d="M4 13c0-4.5 4.5-8 10-8 3.5 0 6 2 6 5.5 0 4-3.5 7.5-8 7.5-4 0-8-2-8-5z" fill="#FB7185" fill-opacity="0.14"/>
-  <path d="M4 13c0-4.5 4.5-8 10-8 3.5 0 6 2 6 5.5 0 4-3.5 7.5-8 7.5-4 0-8-2-8-5z" fill="none" stroke="#FB7185" filter="url(#glow-schinken)" stroke-width="2"/>
-  <!-- Exposed bone sticking out -->
-  <path d="M19 8l3-3 M20 4a1 1 0 0 1 1 1 M22 6a1 1 0 0 1-1-1" stroke="#FB7185" stroke-width="2.2" stroke-linecap="round"/>
-  <!-- Round bone cut in ham -->
-  <circle cx="9" cy="13" r="1.8" fill="#FB7185" fill-opacity="0.14" stroke="#FB7185" stroke-width="1.5"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M10 38.5 C10 22 20 14 32 14 C44 14 54 22 54 38.5 C54 47.5 48 52.5 40 52.5 L24 52.5 C16 52.5 10 47.5 10 38.5 Z" transform="translate(0, 4)" fill="#B55A68"/><path d="M10 37.5 C10 21 20 12.5 32 12.5 C44 12.5 54 21 54 37.5 C54 46 48 50.5 40 50.5 L24 50.5 C16 50.5 10 46 10 37.5 Z" fill="#F5EADF"/><path d="M13.8 37.5 C13.8 23.8 21.8 16.5 32 16.5 C42.2 16.5 50.2 23.8 50.2 37.5 C50.2 43.8 45.8 47.2 39.5 47.2 L24.5 47.2 C18.2 47.2 13.8 43.8 13.8 37.5 Z" fill="#EC8B98"/><path d="M32 16.5 C42.2 16.5 50.2 23.8 50.2 37.5 C50.2 43.8 45.8 47.2 39.5 47.2 L32 47.2 Z" fill="#DB7483"/><ellipse cx="32" cy="34.5" rx="11.5" ry="9.5" fill="#F5ABB5" fill-opacity="0.58"/><path d="M22.5 29 C26.5 26.5 32 26.8 36 29.8 M24.5 39.5 C29.5 41.2 35.5 40.5 40 38" fill="none" stroke="#C9606F" stroke-width="1.6" stroke-linecap="round" stroke-opacity="0.45"/></svg>

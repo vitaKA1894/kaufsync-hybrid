@@ -1,15 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-thai-to-go" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#F59E0B" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Thai wok noodle take-out box with lime wedge & chopsticks -->
-  <path d="M5 8l2 12h10l2-12L15 4H9L5 8z" fill="#F59E0B" fill-opacity="0.14"/>
-  <path d="M5 8l2 12h10l2-12L15 4H9L5 8z" fill="none" stroke="#F59E0B" filter="url(#glow-thai-to-go)" stroke-width="2"/>
-  <!-- Lime wedge on side -->
-  <path d="M14 13a3 3 0 0 1 4 0h-4z" fill="#F59E0B" fill-opacity="0.35"/>
-  <!-- Chopsticks -->
-  <line x1="4" y1="2" x2="16" y2="14" stroke="#F59E0B" stroke-width="1.8" stroke-linecap="round"/>
-  <line x1="12" y1="2" x2="18" y2="8" stroke="#F59E0B" stroke-width="1.8" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M36 22.5 L53 8.5" stroke="#D9A662" stroke-width="2.6" stroke-linecap="round"/><path d="M40.5 24.5 L56.5 13.5" stroke="#BA8545" stroke-width="2.6" stroke-linecap="round"/><path d="M8.5 31 L55.5 31 C54.2 45 45.2 53.5 32 53.5 C18.8 53.5 9.8 45 8.5 31 Z" fill="#2A8C8A"/><path d="M32 31 L55.5 31 C54.2 45 45.2 53.5 32 53.5 Z" fill="#1E6E6C"/><path d="M21.5 52.5 L42.5 52.5 L41 56 L23 56 Z" fill="#165452"/><path d="M11 40 C19 43.2 45 43.2 53 40 L52 43.2 C44.5 46.2 19.5 46.2 12 43.2 Z" fill="#F0BE46" fill-opacity="0.85"/><path d="M12.5 31 C13.5 22 21.5 17.5 32 17.5 C42.5 17.5 50.5 22 51.5 31 Z" fill="#F5ECD5"/><path d="M32 17.5 C42.5 17.5 50.5 22 51.5 31 L32 31 Z" fill="#E3D7BA"/><path d="M16 26.5 C20 22.5 25 27.5 30 24.5 C35 21.5 41 26.5 46.5 24.5" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/><path d="M18.5 25.5 C17.5 19.5 23.5 16 29 18.5 C32.5 20.2 33 25 29.5 28.5 C27 28 26.5 25.5 27 23.5 C25 21.5 22.2 22.8 22.2 25.8 Z" fill="#EB6A4B"/><path d="M23.5 18.2 L25 22.5 M28 18.8 L27.5 23.2" stroke="#FAF0E2" stroke-width="1.6" stroke-linecap="round"/><g transform="rotate(18 42 26)"><path d="M34 26 L50 26 A8 8 0 0 0 34 26 Z" fill="#46964B"/><path d="M35.8 26 L48.2 26 A6.2 6.2 0 0 0 35.8 26 Z" fill="#EFF5DC"/><path d="M41.5 25.2 L37 25.2 A4.8 4.8 0 0 1 41.5 20.8 Z" fill="#8CD15E"/><path d="M42.5 25.2 L42.5 20.8 A4.8 4.8 0 0 1 47 25.2 Z" fill="#77BD4E"/></g><rect x="7" y="29.5" width="50" height="3.8" rx="1.9" fill="#52B5B2"/><path d="M32 29.5 L55.1 29.5 C56.1 29.5 57 30.4 57 31.4 C57 32.4 56.1 33.3 55.1 33.3 L32 33.3 Z" fill="#3B9C99"/></svg>

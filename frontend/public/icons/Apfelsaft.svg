@@ -1,15 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-apfelsaft" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#F59E0B" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Juice carton / bottle with Apple -->
-  <path d="M6 7h12l-1.5 13a2 2 0 0 1-2 1.8H9.5a2 2 0 0 1-2-1.8L6 7z" fill="#F59E0B" fill-opacity="0.14"/>
-  <path d="M6 7h12l-1.5 13a2 2 0 0 1-2 1.8H9.5a2 2 0 0 1-2-1.8L6 7z" fill="none" stroke="#F59E0B" filter="url(#glow-apfelsaft)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M8 7V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v3" fill="none" stroke="#F59E0B" stroke-width="1.8"/>
-  <!-- Apple emblem -->
-  <circle cx="12" cy="13.5" r="3.2" fill="#F59E0B" fill-opacity="0.14" stroke="#F59E0B" stroke-width="1.5"/>
-  <path d="M12 10.5c.5-1.2 1.5-1.5 2-1" stroke="#F59E0B" stroke-width="1.3" stroke-linecap="round"/>
-  <text x="12" y="19.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.2" font-weight="900" letter-spacing="0.4" fill="#F59E0B" fill-opacity="0.35" text-anchor="middle">APFEL</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56.5" rx="16" ry="2.5" fill="#090D18" fill-opacity="0.32"/><path d="M41.5 21.5 L49.5 23 L49.5 53 C49.5 54.5 48.2 55.6 46.5 55.8 L41.5 56.5 Z" fill="#C48224"/><path d="M38.5 12 L49.5 23 L41.5 21.5 Z" fill="#A86B1A"/><rect x="19" y="7.5" width="19.5" height="5" rx="1.6" fill="#F2C863"/><path d="M19 12.5 L38.5 12.5 L41.5 21.5 L14.5 21.5 Z" fill="#F5D376"/><path d="M14.5 21.5 L41.5 21.5 L41.5 55 C41.5 55.8 40.8 56.5 40 56.5 L16 56.5 C15.2 56.5 14.5 55.8 14.5 55 Z" fill="#E39D36"/><path d="M14.5 29.5 L41.5 29.5 L41.5 49 L14.5 49 Z" fill="#FAF4E4"/><path d="M41.5 29.5 L49.5 30.5 L49.5 48.2 L41.5 49 Z" fill="#E3D9C3"/><path d="M28 33.8 C25.5 32.2 21.5 33.2 21 37.5 C20.5 41.8 23.5 45.8 26.2 46.4 C27.2 46.6 27.6 46.2 28 45.8 C28.4 46.2 28.8 46.6 29.8 46.4 C32.5 45.8 35.5 41.8 35 37.5 C34.5 33.2 30.5 32.2 28 33.8 Z" fill="#DF5E4B"/><path d="M28 33.8 C30.5 32.2 34.5 33.2 35 37.5 C35.5 41.8 32.5 45.8 29.8 46.4 C28.8 46.6 28.4 46.2 28 45.8 Z" fill="#C44434"/><path d="M28 32.8 C29.5 30.2 33 30.4 33.8 32.2 C32 34.2 29.5 34.2 28 32.8 Z" fill="#63A86E"/></svg>

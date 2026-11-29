@@ -1,15 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-basmatireis" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#F59E0B" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Burlap rice sack labeled BASMATI with slender rice grains -->
-  <path d="M6 8h12l-1.5 12a2 2 0 0 1-2 1.8H9.5a2 2 0 0 1-2-1.8L6 8z" fill="#F8FAFC" fill-opacity="0.14"/>
-  <path d="M6 8h12l-1.5 12a2 2 0 0 1-2 1.8H9.5a2 2 0 0 1-2-1.8L6 8z" fill="none" stroke="#F8FAFC" filter="url(#glow-basmatireis)" stroke-width="2"/>
-  <path d="M6 8c3 1 9 1 12 0" stroke="#F8FAFC" stroke-width="2"/>
-  <rect x="7" y="11" width="10" height="5" rx="1" fill="#F8FAFC" fill-opacity="0.14"/>
-  <text x="12" y="14.6" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2" font-weight="900" letter-spacing="0.3" fill="#F8FAFC" fill-opacity="0.35" text-anchor="middle">BASMATI</text>
-  <!-- Slender basmati grain -->
-  <ellipse cx="12" cy="18.5" rx="1" ry="2.2" fill="#F8FAFC" fill-opacity="0.35" transform="rotate(45 12 18.5)"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56" rx="18" ry="2.8" fill="#090D18" fill-opacity="0.32"/><path d="M23 11 L26 18 L38 18 L41 11 C38 8.5 34.5 9.5 32 11.2 C29.5 9.5 26 8.5 23 11 Z" fill="#C9A878"/><path d="M32 11.2 C34.5 9.5 38 8.5 41 11 L38 18 L32 18 Z" fill="#B08D5B"/><path d="M23.5 18.5 C16.5 22.5 13 32 13 44.5 C13 52 17.5 55.5 24 55.5 L40 55.5 C46.5 55.5 51 52 51 44.5 C51 32 47.5 22.5 40.5 18.5 Z" fill="#E3C99E"/><path d="M32 18.5 L40.5 18.5 C47.5 22.5 51 32 51 44.5 C51 52 46.5 55.5 40 55.5 L32 55.5 Z" fill="#CEB080"/><rect x="23" y="16.2" width="18" height="3.8" rx="1.9" fill="#B54A3C"/><path d="M13.8 33 L50.2 33 L50.8 46.5 L13.2 46.5 Z" fill="#C94F40"/><path d="M32 33 L50.2 33 L50.8 46.5 L32 46.5 Z" fill="#A83A2E"/><ellipse cx="25.5" cy="39.8" rx="1.9" ry="4.4" transform="rotate(-24 25.5 39.8)" fill="#FAF6EB"/><ellipse cx="32" cy="39.8" rx="1.9" ry="4.6" fill="#FFFFFF"/><ellipse cx="38.5" cy="39.8" rx="1.9" ry="4.4" transform="rotate(24 38.5 39.8)" fill="#EAE3D0"/></svg>

@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-lasagne" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FBBF24" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Layered lasagna slice with wavy pasta sheets & cheese crust -->
-  <path d="M4 17l16 2v-9L4 8v9z" fill="#FBBF24" fill-opacity="0.14"/>
-  <path d="M4 17l16 2v-9L4 8v9z" fill="none" stroke="#FBBF24" filter="url(#glow-lasagne)" stroke-width="2" stroke-linejoin="round"/>
-  <path d="M4 8l4-3 12 2-4 3-12-2z" fill="#FBBF24" fill-opacity="0.14" stroke="#FBBF24" stroke-width="1.8" stroke-linejoin="round"/>
-  <!-- Layer lines -->
-  <path d="M4 11c2-1 4 1 6 0s4 1 6 0 3 1 4 0" stroke="#FBBF24" stroke-width="1.6"/>
-  <path d="M4 14c2-1 4 1 6 0s4 1 6 0 3 1 4 0" stroke="#FBBF24" stroke-width="1.6"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="54.5" rx="23.5" ry="3.2" fill="#090D18" fill-opacity="0.34"/><path d="M9.5 24 L25 14 L54.5 20.5 L39.5 31 Z" fill="#F0B53E"/><path d="M25 14 L54.5 20.5 L45 27 L20 21 Z" fill="#DC9828"/><ellipse cx="28.5" cy="20.5" rx="4.2" ry="1.8" transform="rotate(8 28.5 20.5)" fill="#BA641A" fill-opacity="0.62"/><ellipse cx="41.5" cy="23.2" rx="3.8" ry="1.6" transform="rotate(-8 41.5 23.2)" fill="#BA641A" fill-opacity="0.58"/><path d="M9.5 24 L39.5 31 L39.5 34.5 L9.5 27.5 Z" fill="#FAE296"/><path d="M9.5 27.5 L39.5 34.5 L39.5 39.2 L9.5 32.2 Z" fill="#C93E38"/><path d="M9.5 32.2 L39.5 39.2 L39.5 42.2 L9.5 35.2 Z" fill="#FAF4E0"/><path d="M9.5 35.2 L39.5 42.2 L39.5 45.2 L9.5 38.2 Z" fill="#F2CF6B"/><path d="M9.5 38.2 L39.5 45.2 L39.5 50.2 L9.5 43.2 Z" fill="#BA322D"/><path d="M9.5 43.2 L39.5 50.2 L39.5 53.5 L9.5 46.5 Z" fill="#E8BE52"/><path d="M39.5 31 L54.5 20.5 L54.5 24 L39.5 34.5 Z" fill="#E8CA72"/><path d="M39.5 34.5 L54.5 24 L54.5 28.8 L39.5 39.2 Z" fill="#A62D28"/><path d="M39.5 39.2 L54.5 28.8 L54.5 31.8 L39.5 42.2 Z" fill="#E6DEC8"/><path d="M39.5 42.2 L54.5 31.8 L54.5 34.8 L39.5 45.2 Z" fill="#DEB850"/><path d="M39.5 45.2 L54.5 34.8 L54.5 39.8 L39.5 50.2 Z" fill="#942420"/><path d="M39.5 50.2 L54.5 39.8 L54.5 43 L39.5 53.5 Z" fill="#CFA63A"/><path d="M33 21.5 C34.5 15 41.5 13 44.5 16.8 C41.5 21.2 36.5 22.8 33 21.5 Z" fill="#52A663"/><path d="M33 21.5 C37.8 19.5 41.5 18.2 44.5 16.8 C41.5 21.2 36.5 22.8 33 21.5 Z" fill="#3B874B"/></svg>

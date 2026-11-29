@@ -1,12 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-bbq-sauce" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#B91C1C" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Barbecue sauce bottle with bold BBQ label -->
-  <path d="M7 9v11a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V9l-2-4V2h-6v3L7 9z" fill="#B91C1C" fill-opacity="0.14"/>
-  <path d="M7 9v11a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V9l-2-4V2h-6v3L7 9z" fill="none" stroke="#B91C1C" filter="url(#glow-bbq-sauce)" stroke-width="2"/>
-  <rect x="7.5" y="11" width="9" height="5.5" rx="1" fill="#B91C1C" fill-opacity="0.14"/>
-  <text x="12" y="15" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="3" font-weight="900" letter-spacing="0.5" fill="#B91C1C" fill-opacity="0.35" text-anchor="middle">BBQ</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56.5" rx="14.5" ry="2.5" fill="#090D18" fill-opacity="0.34"/><rect x="27" y="7.5" width="10" height="6" rx="2" fill="#2A3447"/><path d="M28 13.5 L36 13.5 L37.5 24 L26.5 24 Z" fill="#632E24"/><path d="M26.5 23.5 C20.5 25.5 17.5 30 17.5 35.5 L17.5 52.5 C17.5 54.8 19.2 56.5 21.8 56.5 L42.2 56.5 C44.8 56.5 46.5 54.8 46.5 52.5 L46.5 35.5 C46.5 30 43.5 25.5 37.5 23.5 Z" fill="#783526"/><path d="M32 23.5 L37.5 23.5 C43.5 25.5 46.5 30 46.5 35.5 L46.5 52.5 C46.5 54.8 44.8 56.5 42.2 56.5 L32 56.5 Z" fill="#592419"/><rect x="20" y="31.5" width="24" height="19.5" rx="3.5" fill="#F2E4C8"/><path d="M32 31.5 L40.5 31.5 C42.4 31.5 44 33.1 44 35 L44 47.5 C44 49.4 42.4 51 40.5 51 L32 51 Z" fill="#E0CEA8"/><path d="M32 34 C35.8 37.8 37.5 41.2 37 44.8 C36.6 47.6 34.6 49 32 49 C29.4 49 27.4 47.6 27 44.8 C26.5 41.2 28.2 37.8 32 34 Z" fill="#E0532E"/><path d="M32 39.2 C34 41.5 34.8 43.8 34.5 45.8 C34.2 47.4 33.2 48.2 32 48.2 C30.8 48.2 29.8 47.4 29.5 45.8 C29.2 43.8 30 41.5 32 39.2 Z" fill="#F5C242"/></svg>

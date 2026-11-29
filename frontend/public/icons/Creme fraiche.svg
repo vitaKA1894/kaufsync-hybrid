@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-creme-fraiche" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#38BDF8" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<path d="M6 8h12l-1.5 12a2 2 0 0 1-2 1.8H9.5a2 2 0 0 1-2-1.8L6 8z" fill="#F8FAFC" fill-opacity="0.14"/>
-  <path d="M6 8h12l-1.5 12a2 2 0 0 1-2 1.8H9.5a2 2 0 0 1-2-1.8L6 8z" fill="none" stroke="#F8FAFC" filter="url(#glow-creme-fraiche)" stroke-width="2"/>
-  <rect x="5" y="6" width="14" height="2.5" rx="1" fill="#F8FAFC" fill-opacity="0.14" stroke="#F8FAFC" stroke-width="1.5"/>
-  <rect x="7" y="10.5" width="10" height="7" rx="1" fill="#F8FAFC" fill-opacity="0.14"/>
-  <text x="12" y="13.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.3" font-weight="900" letter-spacing="0.2" fill="#F8FAFC" fill-opacity="0.35" text-anchor="middle">CREME</text>
-  <text x="12" y="16.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="1.8" font-weight="800" fill="#F8FAFC" fill-opacity="0.35" text-anchor="middle">FRAICHE</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="54.5" rx="18" ry="3.2" fill="#090D18" fill-opacity="0.34"/><path d="M13 28 L51 28 L47.5 51.5 C47 54.2 40.5 55.8 32 55.8 C23.5 55.8 17 54.2 16.5 51.5 Z" fill="#F5F3EB"/><path d="M32 28 L51 28 L47.5 51.5 C47 54.2 40.5 55.8 32 55.8 Z" fill="#E3E0D4"/><path d="M14.2 35.5 C21 38.2 43 38.2 49.8 35.5 L48.4 46.8 C42 49.4 22 49.4 15.6 46.8 Z" fill="#848BD4"/><path d="M32 37.2 C39.5 37.2 45.8 36.6 49.8 35.5 L48.4 46.8 C44.5 48.2 38.8 48.8 32 48.8 Z" fill="#6970BC"/><ellipse cx="32" cy="42.5" rx="7.8" ry="4.2" fill="#F7F5EE"/><path d="M27.5 42.8 C29.5 40.8 34.5 40.8 36.5 42.8" fill="none" stroke="#848BD4" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="32" cy="27.5" rx="20.2" ry="5.6" fill="#C9CEE8"/><ellipse cx="32" cy="27.2" rx="17.2" ry="4.1" fill="#E8EBF7"/><path d="M17.5 27.5 C17.5 21 22.8 17.5 28.5 17.5 C27.8 13.8 31.5 10.5 36.8 9.2 C35.2 12.8 37.8 15.2 42 17.5 C45.8 19.6 47 23.5 46.5 27.5 C42.5 30.2 21.5 30.2 17.5 27.5 Z" fill="#FFFFFF"/><path d="M32.5 13.2 C34.8 12.2 36.2 10.6 36.8 9.2 C35.2 12.8 37.8 15.2 42 17.5 C45.8 19.6 47 23.5 46.5 27.5 C43.5 29.2 38 29.8 32 29.8 C36.5 25.5 37.2 18.8 32.5 13.2 Z" fill="#EAE6DC"/><path d="M22.5 23.8 C26.5 20.5 34.5 20.5 39.2 23.5" fill="none" stroke="#D5D0C3" stroke-width="1.8" stroke-linecap="round"/></svg>

@@ -1,16 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-prosecco" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FACC15" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Champagne flute with rising bubbles -->
-  <path d="M9 3h6v8a3 3 0 0 1-6 0V3z" fill="#FACC15" fill-opacity="0.14"/>
-  <path d="M9 3h6v8a3 3 0 0 1-6 0V3z" fill="none" stroke="#FACC15" filter="url(#glow-prosecco)" stroke-width="2" stroke-linecap="round"/>
-  <!-- Stem & base -->
-  <path d="M12 11v9 M8.5 20h7" stroke="#FACC15" stroke-width="2" stroke-linecap="round"/>
-  <!-- Rising bubbles inside flute -->
-  <circle cx="11" cy="5.5" r="0.8" fill="#FACC15" fill-opacity="0.35"/>
-  <circle cx="13" cy="7.5" r="0.9" fill="#FACC15" fill-opacity="0.35"/>
-  <circle cx="11.5" cy="9.5" r="0.7" fill="#FACC15" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56.5" rx="14" ry="2.4" fill="#090D18" fill-opacity="0.32"/><path d="M22.5 11.5 L41.5 11.5 L39.5 32.5 C39 37.5 35.8 40.5 32 40.5 C28.2 40.5 25 37.5 24.5 32.5 Z" fill="#DCEBF7"/><path d="M32 11.5 L41.5 11.5 L39.5 32.5 C39 37.5 35.8 40.5 32 40.5 Z" fill="#C4DCF0"/><path d="M23.5 19 L40.5 19 L39 32 C38.5 36.2 35.5 38.8 32 38.8 C28.5 38.8 25.5 36.2 25 32 Z" fill="#F5DF7E"/><path d="M32 19 L40.5 19 L39 32 C38.5 36.2 35.5 38.8 32 38.8 Z" fill="#E3C452"/><rect x="30.4" y="40" width="3.2" height="14" fill="#CBD7E3"/><path d="M22 55.8 C25 53 39 53 42 55.8 Z" fill="#DCEBF7"/><circle cx="30" cy="31.5" r="1.4" fill="#FFFFFF"/><circle cx="33.5" cy="27" r="1.2" fill="#FFFFFF"/><circle cx="30.8" cy="22.5" r="1.5" fill="#FFFFFF"/><circle cx="34.5" cy="14.5" r="1.4" fill="#FCE897"/><circle cx="29.5" cy="8.5" r="1.5" fill="#FCE897"/><circle cx="35.5" cy="9.5" r="1.1" fill="#FFFFFF"/></svg>

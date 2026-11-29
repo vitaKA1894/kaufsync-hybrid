@@ -1,16 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-broetchen" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#F59E0B" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-  <!-- Traditional Kaiser roll with 5 curved spiral cuts meeting at center -->
-  <circle cx="12" cy="12" r="9" fill="#F59E0B" fill-opacity="0.2"/>
-  <circle cx="12" cy="12" r="9" fill="none" stroke="#F59E0B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow-broetchen)"/>
-  <!-- 5 Curved spiral cuts meeting at center (12, 12) -->
-  <path d="M12 12 C12 8 13 5 12 3" fill="none" stroke="#FDE047" stroke-width="1.8" stroke-linecap="round"/>
-  <path d="M12 12 C15 10 18 9 20.5 9" fill="none" stroke="#FDE047" stroke-width="1.8" stroke-linecap="round"/>
-  <path d="M12 12 C15 14 17 18 17.5 20" fill="none" stroke="#FDE047" stroke-width="1.8" stroke-linecap="round"/>
-  <path d="M12 12 C10 15 8 18 6.5 20" fill="none" stroke="#FDE047" stroke-width="1.8" stroke-linecap="round"/>
-  <path d="M12 12 C9 10 5 10 3.5 9" fill="none" stroke="#FDE047" stroke-width="1.8" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M7.5 36.5 C7.5 23 17.5 15 32 15 C46.5 15 56.5 23 56.5 36.5 C56.5 46 47 51.5 32 51.5 C17 51.5 7.5 46 7.5 36.5 Z" fill="#E39D42"/><path d="M9.5 40.5 C16.5 45.8 47.5 45.8 54.5 40.5 C52 47.8 43.5 51.5 32 51.5 C20.5 51.5 12 47.8 9.5 40.5 Z" fill="#BD7626"/><path d="M14.5 32 C22 22.2 42 22.2 49.5 32 C42 37.2 22 37.2 14.5 32 Z" fill="#FAF1D6"/><path d="M19.5 32.2 C25.5 35.2 38.5 35.2 44.5 32.2 C38.5 36.8 25.5 36.8 19.5 32.2 Z" fill="#DEC89E"/><path d="M14 31.8 C21.8 24.8 42.2 24.8 50 31.8" fill="none" stroke="#B56D20" stroke-width="2.6" stroke-linecap="round"/><path d="M22.5 19.8 C28.2 18 35.8 18 41.5 19.8" fill="none" stroke="#FCE7B2" stroke-width="2.2" stroke-linecap="round" stroke-opacity="0.72"/></svg>

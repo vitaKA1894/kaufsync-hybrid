@@ -1,16 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-pizza" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#F59E0B" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Pizza slice with melted cheese pull & pepperoni -->
-  <path d="M12 2L3 18c3 2.5 7 3 9 3s6-.5 9-3L12 2z" fill="#F59E0B" fill-opacity="0.14"/>
-  <path d="M12 2L3 18c3 2.5 7 3 9 3s6-.5 9-3L12 2z" fill="none" stroke="#F59E0B" filter="url(#glow-pizza)" stroke-width="2" stroke-linejoin="round"/>
-  <!-- Crust edge -->
-  <path d="M3 18c3 2.5 7 3 9 3s6-.5 9-3" stroke="#F59E0B" stroke-width="3" stroke-linecap="round"/>
-  <!-- Pepperoni slices -->
-  <circle cx="12" cy="11" r="1.5" fill="#F59E0B" fill-opacity="0.35"/>
-  <circle cx="9" cy="15" r="1.3" fill="#F59E0B" fill-opacity="0.35"/>
-  <circle cx="15" cy="15" r="1.3" fill="#F59E0B" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><g transform="rotate(-12 32 32)"><path d="M12 18.5 C24 11.5 40 11.5 52 18.5 L32 56.5 Z" transform="translate(0, 2.5)" fill="#090D18" fill-opacity="0.3"/><path d="M9.5 18.5 C22.5 10.5 41.5 10.5 54.5 18.5 C55.8 19.5 55.5 22.5 53.2 23.8 C41.2 17 22.8 17 10.8 23.8 C8.5 22.5 8.2 19.5 9.5 18.5 Z" fill="#D98B38"/><path d="M32 12.5 C40.5 12.5 48.2 14.5 54.5 18.5 C55.8 19.5 55.5 22.5 53.2 23.8 C47.2 20.4 39.8 18.8 32 18.8 Z" fill="#BD7124"/><path d="M12.5 22.5 C23.5 16.8 40.5 16.8 51.5 22.5 L32 56 Z" fill="#D43F38"/><path d="M15.5 23.8 C25 19.2 39 19.2 48.5 23.8 L32 53.5 Z" fill="#F7D45E"/><path d="M32 20.4 C38 20.4 43.8 21.5 48.5 23.8 L32 53.5 Z" fill="#E6BC3C"/><circle cx="26.5" cy="28.5" r="4.8" fill="#C93836"/><path d="M26.5 23.7 A4.8 4.8 0 0 1 26.5 33.3 Z" fill="#AD2927"/><circle cx="38.8" cy="29.5" r="4.5" fill="#C93836"/><path d="M38.8 25 A4.5 4.5 0 0 1 38.8 34 Z" fill="#AD2927"/><circle cx="32.2" cy="40.5" r="4.6" fill="#C93836"/><path d="M32.2 35.9 A4.6 4.6 0 0 1 32.2 45.1 Z" fill="#AD2927"/><path d="M32.2 23.2 C34.5 21.2 37.8 22.5 36.2 25.2 C34 25.8 32.2 24.8 32.2 23.2 Z" fill="#52A663"/><circle cx="24.5" cy="36.2" r="1.4" fill="#52A663"/></g></svg>

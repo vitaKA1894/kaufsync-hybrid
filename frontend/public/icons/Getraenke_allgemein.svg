@@ -1,15 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-getraenke-allgemein" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#38BDF8" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Bottle and drink cup with straw -->
-  <rect x="4" y="6" width="6" height="15" rx="1.5" fill="#38BDF8" fill-opacity="0.14"/>
-  <rect x="4" y="6" width="6" height="15" rx="1.5" fill="none" stroke="#38BDF8" filter="url(#glow-getraenke-allgemein)" stroke-width="2"/>
-  <path d="M5.5 6V3h3v3" stroke="#38BDF8" stroke-width="1.8"/>
-  <!-- Cup with straw -->
-  <path d="M12 10h7l-1 11h-5l-1-11z" fill="#38BDF8" fill-opacity="0.14"/>
-  <path d="M12 10h7l-1 11h-5l-1-11z" fill="none" stroke="#38BDF8" stroke-width="1.8"/>
-  <path d="M16 10l2-6" stroke="#38BDF8" stroke-width="1.8" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="55.5" rx="22" ry="3" fill="#090D18" fill-opacity="0.34"/><rect x="16" y="13" width="6.5" height="4.5" rx="1.4" fill="#4B8756"/><path d="M16.5 17.5 L22 17.5 L24 27 L14.5 27 Z" fill="#63A86E"/><rect x="28.8" y="11.5" width="6.5" height="4.5" rx="1.4" fill="#3B82C4"/><path d="M29.2 16 L34.8 16 L36.8 27 L27.2 27 Z" fill="#63B3ED"/><rect x="41.5" y="13" width="6.5" height="4.5" rx="1.4" fill="#D9453E"/><path d="M42 17.5 L47.5 17.5 L49.5 27 L40 27 Z" fill="#E86452"/><rect x="9" y="26.5" width="46" height="28.5" rx="4.5" fill="#3B6DA8"/><path d="M32 26.5 L50.5 26.5 C53 26.5 55 28.5 55 31 L55 50.5 C55 53 53 55 50.5 55 L32 55 Z" fill="#2A5387"/><rect x="9" y="26.5" width="46" height="5.5" rx="2.2" fill="#5289C9"/><rect x="24" y="37" width="16" height="5.5" rx="2.7" fill="#182C47"/><rect x="14" y="46.5" width="36" height="3.2" rx="1.6" fill="#6AA1DE" fill-opacity="0.45"/></svg>

@@ -1,15 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-preiselbeer-sauce" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#BE123C" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Glass jar of lingonberry sauce with berries -->
-  <rect x="6" y="8" width="12" height="13" rx="2" fill="#BE123C" fill-opacity="0.14"/>
-  <rect x="6" y="8" width="12" height="13" rx="2" fill="none" stroke="#BE123C" filter="url(#glow-preiselbeer-sauce)" stroke-width="2"/>
-  <rect x="5" y="5" width="14" height="3" rx="1" fill="#BE123C" fill-opacity="0.14" stroke="#BE123C" stroke-width="1.8"/>
-  <!-- Lingonberry dots -->
-  <circle cx="10" cy="13" r="1.3" fill="#BE123C" fill-opacity="0.35"/>
-  <circle cx="14" cy="13.5" r="1.3" fill="#BE123C" fill-opacity="0.35"/>
-  <circle cx="11.5" cy="16.5" r="1.3" fill="#BE123C" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56" rx="16.5" ry="2.6" fill="#090D18" fill-opacity="0.32"/><rect x="20" y="9.5" width="24" height="6.5" rx="2.4" fill="#D4A646"/><path d="M32 9.5 L41.6 9.5 C42.9 9.5 44 10.6 44 11.9 L44 13.6 C44 14.9 42.9 16 41.6 16 L32 16 Z" fill="#B5892E"/><rect x="22.5" y="16" width="19" height="3.5" fill="#DCE6F0"/><path d="M16.5 22.5 C16.5 20.5 18 19 20.5 19 L43.5 19 C46 19 47.5 20.5 47.5 22.5 L47.5 51.5 C47.5 54.2 45.2 56 42.5 56 L21.5 56 C18.8 56 16.5 54.2 16.5 51.5 Z" fill="#9E2440"/><path d="M32 19 L43.5 19 C46 19 47.5 20.5 47.5 22.5 L47.5 51.5 C47.5 54.2 45.2 56 42.5 56 L32 56 Z" fill="#7D1830"/><rect x="19" y="28" width="26" height="20" rx="4" fill="#FAF5EC"/><path d="M26 34.5 C28 31 33 31 35 34 C32.5 36.2 28.5 36.5 26 34.5 Z" fill="#52945C"/><circle cx="28" cy="40.5" r="3.8" fill="#C92E4E"/><circle cx="35.8" cy="40.2" r="3.8" fill="#A61E3B"/><circle cx="32" cy="44" r="3.8" fill="#DE3C5E"/><circle cx="30.8" cy="42.8" r="1.1" fill="#F798AC" fill-opacity="0.72"/></svg>

@@ -1,16 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-milch" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#38BDF8" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Carton body in crisp white outline with blue glow -->
-  <path d="M7 21h10a1.5 1.5 0 0 0 1.5-1.5V9l-2.5-5H8L5.5 9v10.5A1.5 1.5 0 0 0 7 21z" fill="#FFFFFF" fill-opacity="0.08"/>
-  <path d="M7 21h10a1.5 1.5 0 0 0 1.5-1.5V9l-2.5-5H8L5.5 9v10.5A1.5 1.5 0 0 0 7 21z" fill="none" stroke="#F8FAFC" stroke-width="1.8" filter="url(#glow-milk)"/>
-  <!-- Gable fold clamp -->
-  <path d="M8 4V2h8v2" fill="#38BDF8" fill-opacity="0.25" stroke="#38BDF8" stroke-width="1.8"/>
-  <path d="M5.5 9h13" fill="none" stroke="#64748B" stroke-width="1.6"/>
-  <!-- Milk label band -->
-  <rect x="7" y="11.5" width="10" height="6.5" rx="1.5" fill="#38BDF8" fill-opacity="0.18" stroke="#38BDF8" stroke-width="1.2"/>
-  <text x="12" y="16.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.7" font-weight="900" letter-spacing="0.4" fill="#38BDF8" text-anchor="middle">MILCH</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M41.5 22 L49.5 23.5 L49.5 52.8 C49.5 54.4 48.2 55.5 46.5 55.8 L41.5 56.5 Z" fill="#D6DEE8"/><path d="M38.5 12.5 L49.5 23.5 L41.5 22 Z" fill="#C4D0DE"/><rect x="19" y="7.5" width="19.5" height="5.2" rx="1.6" fill="#E8EEF5"/><rect x="19" y="11.2" width="19.5" height="1.6" fill="#9BB0C7"/><path d="M19 12.5 L38.5 12.5 L41.5 22 L14.5 22 Z" fill="#EDF2F8"/><path d="M14.5 22 L41.5 22 L41.5 55 C41.5 55.8 40.8 56.5 40 56.5 L16 56.5 C15.2 56.5 14.5 55.8 14.5 55 Z" fill="#F8FAFC"/><path d="M14.5 31 L41.5 31 L41.5 47.5 L14.5 47.5 Z" fill="#4E8ED4"/><path d="M41.5 31 L49.5 32 L49.5 47 L41.5 47.5 Z" fill="#3670B3"/><path d="M14.5 31 L41.5 31 L41.5 34.5 L14.5 34.5 Z" fill="#77B2EB"/><path d="M28 34.2 C28 34.2 23.2 39.2 23.2 42 C23.2 44.6 25.3 46.4 28 46.4 C30.7 46.4 32.8 44.6 32.8 42 C32.8 39.2 28 34.2 28 34.2 Z" fill="#FFFFFF"/><path d="M28 34.2 C28 34.2 32.8 39.2 32.8 42 C32.8 44.6 30.7 46.4 28 46.4 Z" fill="#DCE8F5"/></svg>

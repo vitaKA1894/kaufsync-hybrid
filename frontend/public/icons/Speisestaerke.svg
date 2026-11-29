@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-speisestaerke" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#F59E0B" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Cornstarch box (Maizena) labeled STAERKE with corn ear -->
-  <rect x="6" y="5" width="12" height="15" rx="1.5" fill="#F8FAFC" fill-opacity="0.14"/>
-  <rect x="6" y="5" width="12" height="15" rx="1.5" fill="none" stroke="#F8FAFC" filter="url(#glow-speisestaerke)" stroke-width="2"/>
-  <rect x="7" y="10" width="10" height="5" rx="1" fill="#F8FAFC" fill-opacity="0.14"/>
-  <text x="12" y="13.7" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.2" font-weight="900" letter-spacing="0.3" fill="#F8FAFC" fill-opacity="0.35" text-anchor="middle">STAERKE</text>
-  <!-- Corn emblem -->
-  <ellipse cx="12" cy="17.5" rx="2" ry="1.2" fill="#F8FAFC" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56" rx="17" ry="2.6" fill="#090D18" fill-opacity="0.3"/><path d="M14 14 L42 14 L42 55.5 L14 55.5 Z" fill="#F5CF49"/><path d="M42 14 L50 17.5 L50 52.5 L42 55.5 Z" fill="#D4A624"/><path d="M14 14 L22 10.5 L50 17.5 L42 14 Z" fill="#FCE586"/><path d="M14 14 L42 14 L42 21 L14 21 Z" fill="#3B78B8"/><path d="M42 14 L50 17.5 L50 24 L42 21 Z" fill="#2A5E96"/><rect x="17.5" y="25.5" width="21" height="24" rx="3.5" fill="#FAF6EB"/><ellipse cx="28" cy="36" rx="5" ry="7.8" fill="#F2BE36"/><path d="M21 37 C23.5 39 25.8 42.5 28 46 C23.5 45.5 21.5 42.2 21 37 Z" fill="#5EA364"/><path d="M35 37 C32.5 39 30.2 42.5 28 46 C32.5 45.5 34.5 42.2 35 37 Z" fill="#46854E"/></svg>

@@ -1,15 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-blauschimmelkaese" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#38BDF8" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<path d="M3 18l18 3V10L3 13v5z" fill="#FBBF24" fill-opacity="0.14"/>
-  <path d="M3 18l18 3V10L3 13v5z" fill="none" stroke="#FBBF24" filter="url(#glow-blauschimmelkaese)" stroke-width="2" stroke-linejoin="round"/>
-  <path d="M3 13L13 4l8 6" stroke="#FBBF24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- Mold spots & crumbles -->
-  <circle cx="9" cy="15" r="1" fill="#FBBF24" fill-opacity="0.35"/>
-  <circle cx="13" cy="16" r="1.2" fill="#FBBF24" fill-opacity="0.35"/>
-  <circle cx="16" cy="14" r="0.9" fill="#FBBF24" fill-opacity="0.35"/>
-  <circle cx="15" cy="8" r="0.9" fill="#FBBF24" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="53" rx="22" ry="3.2" fill="#090D18" fill-opacity="0.32"/><path d="M9 28.5 L44.5 13 C50.5 16 54.2 21.8 55 28.5 Z" fill="#FAF6EB"/><path d="M9 28.5 L55 28.5 L55 48 C55 49.8 53.6 51 51.8 51 L12.2 51 C10.4 51 9 49.8 9 48 Z" fill="#EAE3D0"/><path d="M47 28.5 L55 28.5 L55 48 C55 49.8 53.6 51 51.8 51 L47 51 Z" fill="#D9D0B8"/><path d="M26 24.2 C29.5 22.8 33.5 21.8 38.5 23.2 M38 19 C41.5 20 44.5 22.2 47 25.5" fill="none" stroke="#364F8A" stroke-width="2.2" stroke-linecap="round"/><circle cx="34" cy="24.5" r="2.1" fill="#2A4073"/><path d="M16 32.5 C19.5 35.5 18.5 41.5 23 45.5 M27 31 C29.5 36.5 34.5 37.5 33.5 44.5 M42 32.5 C40.5 38 44.5 41.5 48 45.5" fill="none" stroke="#2B447D" stroke-width="2.6" stroke-linecap="round"/><path d="M23 39.5 L29.5 37.5 M35.5 40.5 L41.5 39" fill="none" stroke="#4565A6" stroke-width="2" stroke-linecap="round"/><circle cx="18.8" cy="36.2" r="2.4" fill="#243A6B"/><circle cx="32.2" cy="40.5" r="2.8" fill="#2B447D"/><circle cx="43.8" cy="37.8" r="2.3" fill="#243A6B"/><circle cx="24.5" cy="46.2" r="1.8" fill="#4565A6"/><circle cx="48.5" cy="45.8" r="1.9" fill="#243A6B"/></svg>

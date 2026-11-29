@@ -1,18 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-haehnchen" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#F59E0B" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-  <!-- Whole golden roasted chicken with plump breast and drumsticks -->
-  <path d="M6 14 C5 9 8 6 12 6 C16 6 19 9 18 14 C17 19 15 21 12 21 C9 21 7 19 6 14 Z" fill="#F59E0B" fill-opacity="0.2"/>
-  <path d="M6 14 C5 9 8 6 12 6 C16 6 19 9 18 14 C17 19 15 21 12 21 C9 21 7 19 6 14 Z" fill="none" stroke="#F59E0B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow-haehnchen)"/>
-  <!-- Left drumstick folded up -->
-  <path d="M6 13 C3.5 13 3 16 5 18 C7 19.5 8.5 18 8.5 15 C8.5 13 7.5 13 6 13 Z" fill="#D97706" fill-opacity="0.3" stroke="#F59E0B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M4 18 L2.5 20.5" fill="none" stroke="#F8FAFC" stroke-width="2" stroke-linecap="round"/>
-  <!-- Right drumstick folded up -->
-  <path d="M18 13 C20.5 13 21 16 19 18 C17 19.5 15.5 18 15.5 15 C15.5 13 16.5 13 18 13 Z" fill="#D97706" fill-opacity="0.3" stroke="#F59E0B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M20 18 L21.5 20.5" fill="none" stroke="#F8FAFC" stroke-width="2" stroke-linecap="round"/>
-  <!-- Roast skin score marks -->
-  <path d="M12 7 L12 14 M9.5 10 C11 11 13 11 14.5 10" fill="none" stroke="#B45309" stroke-width="1.5" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="51.5" rx="23" ry="5" fill="#41526B"/><ellipse cx="32" cy="50.5" rx="20" ry="3.4" fill="#5D708C"/><path d="M44 37 L52.5 32.5 C53 29.8 56 29.5 56.8 32 C58.8 32.5 58.8 35.8 56.2 36.6 C56 39 53 39.2 52 36.8 L45.5 41 Z" fill="#F5F0E4"/><path d="M52 36.8 L45.5 41 L44.2 39 L52.2 34.8 Z" fill="#DED4C0"/><path d="M11 42.5 C10 31.5 16.5 21 28.5 19.5 C39.5 18.2 48 25.5 49 36.5 C49.5 43.5 43.5 49 32.5 49.5 C19.5 50 11.8 47.5 11 42.5 Z" fill="#DA8938"/><path d="M11.5 43.5 C21 44.8 37.5 44.5 48.2 39.5 C47.2 45.2 41.5 49 32.5 49.5 C19.5 50 12.5 47.8 11.5 43.5 Z" fill="#B3611F"/><path d="M18.5 25.5 C24.5 21.5 33.5 21.5 38.5 24.8 C32.5 26 24.5 26.8 18.5 25.5 Z" fill="#F2B86B" fill-opacity="0.7"/><path d="M14.5 34.5 C18.5 30 25.5 29.5 29 33.5 C31.5 36.5 28.5 41.5 22.5 42.2 C17 42.8 12.8 39 14.5 34.5 Z" fill="#C46F24"/><path d="M27.5 44.5 C26.5 38.5 31.5 32.5 39 32.5 C44.5 32.5 48 35.8 47 40.5 C45.8 45.2 39.5 48 33 48 C29.5 48 28 46.5 27.5 44.5 Z" fill="#E39340"/><path d="M29.5 46.5 C35 46.5 42.5 44 46.5 38.5 C46.8 39.2 47 39.8 47 40.5 C45.8 45.2 39.5 48 33 48 C31.2 48 30 47.4 29.5 46.5 Z" fill="#BD6A22"/><path d="M12 47 C8.5 44.5 8 40.5 11.2 39.5 C13.5 41.2 14 44.5 12 47 Z" fill="#68A872"/></svg>

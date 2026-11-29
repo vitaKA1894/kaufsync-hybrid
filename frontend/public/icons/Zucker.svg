@@ -1,15 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-zucker" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#38BDF8" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Sugar dispenser / pack with sugar cubes and ZUCKER label -->
-  <rect x="6" y="8" width="12" height="13" rx="2" fill="#F8FAFC" fill-opacity="0.14"/>
-  <rect x="6" y="8" width="12" height="13" rx="2" fill="none" stroke="#F8FAFC" filter="url(#glow-zucker)" stroke-width="2"/>
-  <!-- Pourer cap -->
-  <path d="M10 8V4h4v4" stroke="#F8FAFC" stroke-width="1.8"/>
-  <line x1="12" y1="4" x2="12" y2="1.5" stroke="#F8FAFC" stroke-width="2" stroke-linecap="round"/>
-  <rect x="6.5" y="11.5" width="11" height="5.5" rx="1" fill="#F8FAFC" fill-opacity="0.14"/>
-  <text x="12" y="15.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.1" font-weight="900" letter-spacing="0.2" fill="#F8FAFC" fill-opacity="0.35" text-anchor="middle">ZUCKER</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="29" cy="56" rx="17" ry="2.6" fill="#090D18" fill-opacity="0.3"/><path d="M12 15 L42 15 L43 52.5 C43 54.8 41.2 56 38.8 56 L15.2 56 C12.8 56 11 54.8 11 52.5 Z" fill="#5CA1E0"/><path d="M27 15 L42 15 L43 52.5 C43 54.8 41.2 56 38.8 56 L27 56 Z" fill="#4286C7"/><path d="M11 9.5 L43 9.5 L42 16.8 L12 16.8 Z" fill="#7AB8F0"/><path d="M27 9.5 L43 9.5 L42 16.8 L27 16.8 Z" fill="#5597D6"/><rect x="15" y="24" width="24" height="22" rx="4" fill="#FFFFFF"/><path d="M27 24 L35 24 C37.2 24 39 25.8 39 28 L39 42 C39 44.2 37.2 46 35 46 L27 46 Z" fill="#E8F0F7"/><polygon points="27,28.5 33.5,32 27,35.5 20.5,32" fill="#B5D4F2"/><polygon points="20.5,32 27,35.5 27,42.5 20.5,39" fill="#8BB8E6"/><polygon points="27,35.5 33.5,32 33.5,39 27,42.5" fill="#689DD4"/><path d="M37 46 L45.5 42.2 L54 46 L45.5 49.8 Z" fill="#FFFFFF"/><path d="M37 46 L45.5 49.8 L45.5 56.2 L37 52.4 Z" fill="#E6EEF5"/><path d="M45.5 49.8 L54 46 L54 52.4 L45.5 56.2 Z" fill="#C9D7E6"/></svg>

@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-dosentomaten" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#EF4444" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Canned whole peeled plum tomatoes with TOMATEN label -->
-  <rect x="6" y="5" width="12" height="15" rx="2.5" fill="#EF4444" fill-opacity="0.14"/>
-  <rect x="6" y="5" width="12" height="15" rx="2.5" fill="none" stroke="#EF4444" filter="url(#glow-dosentomaten)" stroke-width="2"/>
-  <rect x="6" y="9.5" width="12" height="6" fill="#EF4444" fill-opacity="0.14"/>
-  <text x="12" y="13.7" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.1" font-weight="900" letter-spacing="0.3" fill="#EF4444" fill-opacity="0.35" text-anchor="middle">TOMATEN</text>
-  <!-- Plum tomato emblem -->
-  <ellipse cx="12" cy="17.5" rx="2" ry="1.5" fill="#EF4444" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M15 15 L49 15 L49 52.5 C49 55.5 41.4 57.5 32 57.5 C22.6 57.5 15 55.5 15 52.5 Z" fill="#B5C4D4"/><path d="M32 15 L49 15 L49 52.5 C49 55.5 41.4 57.5 32 57.5 Z" fill="#8FA3B8"/><path d="M15 21.5 C22 23.5 42 23.5 49 21.5 L49 50 C42 52 22 52 15 50 Z" fill="#D9453E"/><path d="M32 22.5 C39 22.5 44.5 22.2 49 21.5 L49 50 C44.5 51.2 39 51.5 32 51.5 Z" fill="#BA322C"/><circle cx="32" cy="37" r="9.5" fill="#FAF4E6"/><circle cx="32" cy="38" r="6.8" fill="#E65045"/><path d="M32 31.2 A6.8 6.8 0 0 1 32 44.8 Z" fill="#C73830"/><path d="M28.5 31.8 L32 30.2 L35.5 31.8 L33.2 33.8 L32 32.6 L30.8 33.8 Z" fill="#52A663"/><ellipse cx="32" cy="15" rx="17" ry="4.8" fill="#E2EBF2"/><ellipse cx="32" cy="15" rx="13.5" ry="3.2" fill="#B5C4D4"/><path d="M33.5 14.2 C35.5 10.6 41.5 10.4 42 13.4 C42.4 15.8 37.8 16.5 35 15.4 Z" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round"/><circle cx="32" cy="14.8" r="1.4" fill="#475569"/></svg>

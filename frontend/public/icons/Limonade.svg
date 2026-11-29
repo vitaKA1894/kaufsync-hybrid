@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-limonade" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FACC15" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<rect x="7" y="3" width="10" height="18" rx="2.5" fill="#FACC15" fill-opacity="0.14"/>
-  <rect x="7" y="3" width="10" height="18" rx="2.5" fill="none" stroke="#FACC15" filter="url(#glow-limonade)" stroke-width="2"/>
-  <!-- Lemon slice emblem in center -->
-  <circle cx="12" cy="11.5" r="4" fill="#FACC15" fill-opacity="0.14" stroke="#FACC15" stroke-width="1.5"/>
-  <line x1="12" y1="8" x2="12" y2="15" stroke="#FACC15" stroke-width="1.2"/>
-  <line x1="8.5" y1="11.5" x2="15.5" y2="11.5" stroke="#FACC15" stroke-width="1.2"/>
-  <text x="12" y="18.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.4" font-weight="900" letter-spacing="0.3" fill="#FACC15" fill-opacity="0.35" text-anchor="middle">LIMO</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56.5" rx="13.5" ry="2.4" fill="#090D18" fill-opacity="0.32"/><rect x="27.5" y="7.5" width="9" height="5" rx="1.8" fill="#EB7B34"/><path d="M28 12.5 L36 12.5 L37.5 21 C42.2 23.2 44.5 27 44.5 31.8 L44.5 52.5 C44.5 54.8 42.8 56 40.5 56 L23.5 56 C21.2 56 19.5 54.8 19.5 52.5 L19.5 31.8 C19.5 27 21.8 23.2 26.5 21 Z" fill="#F5A638"/><path d="M32 12.5 L36 12.5 L37.5 21 C42.2 23.2 44.5 27 44.5 31.8 L44.5 52.5 C44.5 54.8 42.8 56 40.5 56 L32 56 Z" fill="#DF8520"/><path d="M19.5 29.5 L44.5 29.5 L44.5 47.5 L19.5 47.5 Z" fill="#FAF4E4"/><path d="M32 29.5 L44.5 29.5 L44.5 47.5 L32 47.5 Z" fill="#E6DEC8"/><circle cx="32" cy="38.5" r="6.8" fill="#F29032"/><path d="M32 31.7 A6.8 6.8 0 0 1 32 45.3 Z" fill="#DC741D"/><path d="M32 32.5 C34 29.8 37.8 30 38.8 32 C36.5 33.8 33.8 33.8 32 32.5 Z" fill="#5EA869"/><circle cx="24.5" cy="51.5" r="1.6" fill="#FCE586" fill-opacity="0.85"/><circle cx="30" cy="50" r="1.2" fill="#FCE586" fill-opacity="0.8"/><circle cx="37.5" cy="51.8" r="1.6" fill="#FCE586" fill-opacity="0.72"/></svg>

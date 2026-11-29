@@ -1,18 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-butter" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FACC15" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-  <!-- Beautiful isometric butter block with butter curl on butter dish plate -->
-  <!-- Plate rim -->
-  <path d="M2 17 L12 22 L22 17" fill="none" stroke="#CBD5E1" stroke-width="1.8" stroke-linecap="round"/>
-  <!-- Butter block: Top face -->
-  <path d="M4 10 L12 6 L20 10 L12 14 Z" fill="#FDE047" fill-opacity="0.35" stroke="#FACC15" stroke-width="1.8" stroke-linejoin="round" filter="url(#glow-butter)"/>
-  <!-- Left face -->
-  <path d="M4 10 L4 16 L12 20 L12 14 Z" fill="#EAB308" fill-opacity="0.25" stroke="#FACC15" stroke-width="1.8" stroke-linejoin="round"/>
-  <!-- Right face -->
-  <path d="M20 10 L20 16 L12 20 L12 14 Z" fill="#CA8A04" fill-opacity="0.2" stroke="#FACC15" stroke-width="1.8" stroke-linejoin="round"/>
-  <!-- Butter curl on top -->
-  <path d="M10 9 C11 8 13 8 14 9 C14.5 9.5 13.5 10.5 12 10" fill="none" stroke="#F8FAFC" stroke-width="1.5" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M6.5 37 L24 22.5 L57.5 34.5 L39 51.5 Z" fill="#0A0F1A" fill-opacity="0.28"/><path d="M7.5 35 L26 20 L37 25.5 L18 41.5 Z" fill="#E8EEF5"/><path d="M7.5 35 L18 41.5 L21 47.5 L8.5 40.5 Z" fill="#63A8E8"/><path d="M12 31.2 L22.5 22.8 L28 25.5 L17.2 34 Z" fill="#7AB8F0"/><path d="M18.5 29.5 L37.5 18.5 L53.5 26.5 L34.5 38 Z" fill="#FAE27A"/><path d="M18.5 29.5 L34.5 38 L34.5 49.5 L18.5 41 Z" fill="#F0C543"/><path d="M34.5 38 L53.5 26.5 L53.5 38.5 L34.5 49.5 Z" fill="#D9A326"/><path d="M40.5 20 L54.5 26 L54.5 38.8 L45.5 43.8 L45.5 31.5 L35.5 26.5 Z" fill="#F2F6FA"/><path d="M45.5 31.5 L54.5 26 L54.5 38.8 L45.5 43.8 Z" fill="#5A9EE0"/><path d="M45.5 31.5 L54.5 26 L54.5 29.8 L45.5 35.2 Z" fill="#8CC4F5"/><path d="M10.5 46 L23.5 39 L31.5 43.5 L18.5 51 Z" fill="#FCE992"/><path d="M10.5 46 L18.5 51 L18.5 55.2 L10.5 50.5 Z" fill="#EDBE3B"/><path d="M18.5 51 L31.5 43.5 L31.5 47.8 L18.5 55.2 Z" fill="#CFA023"/></svg>

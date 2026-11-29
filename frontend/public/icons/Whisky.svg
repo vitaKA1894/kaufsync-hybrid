@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-whisky" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#F59E0B" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Square heavy-bottom whisky bottle -->
-  <rect x="6.5" y="7" width="11" height="14" rx="2" fill="#D97706" fill-opacity="0.14"/>
-  <rect x="6.5" y="7" width="11" height="14" rx="2" fill="none" stroke="#D97706" filter="url(#glow-whisky)" stroke-width="2"/>
-  <rect x="9.5" y="3" width="5" height="4" rx="0.8" fill="#D97706" fill-opacity="0.14" stroke="#D97706" stroke-width="1.8"/>
-  <rect x="7.5" y="10.5" width="9" height="7" rx="1" fill="#D97706" fill-opacity="0.14"/>
-  <text x="12" y="13.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.0" font-weight="900" letter-spacing="0.3" fill="#D97706" fill-opacity="0.35" text-anchor="middle">WHISKY</text>
-  <text x="12" y="16.2" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="1.5" font-weight="800" letter-spacing="0.2" fill="#D97706" fill-opacity="0.35" text-anchor="middle">AGED</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56.5" rx="18" ry="2.6" fill="#090D18" fill-opacity="0.34"/><path d="M13 18 L51 18 L47.5 52.5 C47 54.8 45.2 56 42.8 56 L21.2 56 C18.8 56 17 54.8 16.5 52.5 Z" fill="#DCEBF7"/><path d="M32 18 L51 18 L47.5 52.5 C47 54.8 45.2 56 42.8 56 L32 56 Z" fill="#BFD4E8"/><path d="M15.2 31.5 L48.8 31.5 L46.2 49.5 L17.8 49.5 Z" fill="#D97E24"/><path d="M32 31.5 L48.8 31.5 L46.2 49.5 L32 49.5 Z" fill="#B86114"/><rect x="20.5" y="34" width="11.5" height="11.5" rx="2.4" transform="rotate(-14 26.2 39.8)" fill="#F5FAFC" fill-opacity="0.82"/><rect x="33" y="35.5" width="10.5" height="10.5" rx="2.2" transform="rotate(16 38.2 40.8)" fill="#E0F0FA" fill-opacity="0.72"/><path d="M17.5 49.5 L46.5 49.5 L46 53 C45.6 54.8 44.2 56 42 56 L22 56 C19.8 56 18.4 54.8 18 53 Z" fill="#B5C9DE"/><path d="M17.5 22 L19.5 46" stroke="#FFFFFF" stroke-opacity="0.58" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="32" cy="18" rx="19" ry="3.5" fill="#EFF6FC"/></svg>

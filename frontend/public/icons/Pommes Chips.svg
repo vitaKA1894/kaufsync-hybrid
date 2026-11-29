@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-pommes-chips" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FACC15" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Bag of potato chips with saddle-curved potato chip -->
-  <path d="M6 6h12l-1.5 14a2 2 0 0 1-2 1.8H9.5a2 2 0 0 1-2-1.8L6 6z" fill="#FACC15" fill-opacity="0.14"/>
-  <path d="M6 6h12l-1.5 14a2 2 0 0 1-2 1.8H9.5a2 2 0 0 1-2-1.8L6 6z" fill="none" stroke="#FACC15" filter="url(#glow-pommes-chips)" stroke-width="2" stroke-linejoin="round"/>
-  <path d="M5.5 6l2.5-2 4 1 4-1 2.5 2" stroke="#FACC15" stroke-width="1.8" stroke-linecap="round"/>
-  <!-- Curved potato chip in center -->
-  <ellipse cx="12" cy="12.5" rx="4" ry="2.2" fill="#FACC15" fill-opacity="0.14" stroke="#FACC15" stroke-width="1.3" transform="rotate(-15 12 12.5)"/>
-  <text x="12" y="18" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.6" font-weight="900" letter-spacing="0.4" fill="#FACC15" fill-opacity="0.35" text-anchor="middle">CHIPS</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="30" cy="56" rx="17" ry="2.6" fill="#090D18" fill-opacity="0.32"/><path d="M12 10.5 L44 10.5 L42.5 16.5 L13.5 16.5 Z" fill="#BD322B"/><path d="M12 50 L44 50 L42.5 56 L13.5 56 Z" fill="#A62620"/><path d="M13.5 15.5 L42.5 15.5 C44.5 26 44.5 40 42.5 51 L13.5 51 C11.5 40 11.5 26 13.5 15.5 Z" fill="#E0463E"/><path d="M28 15.5 L42.5 15.5 C44.5 26 44.5 40 42.5 51 L28 51 Z" fill="#C4332C"/><ellipse cx="28" cy="34.5" rx="10.5" ry="7.8" transform="rotate(-14 28 34.5)" fill="#F7CF54"/><path d="M18.2 36.8 C23.5 39.2 33 36.8 38 32 C38.5 35.5 35.5 40.2 30 41.8 C24.5 43.2 19.5 40.8 18.2 36.8 Z" fill="#DFAD28"/><ellipse cx="47.5" cy="49.5" rx="9.5" ry="6.8" transform="rotate(18 47.5 49.5)" fill="#FAE078"/><path d="M39 48.2 C43.5 52.5 51.5 53.2 56.2 51.5 C54.5 55.2 49.2 57 44.5 55.5 C40.5 54.2 38.2 51 39 48.2 Z" fill="#E3B234"/></svg>

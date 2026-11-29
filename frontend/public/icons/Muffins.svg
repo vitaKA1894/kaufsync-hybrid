@@ -1,15 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-muffins" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#F59E0B" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Cupcake / Muffin in pleated liner with blueberry top -->
-  <path d="M6 13l1.5 8h9l1.5-8H6z" fill="#F59E0B" fill-opacity="0.14"/>
-  <path d="M6 13l1.5 8h9l1.5-8H6z" fill="none" stroke="#F59E0B" filter="url(#glow-muffins)" stroke-width="2" stroke-linejoin="round"/>
-  <!-- Muffin puffy crown dome -->
-  <path d="M5 13c-1.5 0-2-2-1-3.5 1-1.5 3-1.5 4-1 1-2 4-3 6-2 2-1 4 0 5 2 1-.5 3-.5 4 1s.5 3.5-1 3.5H5z" fill="#F59E0B" fill-opacity="0.14" stroke="#F59E0B" stroke-width="2" stroke-linejoin="round"/>
-  <!-- Paper pleat lines -->
-  <line x1="9.5" y1="13" x2="10.5" y2="21" stroke="#F59E0B" stroke-width="1.5"/>
-  <line x1="14.5" y1="13" x2="13.5" y2="21" stroke="#F59E0B" stroke-width="1.5"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M12.5 32 C11.5 21 19.5 12 32 12 C44.5 12 52.5 21 51.5 32 C53.2 34.2 52.5 37.5 49 38 L15 38 C11.5 37.5 10.8 34.2 12.5 32 Z" fill="#E6A348"/><path d="M32 12 C44.5 12 52.5 21 51.5 32 C53.2 34.2 52.5 37.5 49 38 L32 38 Z" fill="#CF8832"/><path d="M21 18.5 C24.5 15.5 29.5 14.8 33.5 15.5 C28.5 17.5 24 19.8 21 18.5 Z" fill="#FCE098" fill-opacity="0.68"/><circle cx="23.5" cy="24.5" r="3" fill="#4A3B6B"/><circle cx="34.5" cy="20.5" r="2.8" fill="#3B2E59"/><circle cx="42.5" cy="27.2" r="3.1" fill="#4A3B6B"/><circle cx="29.5" cy="30.5" r="2.8" fill="#5C4A82"/><circle cx="18.2" cy="31.5" r="2.4" fill="#4A3B6B"/><path d="M16 37.5 L48 37.5 L47.2 40.5 L16.8 40.5 Z" fill="#0B1120" fill-opacity="0.2"/><path d="M16 36.5 L48 36.5 L44 54.5 C43.5 56 42 57 40 57 L24 57 C22 57 20.5 56 20 54.5 Z" fill="#D9725B"/><path d="M32 36.5 L48 36.5 L44 54.5 C43.5 56 42 57 40 57 L32 57 Z" fill="#BD5944"/><path d="M22.5 37.5 L24.5 55.5 M28.8 37.5 L29.2 55.8 M35.2 37.5 L34.8 55.8 M41.5 37.5 L39.5 55.5" stroke="#FAF0E4" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/></svg>

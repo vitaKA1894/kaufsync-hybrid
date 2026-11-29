@@ -1,16 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-knoedel" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FBBF24" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Round German dumplings (Semmelknödel) with bread & parsley bits -->
-  <circle cx="12" cy="13" r="7.5" fill="#FBBF24" fill-opacity="0.14"/>
-  <circle cx="12" cy="13" r="7.5" fill="none" stroke="#FBBF24" filter="url(#glow-knoedel)" stroke-width="2"/>
-  <!-- Breadcrumbs & herb specks inside dumpling -->
-  <rect x="9" y="10" width="1.5" height="1.5" fill="#FBBF24" fill-opacity="0.35"/>
-  <rect x="13.5" y="11" width="1.5" height="1.5" fill="#FBBF24" fill-opacity="0.35"/>
-  <rect x="11" y="14.5" width="1.5" height="1.5" fill="#FBBF24" fill-opacity="0.35"/>
-  <circle cx="10" cy="14" r="0.6" fill="#FBBF24" fill-opacity="0.35"/>
-  <circle cx="14" cy="15" r="0.6" fill="#FBBF24" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="52" rx="25" ry="6" fill="#3B4D66"/><ellipse cx="32" cy="50.5" rx="22.5" ry="4.5" fill="#5A708F"/><ellipse cx="32" cy="50.5" rx="17" ry="2.8" fill="#465A75"/><circle cx="42" cy="33.5" r="14.5" fill="#EDD693"/><path d="M42 19 A14.5 14.5 0 0 1 42 48 Z" fill="#D9BD71"/><circle cx="22.5" cy="37" r="15" fill="#090D18" fill-opacity="0.22"/><circle cx="22" cy="36" r="14.8" fill="#F7E6B0"/><path d="M22 21.2 A14.8 14.8 0 0 1 22 50.8 Z" fill="#E6CF8C"/><path d="M15 28.5 C12.5 31.8 12.2 36.5 14 40.5 C15.8 36.8 16.8 32.5 18 28.5 Z" fill="#FFF7DB" fill-opacity="0.68"/><circle cx="27" cy="33.5" r="1.4" fill="#C9AD62"/><circle cx="19" cy="40.5" r="1.3" fill="#C9AD62"/><circle cx="46.5" cy="35" r="1.4" fill="#BDA053"/><path d="M31 24 C29 17 34.5 12.5 39.5 16 C37 21.5 33.5 24.5 31 24 Z" fill="#52A663"/><path d="M31 24 C35.2 20 37.8 17.8 39.5 16 C37 21.5 33.5 24.5 31 24 Z" fill="#3B874B"/><path d="M29.5 23.5 C24.5 19.5 23 14.5 26.8 13.5 C30 15.8 31 20 29.5 23.5 Z" fill="#68BA78"/></svg>

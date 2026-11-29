@@ -1,15 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-sahne" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#38BDF8" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Cream pouring pitcher / jug -->
-  <path d="M7 8h10l-1.5 12a2 2 0 0 1-2 1.8H9.5a2 2 0 0 1-2-1.8L7 8z" fill="#F8FAFC" fill-opacity="0.14"/>
-  <path d="M7 8h10l-1.5 12a2 2 0 0 1-2 1.8H9.5a2 2 0 0 1-2-1.8L7 8z" fill="none" stroke="#F8FAFC" filter="url(#glow-sahne)" stroke-width="2"/>
-  <!-- Pouring spout -->
-  <path d="M7 8l-3-2v3l3 1" fill="#F8FAFC" fill-opacity="0.35" stroke="#F8FAFC" stroke-width="1.5" stroke-linejoin="round"/>
-  <!-- Handle -->
-  <path d="M17 10h2.5a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H16" fill="none" stroke="#F8FAFC" stroke-width="1.8"/>
-  <text x="12" y="16.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.4" font-weight="900" letter-spacing="0.3" fill="#F8FAFC" fill-opacity="0.35" text-anchor="middle">SAHNE</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="55.5" rx="14.5" ry="2.6" fill="#090D18" fill-opacity="0.34"/><path d="M15.5 26 L48.5 26 L44.5 53 C44.1 55 42.4 56 40 56 L24 56 C21.6 56 19.9 55 19.5 53 Z" fill="#F7F3EA"/><path d="M32 26 L48.5 26 L44.5 53 C44.1 55 42.4 56 40 56 L32 56 Z" fill="#E8E0D0"/><path d="M17.2 35 L46.8 35 L44.5 53 C44.1 55 42.4 56 40 56 L24 56 C21.6 56 19.9 55 19.5 53 Z" fill="#CF3B4D"/><path d="M32 35 L46.8 35 L44.5 53 C44.1 55 42.4 56 40 56 L32 56 Z" fill="#AD293A"/><path d="M32 39.2 C32 39.2 27.2 44 27.2 46.8 C27.2 49.4 29.3 51.2 32 51.2 C34.7 51.2 36.8 49.4 36.8 46.8 C36.8 44 32 39.2 32 39.2 Z" fill="#FAF5EB"/><rect x="13.5" y="24" width="37" height="4.2" rx="2" fill="#DE4E5F"/><path d="M32 24 L48.5 24 C49.6 24 50.5 24.9 50.5 26 L50.5 26.2 C50.5 27.3 49.6 28.2 48.5 28.2 L32 28.2 Z" fill="#BD3344"/><path d="M17.5 24 C17.5 19.5 21 17.5 24.5 17.5 C23.5 13.8 27 11.8 30.2 11.8 C31.2 9.5 33.2 7.5 35.2 6.8 C34.8 9.8 36.8 11.5 39.2 13.2 C42.2 15.2 40.5 17.5 40.5 17.5 C44 17.5 46.5 20 46.5 24 Z" fill="#FFFFFF"/><path d="M35.2 6.8 C34.8 9.8 36.8 11.5 39.2 13.2 C42.2 15.2 40.5 17.5 40.5 17.5 C44 17.5 46.5 20 46.5 24 L32 24 C34.8 19.5 34.8 12.2 35.2 6.8 Z" fill="#EAE4D8"/><path d="M22.5 20.5 C26.5 18.8 35.5 18.8 40.5 20.5 M26 15.2 C29.5 14 34.5 14 37.5 15.5" fill="none" stroke="#D9D2C5" stroke-width="1.6" stroke-linecap="round"/></svg>

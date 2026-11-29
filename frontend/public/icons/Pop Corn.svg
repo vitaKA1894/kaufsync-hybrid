@@ -1,18 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-pop-corn" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FDE047" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Striped popcorn bucket with fluffy popped corn bursting on top -->
-  <path d="M6 10l1.5 11h9L18 10H6z" fill="#FDE047" fill-opacity="0.14"/>
-  <path d="M6 10l1.5 11h9L18 10H6z" fill="none" stroke="#FDE047" filter="url(#glow-pop-corn)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  <line x1="9" y1="10" x2="10" y2="21" stroke="#FDE047" stroke-width="1.6"/>
-  <line x1="15" y1="10" x2="14" y2="21" stroke="#FDE047" stroke-width="1.6"/>
-  <!-- Fluffy popped corn clouds -->
-  <circle cx="8" cy="8" r="2.2" fill="#FDE047" fill-opacity="0.14"/>
-  <circle cx="12" cy="7" r="2.5" fill="#FDE047" fill-opacity="0.14"/>
-  <circle cx="16" cy="8.2" r="2.2" fill="#FDE047" fill-opacity="0.14"/>
-  <circle cx="10" cy="5" r="2" fill="#FDE047" fill-opacity="0.14"/>
-  <circle cx="14" cy="5" r="2" fill="#FDE047" fill-opacity="0.14"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56" rx="15" ry="2.6" fill="#090D18" fill-opacity="0.32"/><circle cx="21" cy="21" r="6.8" fill="#FAF0C8"/><circle cx="32" cy="14.5" r="7.5" fill="#FFFDF2"/><circle cx="43" cy="20.5" r="6.8" fill="#F2DF9E"/><circle cx="27" cy="24" r="7.2" fill="#FFFDF2"/><circle cx="37.5" cy="24" r="7" fill="#FAECC0"/><circle cx="17" cy="26.5" r="5.5" fill="#F2DF9E"/><circle cx="47" cy="26.5" r="5.5" fill="#E6CD82"/><circle cx="26.5" cy="18.5" r="2.2" fill="#E6C255"/><circle cx="37" cy="19.5" r="2.1" fill="#DFB53A"/><path d="M13.5 26 L50.5 26 L45.5 54 C45 55.5 43.5 56.2 41.5 56.2 L22.5 56.2 C20.5 56.2 19 55.5 18.5 54 Z" fill="#FAF8F2"/><path d="M13.5 26 L21.5 26 L23.5 56.2 L18.5 54 Z" fill="#DE3D47"/><path d="M28 26 L36 26 L35.5 56.2 L28.5 56.2 Z" fill="#DE3D47"/><path d="M42.5 26 L50.5 26 L45.5 54 L40.5 56.2 Z" fill="#C42D37"/><path d="M32 26 L50.5 26 L45.5 54 C45 55.5 43.5 56.2 41.5 56.2 L32 56.2 Z" fill="#090D18" fill-opacity="0.08"/><rect x="12" y="24.5" width="40" height="3.8" rx="1.9" fill="#DE3D47"/></svg>

@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-gnocchi" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FBBF24" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Ridged potato dumplings (Gnocchi) with fork ridges -->
-  <ellipse cx="9" cy="14" rx="5.5" ry="4" fill="#FBBF24" fill-opacity="0.14" stroke="#FBBF24" filter="url(#glow-gnocchi)" stroke-width="2" transform="rotate(-15 9 14)"/>
-  <ellipse cx="15.5" cy="10" rx="5.5" ry="4" fill="#FBBF24" fill-opacity="0.14" stroke="#FBBF24" stroke-width="2" transform="rotate(20 15.5 10)"/>
-  <!-- Fork ridges on gnocchi -->
-  <line x1="7" y1="12.5" x2="8" y2="16" stroke="#FBBF24" stroke-width="1.5" stroke-linecap="round"/>
-  <line x1="9" y1="12" x2="10" y2="15.5" stroke="#FBBF24" stroke-width="1.5" stroke-linecap="round"/>
-  <line x1="11" y1="11.5" x2="12" y2="15" stroke="#FBBF24" stroke-width="1.5" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><g transform="rotate(-16 23 23)"><ellipse cx="23" cy="23" rx="14.5" ry="10.2" fill="#F2DDA2"/><path d="M8.5 23 L37.5 23 C37.5 28.6 31 33.2 23 33.2 C15 33.2 8.5 28.6 8.5 23 Z" fill="#DFC27A"/><path d="M16.5 14.5 C15.2 20 15.2 26 16.5 31.5 M23 13.5 C21.8 19.5 21.8 26.5 23 32.5 M29.5 14.5 C28.2 20 28.2 26 29.5 31.5" fill="none" stroke="#BA994E" stroke-width="1.8" stroke-linecap="round"/></g><g transform="rotate(20 43 29)"><ellipse cx="43" cy="29" rx="14" ry="9.8" fill="#EBD28F"/><path d="M29 29 L57 29 C57 34.4 50.7 38.8 43 38.8 C35.3 38.8 29 34.4 29 29 Z" fill="#D4B568"/><path d="M36.5 20.8 C35.2 26 35.2 32 36.5 37.2 M43 19.8 C41.8 25.5 41.8 32.5 43 38.2 M49.5 20.8 C48.2 26 48.2 32 49.5 37.2" fill="none" stroke="#B08E42" stroke-width="1.8" stroke-linecap="round"/></g><ellipse cx="28" cy="45" rx="16" ry="11" fill="#090D18" fill-opacity="0.24"/><g transform="rotate(-6 28 44)"><ellipse cx="28" cy="44" rx="15.5" ry="10.8" fill="#FAF0C8"/><path d="M12.5 44 L43.5 44 C43.5 50 36.6 54.8 28 54.8 C19.4 54.8 12.5 50 12.5 44 Z" fill="#E6CA82"/><path d="M21 34.8 C19.8 40.5 19.8 47.5 21 53.2 M28 33.8 C26.8 40 26.8 48 28 54.2 M35 34.8 C33.8 40.5 33.8 47.5 35 53.2" fill="none" stroke="#C4A458" stroke-width="1.9" stroke-linecap="round"/></g><path d="M38 43 C42.5 36.5 51.5 36 54.5 41 C49.5 46 43 46.5 38 43 Z" fill="#63A86E"/><path d="M38 43 C44.5 42.2 50 41.6 54.5 41 C49.5 46 43 46.5 38 43 Z" fill="#498A55"/></svg>

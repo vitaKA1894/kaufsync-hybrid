@@ -1,17 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-eis" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#38BDF8" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Ice cream waffle cone with two scoops -->
-  <polygon points="7,11 17,11 12,22" fill="#38BDF8" fill-opacity="0.14"/>
-  <polygon points="7,11 17,11 12,22" fill="none" stroke="#38BDF8" filter="url(#glow-eis)" stroke-width="2" stroke-linejoin="round"/>
-  <!-- Waffle grid lines on cone -->
-  <line x1="9.5" y1="11" x2="13.5" y2="18" stroke="#38BDF8" stroke-width="1.3"/>
-  <line x1="14.5" y1="11" x2="10.5" y2="18" stroke="#38BDF8" stroke-width="1.3"/>
-  <!-- Ice cream scoops -->
-  <circle cx="12" cy="9.5" r="4.5" fill="#38BDF8" fill-opacity="0.14"/>
-  <circle cx="12" cy="9.5" r="4.5" fill="none" stroke="#38BDF8" stroke-width="1.8"/>
-  <circle cx="12" cy="4.5" r="3.2" fill="#38BDF8" fill-opacity="0.14"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="18.5" r="11.2" fill="#8CD6B8"/><path d="M32 7.3 A11.2 11.2 0 0 1 32 29.7 Z" fill="#6EC2A0"/><path d="M25.5 13.5 C23.5 15.8 23.2 19.5 24.5 22.2" fill="none" stroke="#C7F0DF" stroke-width="2" stroke-linecap="round" stroke-opacity="0.72"/><circle cx="24" cy="27.5" r="10.2" fill="#F08295"/><path d="M24 17.3 A10.2 10.2 0 0 1 24 37.7 Z" fill="#DB657A"/><circle cx="40" cy="27.5" r="10.2" fill="#FAF0D2"/><path d="M40 17.3 A10.2 10.2 0 0 1 40 37.7 Z" fill="#E8DAB0"/><path d="M19.5 32.5 L44.5 32.5 L43.2 37.5 L20.8 37.5 Z" fill="#0B1120" fill-opacity="0.22"/><path d="M19 32.5 L45 32.5 L33.6 56.5 C33 57.8 31 57.8 30.4 56.5 Z" fill="#E39E46"/><path d="M32 32.5 L45 32.5 L33.6 56.5 C33.2 57.2 32.6 57.5 32 57.5 Z" fill="#C77F2C"/><path d="M22.5 34 L34.5 47.5 M29 33.5 L38.5 44.2 M36.5 33.5 L41.5 39.2" stroke="#9E5E18" stroke-opacity="0.48" stroke-width="1.6" stroke-linecap="round"/><path d="M41.5 34 L29.5 47.5 M35 33.5 L25.5 44.2 M27.5 33.5 L22.5 39.2" stroke="#9E5E18" stroke-opacity="0.48" stroke-width="1.6" stroke-linecap="round"/></svg>

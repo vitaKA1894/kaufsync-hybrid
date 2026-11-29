@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-saure-sahne" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#38BDF8" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Sour cream cup with spoon -->
-  <path d="M6 8h12l-1.5 12a2 2 0 0 1-2 1.8H9.5a2 2 0 0 1-2-1.8L6 8z" fill="#F8FAFC" fill-opacity="0.14"/>
-  <path d="M6 8h12l-1.5 12a2 2 0 0 1-2 1.8H9.5a2 2 0 0 1-2-1.8L6 8z" fill="none" stroke="#F8FAFC" filter="url(#glow-saure-sahne)" stroke-width="2"/>
-  <rect x="5" y="6" width="14" height="2.5" rx="1" fill="#F8FAFC" fill-opacity="0.14" stroke="#F8FAFC" stroke-width="1.5"/>
-  <text x="12" y="14" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.1" font-weight="900" letter-spacing="0.2" fill="#F8FAFC" fill-opacity="0.35" text-anchor="middle">SAUER</text>
-  <text x="12" y="17" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.1" font-weight="900" letter-spacing="0.2" fill="#F8FAFC" fill-opacity="0.35" text-anchor="middle">SAHNE</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="55.5" rx="15" ry="2.6" fill="#090D18" fill-opacity="0.34"/><path d="M14.5 26.5 L49.5 26.5 L45 53 C44.5 55 42.8 56 40.5 56 L23.5 56 C21.2 56 19.5 55 19 53 Z" fill="#F4F8F7"/><path d="M32 26.5 L49.5 26.5 L45 53 C44.5 55 42.8 56 40.5 56 L32 56 Z" fill="#DDEBE8"/><path d="M16.2 35.5 L47.8 35.5 L46 48.5 L18 48.5 Z" fill="#4EB5A8"/><path d="M32 35.5 L47.8 35.5 L46 48.5 L32 48.5 Z" fill="#37968B"/><path d="M27 46 L29.5 38 M32 46.5 L32.2 37.5 M36.8 46 L35 38.5" stroke="#DDF7F2" stroke-width="1.8" stroke-linecap="round"/><rect x="12.5" y="24.5" width="39" height="4.2" rx="2" fill="#63C7BA"/><path d="M32 24.5 L49.5 24.5 C50.6 24.5 51.5 25.4 51.5 26.5 L51.5 26.7 C51.5 27.8 50.6 28.7 49.5 28.7 L32 28.7 Z" fill="#46A89B"/><path d="M18 24.5 C18 16.5 24.2 12.2 32 12.2 C39.8 12.2 46 16.5 46 24.5 Z" fill="#FFFFFF"/><path d="M32 12.2 C39.8 12.2 46 16.5 46 24.5 L32 24.5 Z" fill="#E3EFEA"/><path d="M34 14.5 L44 9.5 M36.5 16.8 L47 13.8" stroke="#4CA364" stroke-width="2.2" stroke-linecap="round"/><circle cx="26.5" cy="18.2" r="1.8" fill="#5CB874"/><circle cx="31.8" cy="16.5" r="1.6" fill="#43965A"/><circle cx="35.5" cy="20.2" r="1.7" fill="#5CB874"/></svg>

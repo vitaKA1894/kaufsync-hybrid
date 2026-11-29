@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-pizzateig" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FBBF24" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Rolled out round pizza dough with rolling pin -->
-  <circle cx="12" cy="14" r="7.5" fill="#FBBF24" fill-opacity="0.14"/>
-  <circle cx="12" cy="14" r="7.5" fill="none" stroke="#FBBF24" filter="url(#glow-pizzateig)" stroke-width="2"/>
-  <!-- Rolling pin across top -->
-  <rect x="6" y="5" width="12" height="4.5" rx="1.5" fill="#FBBF24" fill-opacity="0.14" stroke="#FBBF24" stroke-width="1.8"/>
-  <path d="M3 7.2h3 M18 7.2h3" stroke="#FBBF24" stroke-width="2.5" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="33" r="24" fill="#F2ECE0" fill-opacity="0.14"/><circle cx="32" cy="33" r="21.5" fill="#EFE4C8"/><path d="M32 11.5 A21.5 21.5 0 0 1 32 54.5 Z" fill="#E0D1B0"/><circle cx="32" cy="33" r="18.2" fill="#F7EED8"/><path d="M32 14.8 A18.2 18.2 0 0 1 32 51.2 Z" fill="#EBE0C5"/><rect x="8" y="30" width="48" height="10" rx="5" transform="rotate(-34 32 35)" fill="#0B1120" fill-opacity="0.22"/><g transform="rotate(-34 32 32)"><rect x="4" y="29" width="11" height="6" rx="3" fill="#9E683B"/><rect x="49" y="29" width="11" height="6" rx="3" fill="#82512A"/><rect x="13" y="26.5" width="38" height="11" rx="3.2" fill="#C98F54"/><path d="M13 32 L51 32 L51 34.3 C51 36.1 49.6 37.5 47.8 37.5 L16.2 37.5 C14.4 37.5 13 36.1 13 34.3 Z" fill="#AD733B"/><line x1="16" y1="29.5" x2="48" y2="29.5" stroke="#EBC08A" stroke-width="1.8" stroke-linecap="round" stroke-opacity="0.72"/></g></svg>

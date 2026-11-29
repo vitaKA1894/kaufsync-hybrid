@@ -1,12 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-hefe" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#F59E0B" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Fresh yeast cube in paper wrap with HEFE label -->
-  <path d="M4 14l5-6h11l-5 6H4z" fill="#FDE68A" fill-opacity="0.14" stroke="#FDE68A" filter="url(#glow-hefe)" stroke-width="1.8" stroke-linejoin="round"/>
-  <rect x="4" y="14" width="11" height="7" rx="1" fill="#FDE68A" fill-opacity="0.14" stroke="#FDE68A" stroke-width="1.8"/>
-  <path d="M15 14l5-6v7l-5 6v-7z" fill="#FDE68A" fill-opacity="0.14" stroke="#FDE68A" stroke-width="1.8" stroke-linejoin="round"/>
-  <text x="9.5" y="19" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.6" font-weight="900" letter-spacing="0.3" fill="#FDE68A" fill-opacity="0.35" text-anchor="middle">HEFE</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="54.5" rx="21" ry="3.2" fill="#090D18" fill-opacity="0.32"/><path d="M12 24.5 L32 14.5 L52 24.5 L32 34.5 Z" fill="#F0E1B8"/><path d="M12 24.5 L32 34.5 L32 53.5 L12 43.5 Z" fill="#DEC895"/><path d="M32 34.5 L52 24.5 L52 43.5 L32 53.5 Z" fill="#C4AA72"/><path d="M12 24.5 L32 14.5 L43.5 20.2 L23.5 30.2 Z" fill="#FAF8F2"/><path d="M12 24.5 L23.5 30.2 L23.5 49.2 L12 43.5 Z" fill="#E3EAF2"/><path d="M12 31.5 L23.5 37.2 L23.5 44 L12 38.2 Z" fill="#4685C4"/><path d="M18.5 21.2 L32 14.5 L38 17.5 L24.5 24.2 Z" fill="#5CA1E0"/><circle cx="38" cy="39.5" r="1.3" fill="#9E844E"/><circle cx="44" cy="35.5" r="1.2" fill="#9E844E"/><circle cx="42" cy="44" r="1.2" fill="#9E844E"/></svg>

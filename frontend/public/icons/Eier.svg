@@ -1,12 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-eier" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FB923C" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Egg 2 (behind) -->
-  <path d="M15 19c-1.5 0-2.5-.5-3.2-1.5 1-1.5 1.7-3.5 1.7-5.5 0-3.5-1.2-6.5-2.8-8 1.3-.7 2.8-.7 4.3 1.5C17 8 19.5 12 19.5 15c0 2.5-2 4-4.5 4z" fill="#FDBA74" fill-opacity="0.1" stroke="#F97316" stroke-width="1.8"/>
-  <!-- Egg 1 (front) with warm outline glow -->
-  <path d="M9 19c-3 0-5.5-3-5.5-6.5C3.5 8 6 3 9 3s5.5 5 5.5 9.5C14.5 16 12 19 9 19z" fill="#FED7AA" fill-opacity="0.12"/>
-  <path d="M9 19c-3 0-5.5-3-5.5-6.5C3.5 8 6 3 9 3s5.5 5 5.5 9.5C14.5 16 12 19 9 19z" fill="none" stroke="#FB923C" stroke-width="2" filter="url(#glow-egg)"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M8 38 L56 38 L53.5 46 L10.5 46 Z" fill="#8C6B46"/><g transform="rotate(-10 21 26)"><path d="M21 10.5 C27.2 10.5 32 19.8 32 29 C32 36.2 27.2 40.5 21 40.5 C14.8 40.5 10 36.2 10 29 C10 19.8 14.8 10.5 21 10.5 Z" fill="#D98C59"/><path d="M21 10.5 C27.2 10.5 32 19.8 32 29 C32 36.2 27.2 40.5 21 40.5 Z" fill="#BD703E"/><path d="M16 19.5 C16.8 16.2 18.2 14.5 19.8 14" stroke="#F5C6A2" stroke-opacity="0.65" stroke-width="2" stroke-linecap="round"/></g><g transform="rotate(10 43 26)"><path d="M43 10.5 C49.2 10.5 54 19.8 54 29 C54 36.2 49.2 40.5 43 40.5 C36.8 40.5 32 36.2 32 29 C32 19.8 36.8 10.5 43 10.5 Z" fill="#F2E4CC"/><path d="M43 10.5 C49.2 10.5 54 19.8 54 29 C54 36.2 49.2 40.5 43 40.5 Z" fill="#DECBA8"/><path d="M38 19.5 C38.8 16.2 40.2 14.5 41.8 14" stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="2" stroke-linecap="round"/></g><circle cx="32" cy="31.5" r="8.2" fill="#F5B427"/><path d="M32 23.3 A8.2 8.2 0 0 1 32 39.7 Z" fill="#E09A14"/><circle cx="29.4" cy="28.5" r="2.2" fill="#FCE288" fill-opacity="0.82"/><path d="M20.5 32 L25 35.8 L29 31.8 L32 36.2 L35.5 32 L39.5 35.8 L43.5 32 C43.5 41 38.5 45.5 32 45.5 C25.5 45.5 20.5 41 20.5 32 Z" fill="#FAF5EB"/><path d="M32 36.2 L35.5 32 L39.5 35.8 L43.5 32 C43.5 41 38.5 45.5 32 45.5 Z" fill="#E6DDCC"/><path d="M7.5 38.5 C12 38.5 14.5 42.5 21 42.5 C26.5 42.5 29.2 38.2 32 38.2 C34.8 38.2 37.5 42.5 43 42.5 C49.5 42.5 52 38.5 56.5 38.5 L53 53.2 C52.4 55.2 50.6 56.5 48.4 56.5 L15.6 56.5 C13.4 56.5 11.6 55.2 11 53.2 Z" fill="#BA9367"/><path d="M32 38.2 C34.8 38.2 37.5 42.5 43 42.5 C49.5 42.5 52 38.5 56.5 38.5 L53 53.2 C52.4 55.2 50.6 56.5 48.4 56.5 L32 56.5 Z" fill="#A17B51"/><path d="M22 45.5 L23 54.5 M42 45.5 L41 54.5" stroke="#7D5D3B" stroke-opacity="0.45" stroke-width="2" stroke-linecap="round"/></svg>

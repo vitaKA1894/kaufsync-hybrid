@@ -1,11 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-mandeln" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#D97706" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Whole pointed almond nut kernel with skin lines -->
-  <path d="M12 3c-4 4-7 9-4 14 2 3 6 4 8 2s4-5 1-10c-1.5-2.5-3.5-4.5-5-6z" fill="#D97706" fill-opacity="0.14"/>
-  <path d="M12 3c-4 4-7 9-4 14 2 3 6 4 8 2s4-5 1-10c-1.5-2.5-3.5-4.5-5-6z" fill="none" stroke="#D97706" filter="url(#glow-mandeln)" stroke-width="2" stroke-linejoin="round"/>
-  <path d="M10 9c0 3 1 6 3 8" stroke="#D97706" stroke-width="1.5" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><g transform="rotate(-24 24 27)"><path d="M24 8.5 C32 14.5 36 25 33.5 36.5 C31.8 42.5 28 45.5 24 45.5 C20 45.5 16.2 42.5 14.5 36.5 C12 25 16 14.5 24 8.5 Z" fill="#BA7B45"/><path d="M24 8.5 C32 14.5 36 25 33.5 36.5 C31.8 42.5 28 45.5 24 45.5 Z" fill="#9E6030"/><path d="M20.5 21.5 L20.5 34.5 M27.5 23.5 L27.5 35.5 M24 18 L24 39.5" stroke="#75411C" stroke-opacity="0.45" stroke-width="1.5" stroke-linecap="round"/></g><ellipse cx="41" cy="39" rx="13" ry="18" transform="rotate(26 41 39)" fill="#090D18" fill-opacity="0.24"/><g transform="rotate(26 40 38)"><path d="M40 19 C48.2 25.2 52.5 36 50 47.5 C48.2 53.5 44.2 56.5 40 56.5 C35.8 56.5 31.8 53.5 30 47.5 C27.5 36 31.8 25.2 40 19 Z" fill="#CC8B52"/><path d="M40 19 C48.2 25.2 52.5 36 50 47.5 C48.2 53.5 44.2 56.5 40 56.5 Z" fill="#AD6D38"/><path d="M36 31.5 L36 45.5 M44 33.5 L44 46.5 M40 28 L40 50.5" stroke="#854E22" stroke-opacity="0.48" stroke-width="1.6" stroke-linecap="round"/></g></svg>

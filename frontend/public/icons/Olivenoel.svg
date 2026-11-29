@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-olivenoel" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#84CC16" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Dark glass olive oil bottle with olive twig & oil drop -->
-  <rect x="7.5" y="8" width="9" height="13" rx="1.5" fill="#84CC16" fill-opacity="0.14"/>
-  <rect x="7.5" y="8" width="9" height="13" rx="1.5" fill="none" stroke="#84CC16" filter="url(#glow-olivenoel)" stroke-width="2"/>
-  <path d="M10 8V3h4v5" fill="none" stroke="#84CC16" stroke-width="1.8"/>
-  <!-- Olive branch & oil drop -->
-  <circle cx="10.5" cy="14" r="1.8" fill="#84CC16" fill-opacity="0.35"/>
-  <ellipse cx="13.5" cy="13.5" rx="1.5" ry="2.2" fill="#84CC16" fill-opacity="0.35" stroke="#84CC16" stroke-width="1"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56.5" rx="14.5" ry="2.5" fill="#090D18" fill-opacity="0.34"/><rect x="28" y="7.5" width="8" height="5.5" rx="1.6" fill="#B8864D"/><rect x="28.5" y="13" width="7" height="10.5" fill="#467542"/><path d="M28.5 22 C21.5 24.5 18 29.5 18 35.5 L18 52.5 C18 54.8 19.8 56.5 22.2 56.5 L41.8 56.5 C44.2 56.5 46 54.8 46 52.5 L46 35.5 C46 29.5 42.5 24.5 35.5 22 Z" fill="#528249"/><path d="M32 22 L35.5 22 C42.5 24.5 46 29.5 46 35.5 L46 52.5 C46 54.8 44.2 56.5 41.8 56.5 L32 56.5 Z" fill="#3C6635"/><rect x="20.5" y="33" width="23" height="17.5" rx="3.2" fill="#F5EFE0"/><path d="M32 33 L40.3 33 C42.1 33 43.5 34.4 43.5 36.2 L43.5 47.3 C43.5 49.1 42.1 50.5 40.3 50.5 L32 50.5 Z" fill="#E3DAC4"/><path d="M25 38 C28.5 36 35 36.5 39 39.5" fill="none" stroke="#7A5638" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="29" cy="43.8" rx="3.4" ry="4.4" transform="rotate(-14 29 43.8)" fill="#8CB34B"/><ellipse cx="36" cy="44.2" rx="3.2" ry="4.2" transform="rotate(14 36 44.2)" fill="#4B385C"/><path d="M31.5 37 C33.5 34 38 34 39.5 36.2 C37.2 38.2 33.8 38.5 31.5 37 Z" fill="#68A36D"/></svg>

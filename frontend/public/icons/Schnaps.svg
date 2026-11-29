@@ -1,16 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-schnaps" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#A5B4FC" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-  <!-- Heavy-bottom shot glass with drink level and fresh lemon wedge on rim -->
-  <path d="M6 5 L18 5 L16 19 C16 20.5 15 21 13.5 21 L10.5 21 C9 21 8 20.5 8 19 Z" fill="#A5B4FC" fill-opacity="0.14"/>
-  <path d="M6 5 L18 5 L16 19 C16 20.5 15 21 13.5 21 L10.5 21 C9 21 8 20.5 8 19 Z" fill="none" stroke="#A5B4FC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow-schnaps)"/>
-  <!-- Solid thick glass bottom -->
-  <path d="M8.5 17 L15.5 17" fill="none" stroke="#A5B4FC" stroke-width="2" stroke-linecap="round"/>
-  <!-- Liquid level -->
-  <path d="M7 9 C10 10 14 10 17 9" fill="none" stroke="#60A5FA" stroke-width="1.6" stroke-linecap="round"/>
-  <!-- Fresh lemon wedge resting on glass rim -->
-  <path d="M4 3.5 C5.5 1.5 8 2 8 4.5 C6.5 5 4.5 4.5 4 3.5 Z" fill="#FDE047" fill-opacity="0.4" stroke="#FACC15" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56.5" rx="18" ry="2.6" fill="#090D18" fill-opacity="0.34"/><rect x="20" y="7.5" width="7" height="5" rx="1.4" fill="#B57E46"/><rect x="21" y="12.5" width="5" height="9.5" fill="#C9DCEF"/><path d="M21 21 C15.5 23.5 13 28.5 13 35 L13 53 C13 54.8 14.5 56 16.5 56 L30.5 56 C32.5 56 34 54.8 34 53 L34 35 C34 28.5 31.5 23.5 26 21 Z" fill="#DCEBF7"/><path d="M23.5 21 L26 21 C31.5 23.5 34 28.5 34 35 L34 53 C34 54.8 32.5 56 30.5 56 L23.5 56 Z" fill="#BDD4EA"/><rect x="15.5" y="34" width="16" height="14" rx="2.5" fill="#FAF6EB"/><path d="M23.5 37.5 C21.8 37.5 20.8 39 20.5 41.2 C20.2 43.2 21.8 45.2 23.5 45.2 C25.2 45.2 26.8 43.2 26.5 41.2 C26.2 39 25.2 37.5 23.5 37.5 Z" fill="#C4D45C"/><path d="M37.5 34 L53.5 34 L51 54 C50.8 55.2 49.5 56 48 56 L43 56 C41.5 56 40.2 55.2 40 54 Z" fill="#E6F2FA"/><path d="M39 41.5 L52 41.5 L50.6 52.5 L40.4 52.5 Z" fill="#F2D078"/><path d="M45.5 41.5 L52 41.5 L50.6 52.5 L45.5 52.5 Z" fill="#DFB54B"/><path d="M40.5 52.5 L50.5 52.5 L50 55.5 L41 55.5 Z" fill="#B5C9DE"/></svg>

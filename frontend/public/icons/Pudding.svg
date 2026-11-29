@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-pudding" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FDE047" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Turned-out flan / pudding mound with caramel sauce topping -->
-  <path d="M5 18c0 1.5 3 2.5 7 2.5s7-1 7-2.5l-2-9c0-1.5-2.2-2.5-5-2.5s-5 1-5 2.5l-2 9z" fill="#FDE047" fill-opacity="0.14"/>
-  <path d="M5 18c0 1.5 3 2.5 7 2.5s7-1 7-2.5l-2-9c0-1.5-2.2-2.5-5-2.5s-5 1-5 2.5l-2 9z" fill="none" stroke="#FDE047" filter="url(#glow-pudding)" stroke-width="2"/>
-  <!-- Caramel drip on top -->
-  <path d="M8 9c1 1 2 2 4 2s3-1 4-2" fill="#FDE047" fill-opacity="0.14"/>
-  <circle cx="12" cy="5" r="1.5" fill="#FDE047" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="52" rx="24.5" ry="5.5" fill="#94A8BF"/><ellipse cx="32" cy="50.5" rx="22" ry="4.2" fill="#E6EEF5"/><ellipse cx="32" cy="50.5" rx="16.5" ry="2.6" fill="#C9D7E6"/><path d="M13 48.5 L17.5 22.5 C18.8 15.5 24.5 13 32 13 C39.5 13 45.2 15.5 46.5 22.5 L51 48.5 C44 51.8 20 51.8 13 48.5 Z" fill="#F7DC7E"/><path d="M32 13 C39.5 13 45.2 15.5 46.5 22.5 L51 48.5 C44 50.8 38 51.2 32 51.2 Z" fill="#E6C255"/><path d="M22.5 24 L19.5 49.5 M32 24 L32 50.5 M41.5 24 L44.5 49.5" stroke="#CFA538" stroke-opacity="0.48" stroke-width="2.2" stroke-linecap="round"/><path d="M17.5 22.5 C18.8 15.5 24.5 13 32 13 C39.5 13 45.2 15.5 46.5 22.5 L47.5 28.5 C45.2 30.2 43 29.2 42.2 26.2 C41 34.5 36.2 35.8 35 28.2 C33.5 38.2 27.5 38.5 26.5 29 C24.8 34.2 20.8 33.8 20 27.2 C18.5 31.2 16 30.5 16.5 26.5 Z" fill="#6B3C2B"/><path d="M32 13 C39.5 13 45.2 15.5 46.5 22.5 L47.5 28.5 C45.2 30.2 43 29.2 42.2 26.2 C41 34.5 36.2 35.8 35 28.2 C34.2 32.5 33 35.2 32 35.8 Z" fill="#522B1D"/><path d="M23.5 17.5 C26.5 15.8 31.2 15.5 34.5 16.5 C30.5 17.5 26.8 18.2 23.5 17.5 Z" fill="#9E654E" fill-opacity="0.72"/></svg>

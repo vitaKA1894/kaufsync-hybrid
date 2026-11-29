@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-margarine" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FACC15" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Margarine tub with plant sprout emblem -->
-  <rect x="5" y="9" width="14" height="10" rx="2" fill="#FACC15" fill-opacity="0.14"/>
-  <rect x="5" y="9" width="14" height="10" rx="2" fill="none" stroke="#FACC15" filter="url(#glow-margarine)" stroke-width="2"/>
-  <rect x="4" y="7" width="16" height="3" rx="1" fill="#FACC15" fill-opacity="0.14" stroke="#FACC15" stroke-width="1.8"/>
-  <!-- Plant sprout icon -->
-  <path d="M12 15v-3 M12 12c-1.5-1.5-3 0-3 0s0 2 3 1 M12 12c1.5-1.5 3 0 3 0s0 2-3 1" fill="#FACC15" fill-opacity="0.35" stroke="#FACC15" stroke-width="1.2"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="54" rx="22" ry="3.4" fill="#090D18" fill-opacity="0.34"/><path d="M8.5 27.5 L55.5 27.5 L51.5 49.5 C50.8 53 43.5 55 32 55 C20.5 55 13.2 53 12.5 49.5 Z" fill="#F2CC4B"/><path d="M32 27.5 L55.5 27.5 L51.5 49.5 C50.8 53 43.5 55 32 55 Z" fill="#DEB02C"/><path d="M6.5 25.5 C6.5 21.5 18 19 32 19 C46 19 57.5 21.5 57.5 25.5 C57.5 28.5 46 30.8 32 30.8 C18 30.8 6.5 28.5 6.5 25.5 Z" fill="#5EA369"/><path d="M32 19 C46 19 57.5 21.5 57.5 25.5 C57.5 28.5 46 30.8 32 30.8 Z" fill="#468552"/><path d="M18 23.5 C21 15 29.5 12.5 34.5 15.8 C39.5 19 44.5 17 47 22.8 C41.5 26 23 26.2 18 23.5 Z" fill="#FAE482"/><path d="M32 14.5 C33 14.8 33.8 15.3 34.5 15.8 C39.5 19 44.5 17 47 22.8 C42.8 25.2 36.5 25.8 31.5 25.8 C34.8 22.2 35.2 17.5 32 14.5 Z" fill="#EBC549"/><ellipse cx="32" cy="42" rx="11.5" ry="7.2" fill="#52945D"/><circle cx="32" cy="38.2" r="2.5" fill="#FCE57C"/><circle cx="35.6" cy="40.8" r="2.5" fill="#FCE57C"/><circle cx="34.2" cy="44.8" r="2.5" fill="#F5D04E"/><circle cx="29.8" cy="44.8" r="2.5" fill="#F5D04E"/><circle cx="28.4" cy="40.8" r="2.5" fill="#FCE57C"/><circle cx="32" cy="42" r="2.4" fill="#D97E24"/></svg>

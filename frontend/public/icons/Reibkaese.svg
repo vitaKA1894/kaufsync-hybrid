@@ -1,18 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-reibkaese" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FBBF24" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Box grater with pile of shredded cheese -->
-  <path d="M7 20h10l-2-14h-6l-2 14z" fill="#FBBF24" fill-opacity="0.14"/>
-  <path d="M7 20h10l-2-14h-6l-2 14z" fill="none" stroke="#FBBF24" filter="url(#glow-reibkaese)" stroke-width="2"/>
-  <!-- Grater top handle -->
-  <path d="M10 6V3h4v3" fill="none" stroke="#FBBF24" stroke-width="1.8"/>
-  <!-- Grating holes -->
-  <circle cx="10" cy="11" r="0.7" fill="#FBBF24" fill-opacity="0.35"/>
-  <circle cx="14" cy="11" r="0.7" fill="#FBBF24" fill-opacity="0.35"/>
-  <circle cx="12" cy="14" r="0.7" fill="#FBBF24" fill-opacity="0.35"/>
-  <circle cx="10" cy="17" r="0.7" fill="#FBBF24" fill-opacity="0.35"/>
-  <circle cx="14" cy="17" r="0.7" fill="#FBBF24" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><g transform="rotate(-32 25 26)"><rect x="8" y="13" width="32" height="26" rx="4" fill="#4682C4"/><path d="M8 26 L40 26 L40 35 C40 37.2 38.2 39 36 39 L12 39 C9.8 39 8 37.2 8 35 Z" fill="#3266A3"/><rect x="13" y="17.5" width="21" height="17" rx="2.5" fill="#F5EFE0"/><path d="M16 23 L30 21 M17 28 L31 26.5 M16 32 L28 31" stroke="#E8B231" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="40" cy="26" rx="3.2" ry="12" fill="#234A7A"/><ellipse cx="40" cy="26" rx="2" ry="9.5" fill="#F5C742"/></g><path d="M22 52 C24.5 42.5 33.5 37.5 43.5 39.5 C51.5 41 56 46.5 56.5 53 C46 56.5 31 56.5 22 52 Z" fill="#E3A824"/><path d="M24.5 50.5 C27 43 35.5 39.5 43.5 41.2 C49.5 42.5 53.5 46.8 54 51.5 C44.5 54.5 32.5 54.5 24.5 50.5 Z" fill="#F5C949"/><path d="M35 30.5 L42.5 36 M39.5 28 L46 34.5 M33 35 L39 41.5" stroke="#FCE27C" stroke-width="2.6" stroke-linecap="round"/><path d="M28 48.5 L38.5 43.5 M34 51.5 L46.5 45.5 M42 52 L52.5 48 M30.5 44.5 L41.5 48.5 M41 42.5 L50.5 46.5" stroke="#FCE794" stroke-width="2.4" stroke-linecap="round"/><path d="M37 47.5 L46.5 51.2 M26.5 51 L35.5 49.5" stroke="#D19419" stroke-width="2.1" stroke-linecap="round"/></svg>

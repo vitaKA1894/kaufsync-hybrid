@@ -1,17 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-lamm" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#EF4444" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-  <!-- Tender lamb cutlet chop with round eye of meat and long slender rib bone -->
-  <!-- Meat eye -->
-  <path d="M6 13 C4 10.5 5 7 9 7 C13 7 15 10 14 14 C13 17 8 18 6 13 Z" fill="#EF4444" fill-opacity="0.22"/>
-  <path d="M6 13 C4 10.5 5 7 9 7 C13 7 15 10 14 14 C13 17 8 18 6 13 Z" fill="none" stroke="#EF4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow-lamm)"/>
-  <!-- Fat ribbon border -->
-  <path d="M5 9 C7 6.5 11 6.5 13.5 8" fill="none" stroke="#F8FAFC" stroke-width="2" stroke-linecap="round"/>
-  <!-- Long slender arched rib bone -->
-  <path d="M12 9 C14 7 17 5 21 3" fill="none" stroke="#F8FAFC" stroke-width="2.5" stroke-linecap="round"/>
-  <!-- Meat marbling -->
-  <path d="M8 10 C10 11 11 13 11 15" fill="none" stroke="#FCA5A5" stroke-width="1.5" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M28 31 C29 22 33 14 40 9.5 C41.5 8.5 43.8 9.2 44.2 11 C44.5 12.2 43.8 13.5 42.5 14.5 C37.2 18.5 34.8 24.5 34.2 32.5 Z" fill="#F7F2E6"/><path d="M42.5 14.5 C37.2 18.5 34.8 24.5 34.2 32.5 L31.2 32 C31.8 24 34.5 17.5 40.8 12.5 Z" fill="#DFD5C0"/><circle cx="42.5" cy="11" r="3" fill="#FAF6EE"/><ellipse cx="29" cy="43.5" rx="18" ry="12.5" fill="#7D2330"/><ellipse cx="29" cy="39.5" rx="18.2" ry="12.8" fill="#F2E6D3"/><ellipse cx="29" cy="39.2" rx="15" ry="10" fill="#BF394B"/><path d="M15.8 43.2 C22.5 44.5 36.5 42.5 43.5 37 C43.8 37.8 44 38.5 44 39.2 C44 44.8 37.2 49.2 29 49.2 C22.8 49.2 17.8 46.8 15.8 43.2 Z" fill="#9E2A3A"/><path d="M21 34.5 C25 32.2 31.5 32.2 35.8 34.5" fill="none" stroke="#E88996" stroke-width="2" stroke-linecap="round" stroke-opacity="0.65"/><path d="M23.5 40.5 C28 39.2 33 40.5 36.5 42.5" fill="none" stroke="#F5D5D8" stroke-width="1.5" stroke-linecap="round" stroke-opacity="0.62"/></svg>

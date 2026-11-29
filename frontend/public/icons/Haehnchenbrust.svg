@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-haehnchenbrust" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FB923C" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Chicken breast tender fillet -->
-  <path d="M4 14c-1-5 4-9 11-9 4 0 6 2.5 6 6s-2 8-8 8c-5 0-8-1.5-9-5z" fill="#FB923C" fill-opacity="0.14"/>
-  <path d="M4 14c-1-5 4-9 11-9 4 0 6 2.5 6 6s-2 8-8 8c-5 0-8-1.5-9-5z" fill="none" stroke="#FB923C" filter="url(#glow-haehnchenbrust)" stroke-width="2" stroke-linecap="round"/>
-  <!-- Delicate grain & seasoning -->
-  <path d="M8 12c3-1.5 6-1 9 1" stroke="#FB923C" stroke-width="1.5" stroke-linecap="round"/>
-  <circle cx="10" cy="9.5" r="0.7" fill="#FB923C" fill-opacity="0.35"/>
-  <circle cx="14" cy="14.5" r="0.7" fill="#FB923C" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><g transform="rotate(-16 36 26)"><path d="M16.5 25 C16.5 17 25.5 13 36.5 14.5 C46.5 16 54.5 22 53.5 27.5 C52.5 32 43.5 33.5 33.5 33.5 C22.5 33.5 16.5 30.8 16.5 25 Z" fill="#E5B7A3"/><path d="M17.2 26.8 C24.5 29.5 41.5 29.5 52.8 26.5 C51.2 31.8 42.8 33.5 33.5 33.5 C23.2 33.5 18 31.2 17.2 26.8 Z" fill="#D19D88"/><path d="M24 19.2 C29.5 17.5 37.5 18.2 43.5 21" fill="none" stroke="#F7DDD0" stroke-width="1.8" stroke-linecap="round" stroke-opacity="0.72"/></g><ellipse cx="29" cy="41.5" rx="20" ry="11" transform="rotate(10 29 41.5)" fill="#0B1120" fill-opacity="0.22"/><g transform="rotate(10 29 41)"><path d="M8.5 40.5 C8.5 32 17.8 28 29.5 29.2 C40.5 30.4 49.5 36.5 48.5 42.5 C47.5 47.5 38.2 50 27.5 50 C16 50 8.5 46.8 8.5 40.5 Z" fill="#F2CFC0"/><path d="M9.5 42.5 C17.5 45.8 36.5 45.8 47.8 41.8 C46.5 47.2 37.5 50 27.5 50 C17 50 10.5 47.2 9.5 42.5 Z" fill="#DFB09C"/><path d="M15.5 34.8 C21.5 32.2 30.5 32.5 37.5 35.5 C31 35.8 22 36 15.5 34.8 Z" fill="#FCECE3" fill-opacity="0.72"/><path d="M18.5 41.2 C24.5 39.5 32.5 39.8 39.5 42" fill="none" stroke="#FFF4ED" stroke-width="1.5" stroke-linecap="round" stroke-opacity="0.62"/></g></svg>

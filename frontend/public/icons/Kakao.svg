@@ -1,16 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-kakao" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#F59E0B" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Cozy mug with hot cocoa and marshmallows -->
-  <rect x="5" y="8" width="11" height="11" rx="3" fill="#78350F" fill-opacity="0.14"/>
-  <rect x="5" y="8" width="11" height="11" rx="3" fill="none" stroke="#78350F" filter="url(#glow-kakao)" stroke-width="2"/>
-  <!-- Handle -->
-  <path d="M16 10h2.5a2 2 0 0 1 0 4H16" fill="none" stroke="#78350F" stroke-width="2" stroke-linecap="round"/>
-  <!-- Whipped cream swirl / marshmallows -->
-  <circle cx="8.5" cy="7" r="1.5" fill="#78350F" fill-opacity="0.14"/>
-  <circle cx="12" cy="6.5" r="1.8" fill="#78350F" fill-opacity="0.14"/>
-  <text x="10.5" y="15" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.4" font-weight="900" letter-spacing="0.3" fill="#78350F" fill-opacity="0.35" text-anchor="middle">KAKAO</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="29" cy="55.5" rx="18" ry="2.8" fill="#090D18" fill-opacity="0.32"/><path d="M44.5 29 C53 29 54.5 43.5 44.5 45.5" fill="none" stroke="#BD563E" stroke-width="4.8" stroke-linecap="round"/><path d="M12.5 25 L46.5 25 L44.5 50.5 C44 53.5 38.2 55.5 29.5 55.5 C20.8 55.5 15 53.5 14.5 50.5 Z" fill="#D96B4E"/><path d="M29.5 25 L46.5 25 L44.5 50.5 C44 53.5 38.2 55.5 29.5 55.5 Z" fill="#BA5238"/><path d="M13.5 37 L45.5 37 L45 43 L14 43 Z" fill="#FAF2DE" fill-opacity="0.28"/><ellipse cx="29.5" cy="25" rx="17" ry="4.8" fill="#633626"/><path d="M16 24.5 C16 18.8 20.5 16.5 24 16.8 C25.5 11.5 33.8 11 36.8 16.5 C41.2 16.5 44 19.5 43 24.5 C38 27.5 21 27.5 16 24.5 Z" fill="#FFFFFF"/><path d="M29.5 12.2 C33 12.2 35.5 14 36.8 16.5 C41.2 16.5 44 19.5 43 24.5 C39.5 26.5 34.5 27.2 29.5 27.2 Z" fill="#EAE4D8"/><rect x="21" y="19.5" width="6.5" height="5.2" rx="1.8" transform="rotate(-14 24.2 22)" fill="#FAF0DC"/><rect x="31" y="17.5" width="6.5" height="5.2" rx="1.8" transform="rotate(16 34.2 20)" fill="#F2E4CC"/><circle cx="29.5" cy="15.5" r="1.1" fill="#633626"/><circle cx="25.5" cy="17.5" r="1" fill="#633626"/><circle cx="34.5" cy="23.5" r="1" fill="#633626"/></svg>

@@ -1,15 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-orangensaft" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FB923C" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<path d="M6 7h12l-1.5 13a2 2 0 0 1-2 1.8H9.5a2 2 0 0 1-2-1.8L6 7z" fill="#FB923C" fill-opacity="0.14"/>
-  <path d="M6 7h12l-1.5 13a2 2 0 0 1-2 1.8H9.5a2 2 0 0 1-2-1.8L6 7z" fill="none" stroke="#FB923C" filter="url(#glow-orangensaft)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M8 7V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v3" fill="none" stroke="#FB923C" stroke-width="1.8"/>
-  <!-- Orange wheel emblem -->
-  <circle cx="12" cy="13" r="3.5" fill="#FB923C" fill-opacity="0.14" stroke="#FB923C" stroke-width="1.5"/>
-  <line x1="12" y1="10" x2="12" y2="16" stroke="#FB923C" stroke-width="1.2"/>
-  <line x1="9" y1="13" x2="15" y2="13" stroke="#FB923C" stroke-width="1.2"/>
-  <text x="12" y="19.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.2" font-weight="900" letter-spacing="0.4" fill="#FB923C" fill-opacity="0.35" text-anchor="middle">ORANGE</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56.5" rx="16" ry="2.5" fill="#090D18" fill-opacity="0.32"/><path d="M41.5 21.5 L49.5 23 L49.5 53 C49.5 54.5 48.2 55.6 46.5 55.8 L41.5 56.5 Z" fill="#D9721D"/><path d="M38.5 12 L49.5 23 L41.5 21.5 Z" fill="#BD5B12"/><rect x="19" y="7.5" width="19.5" height="5" rx="1.6" fill="#FAD078"/><path d="M19 12.5 L38.5 12.5 L41.5 21.5 L14.5 21.5 Z" fill="#FCE098"/><path d="M14.5 21.5 L41.5 21.5 L41.5 55 C41.5 55.8 40.8 56.5 40 56.5 L16 56.5 C15.2 56.5 14.5 55.8 14.5 55 Z" fill="#F29432"/><path d="M14.5 29.5 L41.5 29.5 L41.5 49 L14.5 49 Z" fill="#FAF6EB"/><path d="M41.5 29.5 L49.5 30.5 L49.5 48.2 L41.5 49 Z" fill="#E3DAC4"/><circle cx="28" cy="39.5" r="6.8" fill="#F28A24"/><path d="M28 32.7 A6.8 6.8 0 0 1 28 46.3 Z" fill="#DB7016"/><path d="M28 33.2 C30 30.2 34 30.4 35 32.5 C32.5 34.4 29.8 34.5 28 33.2 Z" fill="#5EA869"/></svg>

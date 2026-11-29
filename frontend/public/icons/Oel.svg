@@ -1,17 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-oel" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FACC15" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Cooking oil bottle with sunflower emblem -->
-  <path d="M8 8c0-1.5 1-2 1-3h6c0 1 1 1.5 1 3v11a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V8z" fill="#FACC15" fill-opacity="0.14"/>
-  <path d="M8 8c0-1.5 1-2 1-3h6c0 1 1 1.5 1 3v11a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V8z" fill="none" stroke="#FACC15" filter="url(#glow-oel)" stroke-width="2"/>
-  <rect x="10" y="2" width="4" height="3" rx="0.5" stroke="#FACC15" stroke-width="1.5"/>
-  <!-- Sunflower center & petals -->
-  <circle cx="12" cy="14" r="2" fill="#FACC15" fill-opacity="0.35"/>
-  <circle cx="12" cy="11.5" r="0.8" fill="#FACC15" fill-opacity="0.35"/>
-  <circle cx="12" cy="16.5" r="0.8" fill="#FACC15" fill-opacity="0.35"/>
-  <circle cx="9.5" cy="14" r="0.8" fill="#FACC15" fill-opacity="0.35"/>
-  <circle cx="14.5" cy="14" r="0.8" fill="#FACC15" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56.5" rx="13.5" ry="2.4" fill="#090D18" fill-opacity="0.32"/><rect x="28" y="7.5" width="8" height="5.5" rx="1.6" fill="#E89C24"/><rect x="28.5" y="13" width="7" height="10.5" fill="#F5D358"/><path d="M28.5 22 C22 24.5 19 29 19 34.5 L19 52.8 C19 55 20.8 56.5 23 56.5 L41 56.5 C43.2 56.5 45 55 45 52.8 L45 34.5 C45 29 42 24.5 35.5 22 Z" fill="#F5C942"/><path d="M32 22 L35.5 22 C42 24.5 45 29 45 34.5 L45 52.8 C45 55 43.2 56.5 41 56.5 L32 56.5 Z" fill="#E0AD24"/><rect x="21.5" y="33.5" width="21" height="17" rx="3.2" fill="#FAF6EB"/><circle cx="32" cy="42" r="5.5" fill="#F5C236"/><circle cx="32" cy="36.8" r="2" fill="#F5C236"/><circle cx="36.8" cy="40.2" r="2" fill="#E6AE24"/><circle cx="35" cy="46" r="2" fill="#E6AE24"/><circle cx="29" cy="46" r="2" fill="#F5C236"/><circle cx="27.2" cy="40.2" r="2" fill="#F5C236"/><circle cx="32" cy="42" r="3" fill="#6E4424"/><path d="M22.5 27.5 L22.5 31" stroke="#FFF4C2" stroke-opacity="0.72" stroke-width="2" stroke-linecap="round"/></svg>

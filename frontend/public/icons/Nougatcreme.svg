@@ -1,17 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-nougatcreme" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#78350F" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-  <!-- Rounded glass jar of hazelnut chocolate nougat with lid and hazelnut -->
-  <rect x="7" y="4" width="10" height="3" rx="0.8" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.8"/>
-  <rect x="6" y="7" width="12" height="14" rx="3" fill="#451A03" fill-opacity="0.22"/>
-  <rect x="6" y="7" width="12" height="14" rx="3" fill="none" stroke="#78350F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow-nougatcreme)"/>
-  <!-- Glass reflection & cream swirl inside -->
-  <path d="M8.5 9 L15.5 9" fill="none" stroke="#A16207" stroke-width="1.4" stroke-linecap="round"/>
-  <path d="M8 13 C10 12 14 14 16 13" fill="none" stroke="#D97706" stroke-width="1.6" stroke-linecap="round"/>
-  <!-- Whole hazelnut with leafy cap -->
-  <circle cx="12" cy="16.5" r="2" fill="#D97706" stroke="#B45309" stroke-width="1"/>
-  <path d="M10.5 15.5 C11.5 14.5 12.5 14.5 13.5 15.5" fill="none" stroke="#78350F" stroke-width="1" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56" rx="16.5" ry="2.6" fill="#090D18" fill-opacity="0.32"/><rect x="20" y="9.5" width="24" height="6.5" rx="2.4" fill="#D9A86C"/><path d="M32 9.5 L41.6 9.5 C42.9 9.5 44 10.6 44 11.9 L44 13.6 C44 14.9 42.9 16 41.6 16 L32 16 Z" fill="#BD8A4E"/><rect x="22.5" y="16" width="19" height="3.5" fill="#DCE6F0"/><path d="M16.5 22.5 C16.5 20.5 18 19 20.5 19 L43.5 19 C46 19 47.5 20.5 47.5 22.5 L47.5 51.5 C47.5 54.2 45.2 56 42.5 56 L21.5 56 C18.8 56 16.5 54.2 16.5 51.5 Z" fill="#7D4C32"/><path d="M32 19 L43.5 19 C46 19 47.5 20.5 47.5 22.5 L47.5 51.5 C47.5 54.2 45.2 56 42.5 56 L32 56 Z" fill="#5E3520"/><path d="M16.5 27 C24 23.5 34 31 47.5 26.5 L47.5 35 C34 39.5 24 32 16.5 35.5 Z" fill="#F2E4C8"/><path d="M16.5 39.5 C24 36 34 43.5 47.5 39 L47.5 46.5 C34 51 24 43.5 16.5 47 Z" fill="#E6D2AE"/><circle cx="32" cy="39" r="6.2" fill="#A66B3F"/><path d="M32 32.8 A6.2 6.2 0 0 1 32 45.2 Z" fill="#824F2A"/><path d="M26.5 37.5 C28.5 34 35.5 34 37.5 37.5 Z" fill="#DFC29B"/></svg>

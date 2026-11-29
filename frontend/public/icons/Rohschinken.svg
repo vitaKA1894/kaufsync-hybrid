@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-rohschinken" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#BE123C" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Delicate draped slice of prosciutto / Parma ham with white ribbon -->
-  <path d="M3 15c2-6 8-10 15-7 3 1.5 4 4.5 3 7-2 3-5 5-9 5s-8-2-9-5z" fill="#BE123C" fill-opacity="0.14"/>
-  <path d="M3 15c2-6 8-10 15-7 3 1.5 4 4.5 3 7-2 3-5 5-9 5s-8-2-9-5z" fill="none" stroke="#BE123C" filter="url(#glow-rohschinken)" stroke-width="2" stroke-linecap="round"/>
-  <!-- White fat ribbon waves -->
-  <path d="M5 13c4-3 9-3 14 1" fill="none" stroke="#BE123C" stroke-width="1.8" stroke-linecap="round"/>
-  <path d="M7 16c3-1.5 7-1 10 1" fill="none" stroke="#BE123C" stroke-width="1.5" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M11 24 C17 15 26 15 33 21.5 C40 28 47 26.5 53 18.5 L55.5 27.5 C49 36.5 40.5 37.5 32.5 31 C25.5 25 18.5 25.5 13 33.5 Z" fill="#8A2436"/><path d="M11 24 C17 15 26 15 33 21.5 C40 28 47 26.5 53 18.5 L53.8 21.8 C47.5 29.8 40 31.2 32.5 24.5 C25.5 18.2 17.5 18.5 11.8 27.2 Z" fill="#F5EDE0"/><path d="M9 40 C17 31 27 32 34 39 C41 45 48 44 55 36 L55 46 C46 53 38 53 30 46 C23 41 16 42 10 49 Z" fill="#0B1120" fill-opacity="0.26"/><path d="M8.5 39 C15.5 29.5 25.5 29.5 33 36.8 C40.5 44 48 42.5 54.5 33.5 L56 44 C49 53.5 39.8 54.5 31.8 47.2 C24.5 40.8 17 41.2 10.5 49.5 Z" fill="#A62D41"/><path d="M33 36.8 C40.5 44 48 42.5 54.5 33.5 L56 44 C49 53.5 39.8 54.5 31.8 47.2 Z" fill="#872032"/><path d="M8.5 39 C15.5 29.5 25.5 29.5 33 36.8 C40.5 44 48 42.5 54.5 33.5 L55 37.2 C48.2 46.2 40.2 47.5 32.5 40.2 C25 33 16 33.2 9.2 42.5 Z" fill="#FAF4E8"/><path d="M16 42.5 C21 38 26.5 38.5 31 42.5" fill="none" stroke="#D46C7C" stroke-width="1.6" stroke-linecap="round" stroke-opacity="0.65"/></svg>

@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-tortilla-chips" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FACC15" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Triangular nacho tortilla chips with salsa dip bowl -->
-  <polygon points="5,17 14,4 16,17" fill="#FACC15" fill-opacity="0.14" stroke="#FACC15" filter="url(#glow-tortilla-chips)" stroke-width="2" stroke-linejoin="round"/>
-  <polygon points="10,19 19,8 21,19" fill="#FACC15" fill-opacity="0.14" stroke="#FACC15" stroke-width="2" stroke-linejoin="round"/>
-  <!-- Seasoning specks -->
-  <circle cx="10" cy="12" r="0.7" fill="#FACC15" fill-opacity="0.35"/>
-  <circle cx="13" cy="10" r="0.7" fill="#FACC15" fill-opacity="0.35"/>
-  <circle cx="16" cy="15" r="0.7" fill="#FACC15" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><g transform="rotate(-14 24 26)"><path d="M24 9.5 L41.5 38.5 C42.2 39.8 41.2 41.2 39.8 41.2 L8.2 41.2 C6.8 41.2 5.8 39.8 6.5 38.5 Z" fill="#E6AD32"/><path d="M24 9.5 L41.5 38.5 C42.2 39.8 41.2 41.2 39.8 41.2 L24 41.2 Z" fill="#CF941D"/><circle cx="21" cy="27" r="1.4" fill="#A66E0E"/><circle cx="29" cy="33" r="1.4" fill="#9E660B"/></g><path d="M40 22 L57 52 L22 52 Z" fill="#090D18" fill-opacity="0.24"/><g transform="rotate(14 39 39)"><path d="M39 20.5 L57 50.5 C57.8 51.8 56.8 53.5 55.2 53.5 L22.8 53.5 C21.2 53.5 20.2 51.8 21 50.5 Z" fill="#F7CF54"/><path d="M39 20.5 L57 50.5 C57.8 51.8 56.8 53.5 55.2 53.5 L39 53.5 Z" fill="#E3B330"/><circle cx="35" cy="36.5" r="1.5" fill="#B57B14"/><circle cx="44" cy="41.5" r="1.6" fill="#A66E0E"/><circle cx="31.5" cy="46.5" r="1.5" fill="#B57B14"/><circle cx="47.5" cy="48.5" r="1.4" fill="#9E660B"/><circle cx="39" cy="29.5" r="1.3" fill="#B57B14"/></g></svg>

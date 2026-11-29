@@ -1,15 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-honig" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#F59E0B" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Honey jar with wooden honey dipper -->
-  <path d="M6 9h12l-1.5 11a2 2 0 0 1-2 1.8H9.5a2 2 0 0 1-2-1.8L6 9z" fill="#F59E0B" fill-opacity="0.14"/>
-  <path d="M6 9h12l-1.5 11a2 2 0 0 1-2 1.8H9.5a2 2 0 0 1-2-1.8L6 9z" fill="none" stroke="#F59E0B" filter="url(#glow-honig)" stroke-width="2"/>
-  <rect x="5" y="6" width="14" height="3" rx="1" fill="#F59E0B" fill-opacity="0.14" stroke="#F59E0B" stroke-width="1.8"/>
-  <!-- Honey dipper wand dipping in -->
-  <path d="M16 2l-4 7" stroke="#F59E0B" stroke-width="2" stroke-linecap="round"/>
-  <!-- Honeycomb hexagon in center -->
-  <polygon points="12,12 14,13 14,15.5 12,16.5 10,15.5 10,13" fill="#F59E0B" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="30" cy="56" rx="16.5" ry="2.6" fill="#090D18" fill-opacity="0.32"/><g transform="rotate(34 45 20)"><rect x="44" y="6" width="3.8" height="22" rx="1.9" fill="#B57E46"/><ellipse cx="45.9" cy="25" rx="5.5" ry="4" fill="#D49B5E"/><line x1="41.5" y1="23.5" x2="50.3" y2="23.5" stroke="#8C592B" stroke-width="1.3"/><line x1="41.5" y1="26.5" x2="50.3" y2="26.5" stroke="#8C592B" stroke-width="1.3"/></g><rect x="18" y="12.5" width="24" height="6.5" rx="2.4" fill="#C98A32"/><path d="M30 12.5 L39.6 12.5 C40.9 12.5 42 13.6 42 14.9 L42 16.6 C42 17.9 40.9 19 39.6 19 L30 19 Z" fill="#A66D20"/><path d="M16.5 21.5 L43.5 21.5 L48 34 L43.5 55.5 L16.5 55.5 L12 34 Z" fill="#F2B429"/><path d="M30 21.5 L43.5 21.5 L48 34 L43.5 55.5 L30 55.5 Z" fill="#DC9814"/><path d="M16.5 21.5 L43.5 21.5 L44.5 26 C42.5 27.5 40 26.8 39 24.5 C37.8 31.2 33.8 31.8 32.8 26.5 C31.5 34.5 26.5 34.8 25.5 27.2 C23.5 31.2 19.5 30.8 18.8 25.5 L15.5 26 Z" fill="#FCE068"/><polygon points="30,36 37.5,40.2 37.5,48.2 30,52.2 22.5,48.2 22.5,40.2" fill="#FAF4E0"/><polygon points="30,38.8 34.8,41.5 34.8,46.8 30,49.4 25.2,46.8 25.2,41.5" fill="#E8A620"/></svg>

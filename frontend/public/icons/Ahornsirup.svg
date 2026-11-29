@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-ahornsirup" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#F59E0B" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Classic Canadian maple syrup glass jug with ring handle and maple leaf -->
-  <path d="M8 8c1-1 2-2 2-4V2h4v2c0 2 1 3 2 4l1 11a2.5 2.5 0 0 1-2.5 2.5h-5A2.5 2.5 0 0 1 7 19L8 8z" fill="#B45309" fill-opacity="0.14"/>
-  <path d="M8 8c1-1 2-2 2-4V2h4v2c0 2 1 3 2 4l1 11a2.5 2.5 0 0 1-2.5 2.5h-5A2.5 2.5 0 0 1 7 19L8 8z" fill="none" stroke="#B45309" filter="url(#glow-ahornsirup)" stroke-width="2"/>
-  <!-- Ring finger handle -->
-  <path d="M15 7c2 0 3 1.2 3 2.5S17 12 15 12" fill="none" stroke="#B45309" stroke-width="1.8"/>
-  <!-- Maple leaf emblem -->
-  <path d="M12 11l.8 1.5 1.5-.5-.8 1.5 1.5 1.2-2 .3.5 1.5-1.5-.8-1.5.8.5-1.5-2-.3 1.5-1.2-.8-1.5 1.5.5z" fill="#B45309" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="30" cy="56.5" rx="15" ry="2.5" fill="#090D18" fill-opacity="0.34"/><path d="M35.5 18.5 C43.5 18.5 46 24.5 42.5 30.5" fill="none" stroke="#B5601A" stroke-width="4.2" stroke-linecap="round"/><rect x="26" y="7.5" width="9" height="5.5" rx="1.8" fill="#8C481A"/><rect x="27" y="13" width="7" height="8" fill="#C97324"/><path d="M27 20.5 C19.5 23.5 15 30 15 38.5 L15 52 C15 54.8 17.2 56.5 20 56.5 L41 56.5 C43.8 56.5 46 54.8 46 52 L46 38.5 C46 30 41.5 23.5 34 20.5 Z" fill="#D9822B"/><path d="M30.5 20.5 L34 20.5 C41.5 23.5 46 30 46 38.5 L46 52 C46 54.8 43.8 56.5 41 56.5 L30.5 56.5 Z" fill="#BA661A"/><rect x="18.5" y="33.5" width="24" height="17" rx="3.5" fill="#FAF4E4"/><path d="M30.5 35.5 L32 39 L35.5 38 L34 41.2 L36.8 42.8 L32.2 44 L32.8 46.8 L31.2 46.8 L31.2 48.5 L29.8 48.5 L29.8 46.8 L28.2 46.8 L28.8 44 L24.2 42.8 L27 41.2 L25.5 38 L29 39 Z" fill="#D9413B"/></svg>

@@ -1,17 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-pommes-frites" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FACC15" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- French fries box with golden crispy fries sticking out -->
-  <path d="M6 10l1.5 11h9L18 10H6z" fill="#FACC15" fill-opacity="0.14"/>
-  <path d="M6 10l1.5 11h9L18 10H6z" fill="none" stroke="#FACC15" filter="url(#glow-pommes-frites)" stroke-width="2" stroke-linejoin="round"/>
-  <!-- Fry cutout curve on box front -->
-  <path d="M8 10c1 2 3 3 4 3s3-1 4-3" stroke="#FACC15" stroke-width="1.8"/>
-  <!-- Golden fries sticking up -->
-  <rect x="7" y="3" width="2" height="7" rx="0.5" fill="#FACC15" fill-opacity="0.35" stroke="#FACC15" stroke-width="1"/>
-  <rect x="10" y="2" width="2" height="8" rx="0.5" fill="#FACC15" fill-opacity="0.35" stroke="#FACC15" stroke-width="1"/>
-  <rect x="13" y="4" width="2" height="6" rx="0.5" fill="#FACC15" fill-opacity="0.35" stroke="#FACC15" stroke-width="1"/>
-  <rect x="15.5" y="2.5" width="2" height="7.5" rx="0.5" fill="#FACC15" fill-opacity="0.35" stroke="#FACC15" stroke-width="1"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M14 25 L50 25 L47 33 L17 33 Z" fill="#8C1D28"/><rect x="16" y="13.5" width="5.5" height="22" rx="1.6" transform="rotate(-12 18.8 24.5)" fill="#E6AD32"/><rect x="22" y="9.5" width="5.8" height="25" rx="1.6" transform="rotate(-5 24.9 22)" fill="#F7D259"/><rect x="29" y="8" width="6" height="26" rx="1.6" fill="#FCE27A"/><rect x="36" y="10" width="5.8" height="25" rx="1.6" transform="rotate(6 38.9 22.5)" fill="#F0BD3C"/><rect x="42.5" y="14" width="5.5" height="22" rx="1.6" transform="rotate(13 45.2 25)" fill="#D99B24"/><rect x="20" y="17" width="5.6" height="19" rx="1.5" transform="rotate(-7 22.8 26.5)" fill="#FCE27A"/><rect x="27" y="15" width="5.8" height="21" rx="1.5" transform="rotate(2 29.9 25.5)" fill="#F2C244"/><rect x="34.5" y="16.5" width="5.6" height="20" rx="1.5" transform="rotate(-3 37.3 26.5)" fill="#FAD966"/><rect x="40" y="19" width="5.4" height="18" rx="1.5" transform="rotate(9 42.7 28)" fill="#E6AD32"/><path d="M12.5 26 C18.5 31.8 45.5 31.8 51.5 26 L46.5 53.5 C46 55.5 44.2 56.5 41.8 56.5 L22.2 56.5 C19.8 56.5 18 55.5 17.5 53.5 Z" fill="#DE3D47"/><path d="M32 30.2 C39.5 30.2 47 29.2 51.5 26 L46.5 53.5 C46 55.5 44.2 56.5 41.8 56.5 L32 56.5 Z" fill="#BF2A35"/><path d="M21 41.5 L32 46.8 L43 41.5 L42.2 46 L32 50.8 L21.8 46 Z" fill="#F7D259"/></svg>

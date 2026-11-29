@@ -1,16 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-pfefferkoerner" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#CBD5E1" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Traditional wooden pepper mill grinder with peppercorns -->
-  <path d="M9 20h6l-1-7h-4l-1 7z" fill="#94A3B8" fill-opacity="0.14"/>
-  <path d="M9 20h6l-1-7h-4l-1 7z" fill="none" stroke="#94A3B8" filter="url(#glow-pfefferkoerner)" stroke-width="2"/>
-  <path d="M10 13c-1-1-1-3 0-5h4c1 2 1 4 0 5h-4z" fill="#94A3B8" fill-opacity="0.14" stroke="#94A3B8" stroke-width="1.8"/>
-  <rect x="11" y="5" width="2" height="3" fill="#94A3B8" fill-opacity="0.35"/>
-  <circle cx="12" cy="4" r="1.5" fill="#94A3B8" fill-opacity="0.35"/>
-  <!-- Whole black peppercorns -->
-  <circle cx="6" cy="19" r="1" fill="#94A3B8" fill-opacity="0.35"/>
-  <circle cx="18" cy="19" r="1" fill="#94A3B8" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="29" cy="56" rx="14" ry="2.6" fill="#090D18" fill-opacity="0.34"/><circle cx="29" cy="9.5" r="2.6" fill="#CBD5E1"/><path d="M19.5 20.5 C19.5 14.5 23.8 11 29 11 C34.2 11 38.5 14.5 38.5 20.5 Z" fill="#9E623B"/><path d="M29 11 C34.2 11 38.5 14.5 38.5 20.5 L29 20.5 Z" fill="#7D4928"/><rect x="21.5" y="20.5" width="15" height="3.2" fill="#63381E"/><path d="M22.5 23.5 L35.5 23.5 L34.5 34 L39.5 52 C40 54.2 38.2 56 35.8 56 L22.2 56 C19.8 56 18 54.2 18.5 52 L23.5 34 Z" fill="#B57448"/><path d="M29 23.5 L35.5 23.5 L34.5 34 L39.5 52 C40 54.2 38.2 56 35.8 56 L29 56 Z" fill="#8C532E"/><circle cx="46.5" cy="46.5" r="4.8" fill="#3B3640"/><circle cx="45.2" cy="45" r="1.4" fill="#6E6675"/><circle cx="53.5" cy="51.5" r="4.2" fill="#2A262E"/><circle cx="52.4" cy="50.2" r="1.2" fill="#5A5361"/><circle cx="44" cy="54.2" r="3.8" fill="#A63D42"/><circle cx="43" cy="53.2" r="1.1" fill="#DE787C"/></svg>

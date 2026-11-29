@@ -1,16 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-thunfisch" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#38BDF8" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Flat tuna can with pull-tab and tuna fish silhouette -->
-  <ellipse cx="12" cy="8" rx="8" ry="4" fill="#38BDF8" fill-opacity="0.14" stroke="#38BDF8" filter="url(#glow-thunfisch)" stroke-width="2"/>
-  <path d="M4 8v8c0 2.2 3.6 4 8 4s8-1.8 8-4V8" fill="#38BDF8" fill-opacity="0.14"/>
-  <path d="M4 8v8c0 2.2 3.6 4 8 4s8-1.8 8-4V8" fill="none" stroke="#38BDF8" stroke-width="2"/>
-  <!-- Pull tab ring -->
-  <circle cx="12" cy="8" r="1.5" fill="none" stroke="#38BDF8" stroke-width="1.4"/>
-  <line x1="12" y1="8" x2="16" y2="7" stroke="#38BDF8" stroke-width="1.4"/>
-  <!-- Tuna fish silhouette on side of can -->
-  <path d="M8 15c2-1 5-1 7 0l2-1v2l-2-1c-2 1-5 1-7 0z" fill="#38BDF8" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><path d="M29 14.5 C35 9 46.5 9.5 51.5 16.5 C53 18.8 52.5 22 49.5 24 L31.5 24 C27.5 22.5 26 17.5 29 14.5 Z" fill="#B5C4D4"/><path d="M31.5 15.5 C36.5 11.8 45.5 12.2 49.5 17.8 C44.5 16.5 36.5 16.5 31.5 15.5 Z" fill="#DCE6F0"/><ellipse cx="45.5" cy="14" rx="4.2" ry="2.6" transform="rotate(18 45.5 14)" fill="none" stroke="#64748B" stroke-width="2.2"/><path d="M9.5 33.5 L54.5 33.5 L54.5 47.5 C54.5 53.5 44.5 57.5 32 57.5 C19.5 57.5 9.5 53.5 9.5 47.5 Z" fill="#94A8BD"/><path d="M32 33.5 L54.5 33.5 L54.5 47.5 C54.5 53.5 44.5 57.5 32 57.5 Z" fill="#778CA3"/><path d="M9.5 40.5 C18 44.8 46 44.8 54.5 40.5 L54.5 48 C46 52.5 18 52.5 9.5 48 Z" fill="#3B82A6"/><path d="M32 43.2 C41 43.2 49.5 42.2 54.5 40.5 L54.5 48 C49.5 49.8 41 51 32 51 Z" fill="#2B6787"/><ellipse cx="32" cy="33.5" rx="22.5" ry="11.2" fill="#D5E0EB"/><ellipse cx="32" cy="33.5" rx="19.2" ry="9" fill="#B56E68"/><ellipse cx="25.5" cy="33.5" rx="7.5" ry="4.8" fill="#E8B2A2"/><ellipse cx="38" cy="33" rx="8" ry="5" fill="#DC9F8F"/><ellipse cx="31.5" cy="36.2" rx="8.5" ry="4.5" fill="#F0C2B4"/><path d="M22 33 C25 32 28 32.5 30.5 34 M34.5 31.5 C37.5 31 40.5 31.8 42.8 33.2 M27.5 36.8 C30.5 35.8 34.5 36 37.5 37" fill="none" stroke="#C47E70" stroke-width="1.5" stroke-linecap="round"/></svg>

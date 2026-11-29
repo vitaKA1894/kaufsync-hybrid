@@ -1,18 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-dessert" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#EC4899" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Parfait dessert glass with layered cream and cherry on top -->
-  <path d="M7 3h10l-2 11a3 3 0 0 1-3 2.5 3 3 0 0 1-3-2.5L7 3z" fill="#EC4899" fill-opacity="0.14"/>
-  <path d="M7 3h10l-2 11a3 3 0 0 1-3 2.5 3 3 0 0 1-3-2.5L7 3z" fill="none" stroke="#EC4899" filter="url(#glow-dessert)" stroke-width="2"/>
-  <!-- Stem & base -->
-  <line x1="12" y1="16.5" x2="12" y2="21" stroke="#EC4899" stroke-width="2"/>
-  <line x1="8.5" y1="21" x2="15.5" y2="21" stroke="#EC4899" stroke-width="2" stroke-linecap="round"/>
-  <!-- Layers inside -->
-  <line x1="8" y1="7" x2="16" y2="7" stroke="#EC4899" stroke-width="1.5"/>
-  <line x1="8.5" y1="11" x2="15.5" y2="11" stroke="#EC4899" stroke-width="1.5"/>
-  <!-- Cherry on top -->
-  <circle cx="12" cy="2" r="1.5" fill="#EC4899" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="55.5" rx="12.5" ry="3" fill="#7D96B2"/><path d="M29.2 45.5 L34.8 45.5 L36.2 54.8 L27.8 54.8 Z" fill="#A6BDD6"/><path d="M32 45.5 L34.8 45.5 L36.2 54.8 L32 54.8 Z" fill="#829CB8"/><path d="M14.5 22.5 L49.5 22.5 L45 43.5 C44 47 38.8 49 32 49 C25.2 49 20 47 19 43.5 Z" fill="#C4D8EB"/><path d="M18.6 38 L45.4 38 L44.3 43 C43.4 46.2 38.4 47.8 32 47.8 C25.6 47.8 20.6 46.2 19.7 43 Z" fill="#6E4130"/><path d="M32 38 L45.4 38 L44.3 43 C43.4 46.2 38.4 47.8 32 47.8 Z" fill="#542F22"/><path d="M17.2 31.2 L46.8 31.2 L45.4 38.2 L18.6 38.2 Z" fill="#DC586E"/><path d="M32 31.2 L46.8 31.2 L45.4 38.2 L32 38.2 Z" fill="#BF4156"/><path d="M15.8 24.5 L48.2 24.5 L46.8 31.4 L17.2 31.4 Z" fill="#FAF2DE"/><path d="M32 24.5 L48.2 24.5 L46.8 31.4 L32 31.4 Z" fill="#EBE0C5"/><path d="M18.8 25.5 L21.4 42.5" stroke="#FFFFFF" stroke-opacity="0.52" stroke-width="2.4" stroke-linecap="round"/><rect x="13.5" y="21.5" width="37" height="3.2" rx="1.6" fill="#DCEAF7"/><path d="M17.5 22 C16.5 17 21 14 25.5 14.5 C26.8 10.5 34.5 9.8 38.2 13.8 C43.2 13.5 47.2 17 46.5 22 Z" fill="#FFFFFF"/><path d="M32 10.8 C35 10.8 37 12.2 38.2 13.8 C43.2 13.5 47.2 17 46.5 22 L32 22 Z" fill="#E8E3D8"/><path d="M34 11 C36.5 7.5 41.2 7.5 42.5 10.2 C39.8 12.2 36.5 12.5 34 11 Z" fill="#63A86E"/><circle cx="31.5" cy="12" r="4.5" fill="#E04352"/><path d="M31.5 7.5 A4.5 4.5 0 0 1 31.5 16.5 Z" fill="#BF2E3E"/><circle cx="30" cy="10.5" r="1.2" fill="#F798A1" fill-opacity="0.75"/></svg>

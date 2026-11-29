@@ -1,12 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-getreideriegel" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#F59E0B" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Granola / cereal bar with visible oat grains and chocolate drizzle -->
-  <rect x="4" y="8" width="16" height="8" rx="2" fill="#F59E0B" fill-opacity="0.14"/>
-  <rect x="4" y="8" width="16" height="8" rx="2" fill="none" stroke="#F59E0B" filter="url(#glow-getreideriegel)" stroke-width="2"/>
-  <!-- Chocolate drizzle zigzag -->
-  <path d="M5 9l2 6 2-6 2 6 2-6 2 6 2-6 2 6" stroke="#F59E0B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><g transform="rotate(-34 32 32)"><path d="M7 22 L12 20 L11 24 L13 28 L11 32 L13 36 L11 40 L12 44 L7 42 Z" fill="#468A55"/><rect x="11" y="21" width="24" height="22" rx="2.5" fill="#529E63"/><path d="M11 32 L35 32 L35 40.5 C35 41.9 33.9 43 32.5 43 L13.5 43 C12.1 43 11 41.9 11 40.5 Z" fill="#3B804B"/><rect x="31" y="22.5" width="24" height="19" rx="4" fill="#D4964B"/><path d="M31 32 L55 32 L55 37.5 C55 39.7 53.2 41.5 51 41.5 L31 41.5 Z" fill="#B87A32"/><ellipse cx="38.5" cy="27.5" rx="2.6" ry="1.5" transform="rotate(-18 38.5 27.5)" fill="#FAF0C8"/><ellipse cx="47.5" cy="27" rx="2.4" ry="1.4" transform="rotate(20 47.5 27)" fill="#FAF0C8"/><ellipse cx="43" cy="34.5" rx="2.6" ry="1.5" fill="#E8C97E"/><circle cx="37.5" cy="36" r="1.8" fill="#5C3626"/><circle cx="49.5" cy="35.5" r="1.8" fill="#5C3626"/><circle cx="43.5" cy="26.5" r="1.6" fill="#C93B4B"/></g></svg>

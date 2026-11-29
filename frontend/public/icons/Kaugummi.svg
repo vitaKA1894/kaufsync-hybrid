@@ -1,15 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-kaugummi" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#EC4899" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Chewing gum blister pack with foil pockets -->
-  <rect x="5" y="4" width="14" height="16" rx="2" fill="#EC4899" fill-opacity="0.2"/>
-  <rect x="5" y="4" width="14" height="16" rx="2" fill="none" stroke="#EC4899" filter="url(#glow-kaugummi)" stroke-width="2"/>
-  <!-- Pill pockets -->
-  <rect x="7.5" y="7" width="3.5" height="4.5" rx="1" fill="#EC4899" fill-opacity="0.14"/>
-  <rect x="13" y="7" width="3.5" height="4.5" rx="1" fill="#EC4899" fill-opacity="0.14"/>
-  <rect x="7.5" y="13" width="3.5" height="4.5" rx="1" fill="#EC4899" fill-opacity="0.14"/>
-  <rect x="13" y="13" width="3.5" height="4.5" rx="1" fill="#EC4899" fill-opacity="0.14"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56" rx="18" ry="2.6" fill="#090D18" fill-opacity="0.3"/><rect x="17" y="10.5" width="11.5" height="24" rx="2.5" fill="#E8EEF5"/><rect x="35.5" y="12.5" width="11.5" height="22" rx="2.5" fill="#C9D7E3"/><rect x="26" y="7.5" width="12" height="27" rx="2.5" fill="#FFFFFF"/><path d="M32 7.5 L35.5 7.5 C36.9 7.5 38 8.6 38 10 L38 34.5 L32 34.5 Z" fill="#DCE8F2"/><rect x="11" y="23.5" width="42" height="32" rx="4.5" fill="#3DB5A6"/><path d="M32 23.5 L48.5 23.5 C51 23.5 53 25.5 53 28 L53 51 C53 53.5 51 55.5 48.5 55.5 L32 55.5 Z" fill="#2A9689"/><path d="M11 32 L53 32 L53 38 L11 38 Z" fill="#FAF8F2"/><path d="M32 32 L53 32 L53 38 L32 38 Z" fill="#E3EAE8"/><path d="M27 48 C27 42.5 32 39 37 42 C35.5 47.2 31.5 49.5 27 48 Z" fill="#9EEBE0"/><path d="M27 48 C31.5 45.5 34.5 43.8 37 42 C35.5 47.2 31.5 49.5 27 48 Z" fill="#6ED4C6"/></svg>

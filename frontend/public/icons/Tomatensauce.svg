@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-tomatensauce" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#EF4444" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Glass jar with screw lid and tomato emblem -->
-  <rect x="6" y="7" width="12" height="14" rx="2" fill="#EF4444" fill-opacity="0.14"/>
-  <rect x="6" y="7" width="12" height="14" rx="2" fill="none" stroke="#EF4444" filter="url(#glow-tomatensauce)" stroke-width="2"/>
-  <rect x="5.5" y="4" width="13" height="3" rx="1" fill="#EF4444" fill-opacity="0.14" stroke="#EF4444" stroke-width="1.8"/>
-  <circle cx="12" cy="14" r="3.2" fill="#EF4444" fill-opacity="0.14"/>
-  <path d="M12 11c.5-1 1.5-1 1.5-1" stroke="#EF4444" stroke-width="1.2"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56" rx="16.5" ry="2.6" fill="#090D18" fill-opacity="0.32"/><rect x="20" y="9.5" width="24" height="6.5" rx="2.4" fill="#E8EEF5"/><path d="M32 9.5 L41.6 9.5 C42.9 9.5 44 10.6 44 11.9 L44 13.6 C44 14.9 42.9 16 41.6 16 L32 16 Z" fill="#C9D6E3"/><rect x="22.5" y="16" width="19" height="3.5" fill="#B5C4D4"/><path d="M16.5 22.5 C16.5 20.5 18 19 20.5 19 L43.5 19 C46 19 47.5 20.5 47.5 22.5 L47.5 51.5 C47.5 54.2 45.2 56 42.5 56 L21.5 56 C18.8 56 16.5 54.2 16.5 51.5 Z" fill="#E0463E"/><path d="M32 19 L43.5 19 C46 19 47.5 20.5 47.5 22.5 L47.5 51.5 C47.5 54.2 45.2 56 42.5 56 L32 56 Z" fill="#BF312A"/><rect x="19" y="28" width="26" height="20" rx="4" fill="#FAF6EB"/><circle cx="32" cy="38.5" r="6.8" fill="#E65045"/><path d="M32 31.7 A6.8 6.8 0 0 1 32 45.3 Z" fill="#C73830"/><path d="M28.5 32.5 L32 30.8 L35.5 32.5 L33.2 34.4 L32 33.2 L30.8 34.4 Z" fill="#52A663"/><path d="M19.5 22.5 L19.5 26" stroke="#F59693" stroke-opacity="0.6" stroke-width="2" stroke-linecap="round"/></svg>

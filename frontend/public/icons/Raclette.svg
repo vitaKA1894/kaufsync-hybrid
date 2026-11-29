@@ -1,15 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-raclette" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#FBBF24" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Square raclette pan with melted cheese & scraper -->
-  <rect x="4" y="6" width="12" height="12" rx="2" fill="#FBBF24" fill-opacity="0.14"/>
-  <rect x="4" y="6" width="12" height="12" rx="2" fill="none" stroke="#FBBF24" filter="url(#glow-raclette)" stroke-width="2"/>
-  <!-- Long handle -->
-  <line x1="16" y1="12" x2="22" y2="12" stroke="#FBBF24" stroke-width="2.5" stroke-linecap="round"/>
-  <!-- Melted cheese waves -->
-  <path d="M6 10c2 1.5 4 1.5 6 0m-6 4c2 1.5 4 1.5 6 0" stroke="#FBBF24" stroke-width="1.8" stroke-linecap="round"/>
-  <circle cx="10" cy="8.5" r="0.8" fill="#FBBF24" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="17" cy="18.5" rx="7.5" ry="5.5" transform="rotate(-18 17 18.5)" fill="#BA6547"/><path d="M10.5 20.5 C15 22 20.5 20.2 24 16.5 C24.5 18.8 22.8 21.8 18.8 23.2 C14.5 24.5 11.2 23 10.5 20.5 Z" fill="#994C32"/><rect x="26.5" y="13.5" width="14.5" height="6.2" rx="3.1" transform="rotate(14 33 16.5)" fill="#599E5C"/><circle cx="31.5" cy="15.8" r="0.9" fill="#99D498"/><circle cx="36" cy="17.2" r="0.9" fill="#99D498"/><g transform="rotate(-10 47 36)"><rect x="42" y="34" width="17.5" height="7" rx="3.5" fill="#B87A44"/><path d="M42 37.5 L59.5 37.5 C59.5 39.4 57.9 41 56 41 L42 41 Z" fill="#945E30"/><circle cx="55.2" cy="37.5" r="1.4" fill="#1E293B"/></g><path d="M7.5 34.5 L44.5 34.5 L43.5 47.5 C43.2 50.5 40.8 52.5 37.5 52.5 L14.5 52.5 C11.2 52.5 8.8 50.5 8.5 47.5 Z" fill="#1E293B"/><path d="M7 30.5 C7 28.5 8.8 27 11 27 L41 27 C43.2 27 45 28.5 45 30.5 L44 43.5 C43.8 46 41.5 48 38.8 48 L13.2 48 C10.5 48 8.2 46 8 43.5 Z" fill="#334155"/><path d="M11 31.5 C11 30.2 12 29.5 13.5 29.5 L38.5 29.5 C40 29.5 41 30.2 41 31.5 L40.2 42.5 C40 44 38.5 45 36.8 45 L15.2 45 C13.5 45 12 44 11.8 42.5 Z" fill="#F2BE3B"/><path d="M26 29.5 L38.5 29.5 C40 29.5 41 30.2 41 31.5 L40.2 42.5 C40 44 38.5 45 36.8 45 L26 45 Z" fill="#E0A524"/><circle cx="19.5" cy="36.5" r="3.4" fill="#FCE082"/><circle cx="19.5" cy="36.5" r="1.5" fill="#C97D1A" fill-opacity="0.62"/><circle cx="31.5" cy="38.5" r="4" fill="#FCE082"/><circle cx="31.5" cy="38.5" r="1.8" fill="#BD7014" fill-opacity="0.65"/><circle cx="26.5" cy="33" r="2.2" fill="#FCE89C"/></svg>

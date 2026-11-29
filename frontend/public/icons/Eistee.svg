@@ -1,18 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-eistee" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#F59E0B" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Tall glass with ice and lemon -->
-  <path d="M6 4h12l-1.5 16a2 2 0 0 1-2 1.8H9.5a2 2 0 0 1-2-1.8L6 4z" fill="#F59E0B" fill-opacity="0.14"/>
-  <path d="M6 4h12l-1.5 16a2 2 0 0 1-2 1.8H9.5a2 2 0 0 1-2-1.8L6 4z" fill="none" stroke="#F59E0B" filter="url(#glow-eistee)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- Straw -->
-  <path d="M14 2l2 4" stroke="#F59E0B" stroke-width="1.8" stroke-linecap="round"/>
-  <!-- Ice cubes inside -->
-  <rect x="9" y="10" width="3.5" height="3.5" rx="0.8" fill="#F59E0B" fill-opacity="0.14" stroke="#F59E0B" stroke-width="1.2"/>
-  <rect x="11.5" y="14.5" width="3.5" height="3.5" rx="0.8" fill="#F59E0B" fill-opacity="0.14" stroke="#F59E0B" stroke-width="1.2"/>
-  <!-- Lemon wheel on rim -->
-  <path d="M16 4a3.5 3.5 0 0 0-4-1" fill="none" stroke="#F59E0B" stroke-width="1.8"/>
-  <text x="10.5" y="9" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="2.4" font-weight="900" fill="#F59E0B" fill-opacity="0.35">TEA</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="31" cy="56.5" rx="15" ry="2.5" fill="#090D18" fill-opacity="0.32"/><path d="M34 22 L41.5 7.5 L45 9 L38 22.5 Z" fill="#E36252"/><circle cx="45" cy="21" r="10.5" fill="#F0C641"/><circle cx="45" cy="21" r="8.2" fill="#FAF4D8"/><path d="M45 13.8 L45 28.2 M37.8 21 L52.2 21 M39.8 15.8 L50.2 26.2 M50.2 15.8 L39.8 26.2" stroke="#F2D057" stroke-width="2.2"/><path d="M16.5 21 L45.5 21 L41.8 53 C41.5 55 39.8 56.2 37.5 56.2 L24.5 56.2 C22.2 56.2 20.5 55 20.2 53 Z" fill="#DCE8F2"/><path d="M18.2 25.5 L43.8 25.5 L40.8 51.8 C40.5 53.4 39.2 54.2 37.5 54.2 L24.5 54.2 C22.8 54.2 21.5 53.4 21.2 51.8 Z" fill="#C9732B"/><path d="M31 25.5 L43.8 25.5 L40.8 51.8 C40.5 53.4 39.2 54.2 37.5 54.2 L31 54.2 Z" fill="#A6581A"/><rect x="22" y="29" width="8.5" height="8.5" rx="2" transform="rotate(-12 26.2 33.2)" fill="#F2F8FC" fill-opacity="0.72"/><rect x="31" y="34" width="8.5" height="8.5" rx="2" transform="rotate(16 35.2 38.2)" fill="#DCEEF7" fill-opacity="0.65"/><rect x="23" y="42" width="7.5" height="7.5" rx="1.8" transform="rotate(8 26.8 45.8)" fill="#E8F4FA" fill-opacity="0.58"/><path d="M19.5 20.5 C16.5 14 21.5 10.5 27.5 14.5 C25 18.8 21.8 20.5 19.5 20.5 Z" fill="#52A663"/><rect x="15" y="19.5" width="32" height="3.2" rx="1.6" fill="#EBF3FA"/></svg>

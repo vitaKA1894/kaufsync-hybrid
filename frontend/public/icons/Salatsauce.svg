@@ -1,15 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-  <defs>
-    <filter id="glow-salatsauce" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="0" stdDeviation="0.75" flood-color="#84CC16" flood-opacity="0.75"/>
-    </filter>
-  </defs>
-<!-- Salad dressing shaker bottle with herb dressing layers -->
-  <path d="M8 8l-1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2L16 8V3h-8v5z" fill="#84CC16" fill-opacity="0.14"/>
-  <path d="M8 8l-1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2L16 8V3h-8v5z" fill="none" stroke="#84CC16" filter="url(#glow-salatsauce)" stroke-width="2"/>
-  <!-- Dressing separation line -->
-  <line x1="7.5" y1="14" x2="16.5" y2="14" stroke="#84CC16" stroke-width="1.8" stroke-dasharray="2 2"/>
-  <!-- Herb specks in oil -->
-  <circle cx="10" cy="11" r="0.7" fill="#84CC16" fill-opacity="0.35"/>
-  <circle cx="14" cy="12" r="0.7" fill="#84CC16" fill-opacity="0.35"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><ellipse cx="32" cy="56.5" rx="14.5" ry="2.5" fill="#090D18" fill-opacity="0.32"/><rect x="27.5" y="7.5" width="9" height="5.5" rx="1.8" fill="#529E5E"/><rect x="28.5" y="13" width="7" height="10.5" fill="#E8E3C5"/><path d="M28.5 22 C22.5 25 17 33 17 44 C17 51.8 21.8 56.5 32 56.5 C42.2 56.5 47 51.8 47 44 C47 33 41.5 25 35.5 22 Z" fill="#E6CA5C"/><path d="M32 22 L35.5 22 C41.5 25 47 33 47 44 C47 51.8 42.2 56.5 32 56.5 Z" fill="#D1B23E"/><path d="M18.2 35.5 L45.8 35.5 C46.6 38.2 47 41 47 44 C47 51.8 42.2 56.5 32 56.5 C21.8 56.5 17 51.8 17 44 C17 41 17.4 38.2 18.2 35.5 Z" fill="#9EC96B"/><path d="M32 35.5 L45.8 35.5 C46.6 38.2 47 41 47 44 C47 51.8 42.2 56.5 32 56.5 Z" fill="#82B04E"/><circle cx="24.5" cy="43" r="1.8" fill="#3B7A43"/><circle cx="33.5" cy="46.5" r="1.8" fill="#2E6335"/><circle cx="39" cy="41.5" r="1.7" fill="#3B7A43"/><circle cx="28.5" cy="50.5" r="1.6" fill="#F2725C"/><circle cx="37.5" cy="49.5" r="1.5" fill="#FAF6EB"/><path d="M22 30.5 C20.5 33.5 19.8 37.5 20.2 41.5" stroke="#FFFFFF" stroke-opacity="0.48" stroke-width="2" stroke-linecap="round"/></svg>
