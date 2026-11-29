@@ -7,8 +7,10 @@ import StoreLogo from './StoreLogo.vue';
 import {
   parseRecipeClientSide,
   parseTextRecipe,
-  formatGermanQuantity
+  formatGermanQuantity,
+  scaleRecipeIngredients
 } from '../utils/clientRecipeParser';
+import { countActiveItems } from '../utils/itemTransfer';
 import {
   getUserMappingsSnapshot,
   learnArticleMapping,
@@ -464,46 +466,7 @@ const updateServings = (delta) => {
   currentServings.value = next;
 
   if (recipeData.value && recipeData.value.ingredients) {
-    const factor = currentServings.value / baseServings.value;
-    recipeData.value.ingredients.forEach(item => {
-      const origRecipeQty = item.recipe_quantity ?? item.base_quantity;
-      const unit = item.recipe_unit || item.unit || '';
-      const uClean = unit.toLowerCase().replace(/\.$/, '');
-      const isWeightOrVol = ['g', 'gramm', 'kg', 'kilogramm', 'ml', 'milliliter', 'cl', 'dl', 'l', 'liter'].includes(uClean);
-      const isSpoonOrPinch = ['el', 'esslöffel', 'tl', 'teelöffel', 'prise', 'prisen', 'msp', 'msp.', 'n.b.', 'n. b.'].includes(uClean);
-      const isContainer = ['dose', 'dosen', 'becher', 'glas', 'gläser', 'packung', 'pck', 'pck.', 'bund', 'bündel', 'flasche', 'fl.'].includes(uClean);
-
-      if (origRecipeQty != null && origRecipeQty > 0) {
-        let scaledRecipeQty = origRecipeQty * factor;
-        const formattedAmount = formatGermanQuantity(scaledRecipeQty, unit);
-
-        if (isWeightOrVol || isSpoonOrPinch) {
-          item.quantity = 1.0;
-          item.tags = [formattedAmount];
-          item.display_amount = formattedAmount;
-          item.display_quantity = formattedAmount;
-        } else if (isContainer) {
-          item.quantity = Math.max(1, Math.round(scaledRecipeQty * 10) / 10);
-          item.display_amount = formattedAmount;
-          item.display_quantity = formattedAmount;
-          if (['dose', 'dosen'].includes(uClean)) {
-            item.tags = [item.quantity > 1 ? `${formatGermanQuantity(item.quantity, null)} Dosen` : 'Dose'];
-          } else if (['becher'].includes(uClean)) {
-            item.tags = ['Becher'];
-          } else if (['glas', 'gläser'].includes(uClean)) {
-            item.tags = ['Glas'];
-          } else if (['bund', 'bündel'].includes(uClean)) {
-            item.tags = ['Bund'];
-          } else {
-            item.tags = [unit];
-          }
-        } else {
-          item.quantity = Math.max(0.5, Math.round(scaledRecipeQty * 10) / 10);
-          item.display_amount = formattedAmount;
-          item.display_quantity = formattedAmount;
-        }
-      }
-    });
+    scaleRecipeIngredients(recipeData.value.ingredients, baseServings.value, currentServings.value);
   }
 };
 
@@ -618,7 +581,7 @@ const importSelectedItems = async () => {
       return {
         name: i.name.trim(),
         category: i.category || 'Sonstiges',
-        quantity: parseFloat(i.quantity) || 1.0,
+        quantity: parseFloat(i.package_count_quantity ?? i.quantity) || 1.0,
         unit: i.unit || 'Stk',
         tags: tagsVal,
         note: noteVal,
@@ -871,14 +834,6 @@ const getHostname = (link) => {
       <!-- PHASE 2: RECIPE PREVIEW & INGREDIENT LIST -->
       <div v-else class="recipe-review-section">
         <div class="recipe-modal-scroll-body">
-          <!-- RECIPE DISCLAIMER BANNER -->
-          <div class="recipe-disclaimer-box top-disclaimer">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
-            </svg>
-            <span><strong>Hinweis:</strong> Zutaten & Mengen werden automatisch erkannt und Duplikate zusammengeführt. Bitte prüfe die Angaben kurz vor dem Import.</span>
-          </div>
-
           <!-- RECIPE HEADER CARD -->
           <div class="recipe-card">
             <img v-if="recipeData.image" :src="recipeData.image" :alt="recipeData.title" class="recipe-thumb" />
@@ -893,9 +848,20 @@ const getHostname = (link) => {
               <div class="servings-stepper">
                 <span class="servings-label">Portionen:</span>
                 <div class="stepper-controls">
-                  <button type="button" class="step-btn" @click="updateServings(-1)" :disabled="currentServings <= 1">−</button>
-                  <span class="step-value">{{ currentServings }}</span>
-                  <button type="button" class="step-btn" @click="updateServings(1)">+</button>
+                  <button
+                    type="button"
+                    class="step-btn"
+                    @click="updateServings(-1)"
+                    :disabled="currentServings <= 1"
+                    aria-label="Portionen verringern"
+                  >−</button>
+                  <span class="step-value" aria-live="polite">{{ currentServings }}</span>
+                  <button
+                    type="button"
+                    class="step-btn"
+                    @click="updateServings(1)"
+                    aria-label="Portionen erhöhen"
+                  >+</button>
                 </div>
               </div>
             </div>
@@ -937,7 +903,7 @@ const getHostname = (link) => {
                   </div>
                   <div class="edit-field flex-1">
                     <label>Menge / Ausprägung</label>
-                    <input type="text" v-model="editForm.display_amount" placeholder="z. B. 250g" class="edit-input" />
+                    <input type="text" v-model="editForm.display_amount" placeholder="z. B. 250 g" class="edit-input" />
                   </div>
                 </div>
 
@@ -1022,15 +988,13 @@ const getHostname = (link) => {
           <!-- TARGET LIST SECTION -->
           <div class="target-list-section">
             <div class="target-list-top-row">
-              <div class="target-heading-wrap">
-                <span class="target-list-heading">In welche Liste importieren?</span>
-                <span class="target-list-sub">Liste auswählen oder über + neue anlegen</span>
-              </div>
+              <span class="target-list-section-label">ZIEL-EINKAUFSLISTE</span>
               <button
                 type="button"
                 class="add-list-quick-btn"
                 :disabled="isCreatingListLoading"
                 @click="createQuickListFromRecipe"
+                :aria-label="'Neue Liste „' + (recipeData?.title || 'Rezept') + ' Liste“ erstellen'"
                 :title="'Neue Liste „' + (recipeData?.title || 'Rezept') + ' Liste“ erstellen'"
               >
                 <span v-if="isCreatingListLoading" class="spinner-small"></span>
@@ -1038,41 +1002,29 @@ const getHostname = (link) => {
               </button>
             </div>
 
-            <!-- LIST SELECTION CARDS -->
-            <div class="available-lists-grid">
-              <div
+            <!-- HORIZONTAL STORE PILL SELECTOR -->
+            <div class="available-lists-slider" @touchstart.stop>
+              <button
                 v-for="l in availableLists"
                 :key="l.id"
-                class="store-list-card"
+                type="button"
+                class="store-pill-card"
                 :class="{ 'is-selected': selectedListId === l.id }"
                 @click="selectedListId = l.id"
               >
-                <div class="store-card-logo-box">
-                  <StoreLogo :name="l.name" :size="30" />
-                </div>
+                <StoreLogo :name="l.name" :size="20" />
+                <span class="store-pill-name">{{ l.name }}</span>
+                <span class="store-pill-count">{{ countActiveItems(l) }} Artikel</span>
+              </button>
 
-                <div class="store-card-info">
-                  <span class="store-card-name">{{ l.name }}</span>
-                  <span class="store-card-count" v-if="l.items && l.items.length">{{ l.items.filter(i => i.status === 'active').length }} Artikel</span>
-                  <span class="store-card-count" v-else>Einkaufsliste</span>
-                </div>
-
-                <div class="store-card-radio">
-                  <div class="radio-indicator" :class="{ 'checked': selectedListId === l.id }">
-                    <svg v-if="selectedListId === l.id" viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
-                      <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
-                    </svg>
-                  </div>
-                </div>
-              </div>
-
-              <div
+              <button
                 v-if="availableLists.length === 0"
+                type="button"
                 class="empty-lists-card"
                 @click="createQuickListFromRecipe"
               >
                 <span>Noch keine Liste vorhanden. Auf <strong>+</strong> tippen, um „{{ recipeData?.title || 'Rezept' }} Liste“ anzulegen!</span>
-              </div>
+              </button>
             </div>
           </div>
 
@@ -1187,22 +1139,23 @@ const getHostname = (link) => {
 }
 
 .modal-subtitle {
-  font-size: 12px;
-  color: #94a3b8;
+  font-size: 13px;
+  color: #cbd5e1;
   margin: 0;
 }
 
 .close-btn {
   background: #212631;
-  border: none;
-  color: #94a3b8;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #e2e8f0;
   border-radius: 50%;
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  flex-shrink: 0;
   transition: all 0.2s;
 }
 
@@ -1335,14 +1288,21 @@ const getHostname = (link) => {
 
 .url-input {
   width: 100%;
+  min-height: 48px;
   background: #212631;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 14px;
-  padding: 14px 90px 14px 16px;
+  padding: 14px 116px 14px 16px;
   font-size: 14px;
   color: #f8fafc;
   outline: none;
   transition: border-color 0.2s;
+}
+
+.url-input::placeholder,
+.text-title-input::placeholder,
+.text-recipe-input::placeholder {
+  color: #94a3b8;
 }
 
 .url-input:focus {
@@ -1352,9 +1312,10 @@ const getHostname = (link) => {
 .paste-btn, .clear-btn {
   position: absolute;
   right: 8px;
+  min-height: 36px;
   background: #2e3646;
   border: none;
-  color: #cbd5e1;
+  color: #e2e8f0;
   font-size: 12px;
   font-weight: 600;
   padding: 6px 10px;
@@ -1366,7 +1327,10 @@ const getHostname = (link) => {
 }
 
 .clear-btn {
+  width: 36px;
+  height: 36px;
   padding: 6px;
+  justify-content: center;
   border-radius: 50%;
 }
 
@@ -1379,11 +1343,12 @@ const getHostname = (link) => {
 
 .text-title-input {
   width: 100%;
+  min-height: 44px;
   background: #212631;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 12px;
   padding: 10px 14px;
-  font-size: 13px;
+  font-size: 14px;
   color: #f8fafc;
   outline: none;
   transition: border-color 0.2s;
@@ -1401,10 +1366,10 @@ const getHostname = (link) => {
 .text-recipe-input {
   width: 100%;
   background: #212631;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 14px;
-  padding: 12px 14px;
-  font-size: 13px;
+  padding: 12px 116px 12px 14px;
+  font-size: 14px;
   line-height: 1.5;
   color: #f8fafc;
   outline: none;
@@ -1553,16 +1518,16 @@ const getHostname = (link) => {
 }
 
 .servings-label {
-  font-size: 12px;
-  color: #94a3b8;
+  font-size: 13px;
+  color: #cbd5e1;
 }
 
 .stepper-controls {
   display: inline-flex;
   align-items: center;
   background: #161a22;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
   overflow: hidden;
 }
 
@@ -1570,10 +1535,10 @@ const getHostname = (link) => {
   background: transparent;
   border: none;
   color: #f8fafc;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: bold;
-  width: 26px;
-  height: 24px;
+  min-width: 36px;
+  min-height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1802,31 +1767,30 @@ const getHostname = (link) => {
 }
 
 .ing-basis {
-  font-size: 11px;
-  color: #94a3b8;
+  font-size: 12px;
+  color: #cbd5e1;
   font-style: italic;
   margin-top: 3px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  opacity: 0.75;
 }
 
 .basis-prefix {
   font-style: normal;
-  font-weight: 500;
-  color: #64748b;
+  font-weight: 600;
+  color: #cbd5e1;
   margin-right: 2px;
 }
 
 /* EDIT BUTTON IN ROW */
 .edit-ing-btn {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: #94a3b8;
-  border-radius: 8px;
-  width: 32px;
-  height: 32px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+  border-radius: 10px;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1969,13 +1933,13 @@ const getHostname = (link) => {
 .target-list-section {
   background: rgba(30, 41, 59, 0.5);
   border: 1px solid rgba(56, 189, 248, 0.22);
-  border-radius: 18px;
-  padding: 14px;
+  border-radius: 16px;
+  padding: 12px 14px;
   margin-top: 8px;
   margin-bottom: 8px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .target-list-top-row {
@@ -1985,27 +1949,18 @@ const getHostname = (link) => {
   gap: 12px;
 }
 
-.target-heading-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.target-list-heading {
-  font-size: 13px;
-  font-weight: 700;
-  color: #f1f5f9;
-}
-
-.target-list-sub {
+.target-list-section-label {
   font-size: 11px;
-  color: #94a3b8;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #cbd5e1;
 }
 
 .add-list-quick-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
   background: rgba(56, 189, 248, 0.15);
   border: 1px solid rgba(56, 189, 248, 0.35);
   color: #38bdf8;
@@ -2033,94 +1988,57 @@ const getHostname = (link) => {
   margin-top: -2px;
 }
 
-/* LIST SELECTION CARDS */
-.available-lists-grid {
+/* HORIZONTAL STORE PILL SELECTOR */
+.available-lists-slider {
   display: flex;
-  flex-direction: column;
+  flex-wrap: nowrap;
   gap: 8px;
+  overflow-x: auto;
+  padding: 2px 0 4px 0;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
 
-.store-list-card {
-  display: flex;
+.available-lists-slider::-webkit-scrollbar {
+  display: none;
+}
+
+.store-pill-card {
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   padding: 10px 14px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1.5px solid rgba(255, 255, 255, 0.08);
-  border-radius: 14px;
+  min-height: 44px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1.5px solid rgba(148, 163, 184, 0.22);
+  border-radius: 9999px;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  flex-shrink: 0;
+  white-space: nowrap;
+  color: #e2e8f0;
+  transition: all 0.18s ease;
   user-select: none;
 }
 
-.store-list-card:hover {
-  background: rgba(255, 255, 255, 0.07);
-  border-color: rgba(255, 255, 255, 0.15);
-}
-
-.store-list-card.is-selected {
-  background: rgba(56, 189, 248, 0.12);
+.store-pill-card.is-selected {
+  background: rgba(56, 189, 248, 0.16);
   border-color: #38bdf8;
-  box-shadow: 0 0 14px rgba(56, 189, 248, 0.2);
+  color: #f8fafc;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.2);
 }
 
-.store-card-logo-box {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.06);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px;
-  flex-shrink: 0;
-  color: #38bdf8;
-}
-
-.store-card-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.store-card-name {
-  display: block;
+.store-pill-name {
   font-size: 14px;
   font-weight: 600;
-  color: #f1f5f9;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-.store-card-count {
-  display: block;
-  font-size: 11px;
-  color: #94a3b8;
-  margin-top: 1px;
-}
-
-.store-card-radio {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.radio-indicator {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.25);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s ease;
-}
-
-.radio-indicator.checked {
-  border-color: #38bdf8;
-  background: #38bdf8;
-  color: #0f172a;
+.store-pill-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: #cbd5e1;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .empty-lists-card {
@@ -2128,9 +2046,9 @@ const getHostname = (link) => {
   text-align: center;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.03);
-  border: 1px dashed rgba(255, 255, 255, 0.15);
-  color: #94a3b8;
-  font-size: 12px;
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+  color: #cbd5e1;
+  font-size: 13px;
   cursor: pointer;
 }
 

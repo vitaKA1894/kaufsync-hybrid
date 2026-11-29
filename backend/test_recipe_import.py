@@ -173,20 +173,26 @@ def test_duplicate_merging_within_recipe():
     ]
     items = recipe_service.process_ingredient_lines(lines)
 
-    # Paprikapulver: 3 EL + 1 EL = 4 EL
+    # Paprikapulver: 3 EL + 1 EL = 4 EL -> 1 Packung für Einkaufsliste, "4 EL" als Rezept-Pill
     pap = next(it for it in items if "paprikapulver" in it["name"].lower())
-    assert pap["quantity"] == 4.0
+    assert pap["recipe_quantity"] == 4.0
+    assert pap["quantity"] == 1.0
+    assert pap["package_count_quantity"] == 1
     assert pap["unit"] == "EL"
     assert pap["display_quantity"] == "4 EL"
+    assert "4 EL" in pap["tags"]
     assert pap["was_merged"] is True
     assert len(pap["original_lines"]) == 2
     assert pap["specification"] == "Edelsüß"
 
-    # Mehl: 500 g + 0.5 kg = 1 kg
+    # Mehl: 500 g + 0.5 kg = 1 kg -> 1 Packung für Einkaufsliste, "1 kg" als Rezept-Pill
     mehl = next(it for it in items if "mehl" in it["name"].lower())
+    assert mehl["recipe_quantity"] == 1.0
     assert mehl["quantity"] == 1.0
+    assert mehl["package_count_quantity"] == 1
     assert mehl["unit"] == "kg"
     assert mehl["display_quantity"] == "1 kg"
+    assert "1 kg" in mehl["tags"]
     assert mehl["was_merged"] is True
     assert len(mehl["original_lines"]) == 2
 
@@ -279,3 +285,50 @@ def test_schema_v2_staples_and_new_items():
 
     assert by_name["Schraubgläser"]["category"] == "Drogerie, Haushalt & Tierbedarf"
     assert by_name["Cheddar"]["category"] == "Milchprodukte & Tiefkühlkost"
+
+
+def test_strip_plural_markers_and_prevent_double_counting():
+    """Verify (n)//n suffixes are cleaned and sliced/weighed units keep stepper quantity at 1."""
+    lines = [
+        "1 Zwiebel(n)",
+        "8 Scheibe/n Mozzarella",
+        "200 g Sahne",
+        "2 EL Öl",
+        "3 Tomaten",
+        "2 Becher Schlagsahne",
+        "2 Dose/n stückige Tomaten",
+    ]
+    items = recipe_service.process_ingredient_lines(lines)
+
+    zwiebel = next(it for it in items if "zwiebel" in it["name"].lower())
+    assert "(n)" not in zwiebel["name"]
+    assert "n" not in zwiebel["tags"]
+    assert "1" not in zwiebel["tags"]
+    assert zwiebel["quantity"] == 1.0
+
+    mozz = next(it for it in items if "mozzarella" in it["name"].lower())
+    assert mozz["name"] == "Mozzarella"
+    assert mozz["quantity"] == 1.0
+    assert mozz["package_count_quantity"] == 1
+    assert mozz["recipe_measure_pill"] == "8 Scheiben"
+    assert "8 Scheiben" in mozz["tags"]
+    assert "n" not in mozz["tags"]
+
+    sahne = next(it for it in items if it["unit"] == "g" and "sahne" in it["name"].lower())
+    assert sahne["quantity"] == 1.0
+    assert "200 g" in sahne["tags"]
+
+    oel = next(it for it in items if "öl" in it["name"].lower())
+    assert oel["quantity"] == 1.0
+    assert "2 EL" in oel["tags"]
+
+    tomaten = next(it for it in items if it["name"] == "Tomaten")
+    assert tomaten["quantity"] == 3.0
+
+    schlagsahne = next(it for it in items if it["unit"] == "Becher" and "sahne" in it["name"].lower())
+    assert schlagsahne["quantity"] == 2.0
+    assert "Becher" in schlagsahne["tags"]
+
+    dosen = next(it for it in items if "tomaten" in it["name"].lower() and it["unit"] == "Dose")
+    assert dosen["quantity"] == 2.0
+    assert "Dosen" in dosen["tags"] or "Dose" in dosen["tags"]

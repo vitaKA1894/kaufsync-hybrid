@@ -62,4 +62,21 @@ assert.strictEqual(cycle('compact'), 'rows');
 assert.strictEqual(cycle('rows'), 'tiles');
 console.log('✓ View mode cycling passed');
 
+// 5. Synchronous cache hydration for immediate bottom-bar visibility
+const store = new Map();
+globalThis.localStorage = {
+  getItem: (k) => (store.has(k) ? store.get(k) : null),
+  setItem: (k, v) => { store.set(k, String(v)); },
+  removeItem: (k) => { store.delete(k); },
+  clear: () => { store.clear(); }
+};
+const { getCachedCardForListSync } = await import('../services/loyaltyCardService.js');
+assert.strictEqual(getCachedCardForListSync('list-abc'), null);
+localStorage.setItem('ks_loyalty_cards_cache_v1', JSON.stringify({
+  'list-abc': { list_id: 'list-abc', code_value: '4006381333931', code_format: 'EAN_13' }
+}));
+const cachedCard = getCachedCardForListSync('list-abc');
+assert.ok(cachedCard && cachedCard.code_value === '4006381333931');
+console.log('✓ Synchronous loyalty card cache hydration passed');
+
 console.log('\n🎉 ALL LOYALTY CARD UTILITY TESTS PASSED!');

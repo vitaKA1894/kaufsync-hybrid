@@ -86,7 +86,7 @@ const cancel = () => emit('cancel');
 .modal-message {
   margin: 0;
   font-size: 15px;
-  color: #94a3b8;
+  color: #cbd5e1;
   line-height: 1.5;
 }
 

@@ -6,8 +6,10 @@ import {
   isItemVisibleActive,
   isItemCompleted,
   toWidgetStatus,
-  applyTransferOptimistically
+  applyTransferOptimistically,
+  countActiveItems
 } from './itemTransfer.js';
+import { reorderCategories } from './categoryOrder.js';
 
 console.log('Testing itemTransfer.js...');
 
@@ -87,6 +89,31 @@ assert.strictEqual(toWidgetStatus('active'), 'open');
   assert.strictEqual(res.updatedSourceItems.length, 0);
   assert.strictEqual(res.updatedTargetItems.length, 2);
   assert.ok(res.updatedTargetItems.every(it => it.status === 'active'));
+}
+
+// 5. Consistent active item count across lists (open + active + unavailable, excluding completed & deleted)
+{
+  const list = {
+    id: 'l1',
+    items: [
+      { id: '1', status: 'open' },
+      { id: '2', status: 'active' },
+      { id: '3', status: 'unavailable' },
+      { id: '4', status: 'completed' },
+      { id: '5', status: 'active', is_deleted: true }
+    ]
+  };
+  assert.strictEqual(countActiveItems(list), 3);
+  assert.strictEqual(countActiveItems([]), 0);
+}
+
+// 6. Accessible category reordering boundaries
+{
+  const cats = ['Obst & Gemüse', 'Backwaren', 'Getränke'];
+  assert.deepStrictEqual(reorderCategories(cats, 0, -1), ['Obst & Gemüse', 'Backwaren', 'Getränke']);
+  assert.deepStrictEqual(reorderCategories(cats, 2, 1), ['Obst & Gemüse', 'Backwaren', 'Getränke']);
+  assert.deepStrictEqual(reorderCategories(cats, 1, -1), ['Backwaren', 'Obst & Gemüse', 'Getränke']);
+  assert.deepStrictEqual(reorderCategories(cats, 0, 1), ['Backwaren', 'Obst & Gemüse', 'Getränke']);
 }
 
 console.log('All itemTransfer tests PASSED!');

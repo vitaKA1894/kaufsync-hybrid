@@ -1,3 +1,4 @@
+import assert from 'node:assert';
 import {
   parseIngredientLine,
   formatGermanQuantity,
@@ -5,8 +6,10 @@ import {
   processIngredientLines,
   parseTextRecipe,
   canMergeUnits,
-  mergeQuantitiesAndUnits
+  mergeQuantitiesAndUnits,
+  scaleRecipeIngredients
 } from './clientRecipeParser.js';
+import { computeListCheckoutSummary } from './priceEstimator.js';
 
 console.log('Testing clientRecipeParser.js in Node...');
 
@@ -65,10 +68,10 @@ for (const it of res.ingredients) {
 }
 
 const pap = res.ingredients.find(i => i.name.toLowerCase().includes('paprika'));
-console.assert(pap && pap.quantity === 4 && pap.unit === 'EL' && pap.was_merged, 'Paprikapulver merge failed');
+console.assert(pap && pap.recipe_quantity === 4 && pap.quantity === 1 && pap.unit === 'EL' && pap.was_merged && pap.tags.includes('4 EL'), 'Paprikapulver merge failed');
 
 const mehl = res.ingredients.find(i => i.name.toLowerCase() === 'mehl');
-console.assert(mehl && mehl.quantity === 1 && mehl.unit === 'kg' && mehl.was_merged, 'Mehl merge failed');
+console.assert(mehl && mehl.recipe_quantity === 1 && mehl.quantity === 1 && mehl.unit === 'kg' && mehl.was_merged && mehl.tags.includes('1 kg'), 'Mehl merge failed');
 
 const sugar = res.ingredients.find(i => i.name.toLowerCase().includes('gelierzucker'));
 console.assert(sugar && !sugar.is_pantry_staple && sugar.selected, 'Gelierzucker should not be staple');
@@ -84,5 +87,45 @@ const jars = v2Res.ingredients.find(i => i.name === 'Schraubgläser');
 console.assert(cumin && cumin.is_pantry_staple === true && cumin.selected === false, 'Kreuzkümmel (1 TL) should be pantry staple');
 console.assert(kidney && kidney.category === 'Vorratskammer' && !kidney.is_pantry_staple, 'Kidneybohnen should be Vorratskammer');
 console.assert(jars && jars.category === 'Drogerie, Haushalt & Tierbedarf', 'Schraubgläser should be Drogerie, Haushalt & Tierbedarf');
+
+// Test 7: (n) / /n stripping, no "n" or bare "1" pill, and no stepper vs unit double-counting
+const cleanRes = parseTextRecipe(
+  '1 Zwiebel(n)\n8 Scheibe/n Mozzarella\n200 g Sahne\n2 EL Öl\n3 Tomaten\n2 Becher Schlagsahne\n2 Dose/n stückige Tomaten',
+  'Caprese & Co',
+  null,
+  4
+);
+const zw = cleanRes.ingredients.find(i => i.name.toLowerCase().includes('zwiebel'));
+assert.ok(zw && !zw.name.includes('(n)') && !zw.tags.includes('n') && !zw.tags.includes('1'), 'Zwiebel(n) left stray markers/pills');
+
+const mozz = cleanRes.ingredients.find(i => i.name === 'Mozzarella');
+assert.ok(
+  mozz && mozz.quantity === 1 && mozz.package_count_quantity === 1 && mozz.tags.includes('8 Scheiben') && !mozz.tags.includes('n'),
+  `Mozzarella failed: ${JSON.stringify(mozz)}`
+);
+
+const checkout = computeListCheckoutSummary(
+  [{ id: 'm1', name: mozz.name, quantity: mozz.package_count_quantity, unit: mozz.unit, status: 'active' }],
+  { userPricesMap: new Map([['article:mozzarella', 1.79]]) }
+);
+assert.strictEqual(checkout.totalEur, 1.79, `Mozzarella should price as 1 package (1.79 EUR), got ${checkout.totalEur}`);
+
+const tom = cleanRes.ingredients.find(i => i.name === 'Tomaten');
+assert.strictEqual(tom?.quantity, 3, 'Countable whole item should keep quantity 3');
+
+const becher = cleanRes.ingredients.find(i => i.unit === 'Becher' && i.name.toLowerCase().includes('sahne'));
+assert.strictEqual(becher?.quantity, 2, '2 Becher Schlagsahne should keep quantity 2');
+assert.strictEqual(becher?.package_count_quantity, 2);
+
+const sahneG = cleanRes.ingredients.find(i => i.unit === 'g' && i.name.toLowerCase().includes('sahne'));
+assert.strictEqual(sahneG?.quantity, 1, '200 g Sahne should keep stepper quantity 1');
+assert.ok(sahneG?.tags.includes('200 g'));
+
+// Test 8: Kitchen-friendly scaling rounding (4 -> 5 servings should NOT produce 1,2 Zwiebeln or 2,4 Becher)
+const scaled = scaleRecipeIngredients(cleanRes.ingredients.map(i => ({ ...i })), 4, 5);
+const scaledZw = scaled.find(i => i.name.toLowerCase().includes('zwiebel'));
+const scaledBecher = scaled.find(i => i.unit === 'Becher' && i.name.toLowerCase().includes('sahne'));
+assert.ok(scaledZw && !scaledZw.display_amount.includes(','), `Expected whole-rounded Zwiebel, got ${scaledZw?.display_amount}`);
+assert.ok(scaledBecher && !scaledBecher.display_amount.includes('2,4'), `Expected kitchen-rounded Becher, got ${scaledBecher?.display_amount}`);
 
 console.log('All clientRecipeParser tests PASSED successfully!');

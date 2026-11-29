@@ -255,6 +255,8 @@ class RecipeIngredientParsed(BaseModel):
     specification: Optional[str] = None
     recipe_quantity: Optional[float] = None
     recipe_unit: Optional[str] = None
+    package_count_quantity: Optional[int] = 1
+    recipe_measure_pill: Optional[str] = None
     tags: Optional[List[str]] = None
     category: str = "Sonstiges"
     icon: Optional[str] = None

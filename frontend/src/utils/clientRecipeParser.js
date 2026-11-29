@@ -42,6 +42,45 @@ export const KNOWN_UNITS = {
 };
 
 const CONTAINER_CANONICAL = new Set(['Dose', 'Glas', 'Becher', 'Pck.', 'Flasche', 'Schale', 'Tube', 'Netz', 'Bund']);
+export const COUNTABLE_SHOPPING_UNITS = new Set([
+  'Stk', 'Becher', 'Dose', 'Glas', 'Flasche', 'Pck.', 'Bund', 'Kopf', 'Rolle', 'Netz', 'Schale', 'Kasten'
+]);
+
+const PLURAL_UNIT_FORMS = {
+  Scheibe: 'Scheiben',
+  Dose: 'Dosen',
+  Flasche: 'Flaschen',
+  Zehe: 'Zehen',
+  Stange: 'Stangen',
+  Schale: 'Schalen',
+  Rolle: 'Rollen',
+  Knolle: 'Knollen',
+  Tube: 'Tuben',
+  Kugel: 'Kugeln',
+  Wurzel: 'Wurzeln',
+  Blatt: 'Blätter',
+  Glas: 'Gläser',
+  Kopf: 'Köpfe',
+  Kasten: 'Kästen',
+  Zweig: 'Zweige',
+  Prise: 'Prisen',
+  Tasse: 'Tassen',
+  Netz: 'Netze'
+};
+
+const BARE_NUMERIC_RE = /^\d+(?:[.,]\d+)?$/;
+const PLURAL_MARKER_PAREN_RE = /([A-Za-zÄÖÜäöüß]+)\((n|en|e|s|es|er)\)/gi;
+const PLURAL_MARKER_SLASH_RE = /([A-Za-zÄÖÜäöüß]+)\/(n|en|e|s|es|er)(?=\s|$|[,.;:])/gi;
+const PLURAL_MARKER_LOOSE_RE = /(?:\s*\((?:n|en|e|s|es|er)\)|\s+\/(?:n|en|e|s|es|er))(?=\s|$|[,.;:])/gi;
+
+export function stripPluralMarkers(text) {
+  return String(text || '')
+    .replace(PLURAL_MARKER_PAREN_RE, '$1$2')
+    .replace(PLURAL_MARKER_SLASH_RE, '$1$2')
+    .replace(PLURAL_MARKER_LOOSE_RE, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 const UNIT_CONVERSIONS = {
   g: ['weight', 1.0],
@@ -165,13 +204,148 @@ export function formatGermanQuantity(qty, unit) {
   if (!unit || unit === 'Stk') {
     return qStr;
   }
-  return `${qStr} ${unit}`.trim();
+  const displayUnit = qty !== 1 ? (PLURAL_UNIT_FORMS[unit] || unit) : unit;
+  return `${qStr} ${displayUnit}`.trim();
+}
+
+export function computeShoppingAllocation(recipeQty, recipeUnit, notes = []) {
+  const unit = recipeUnit || 'Stk';
+  const cleanNotes = (notes || [])
+    .map(n => String(n || '').trim())
+    .filter(n => n && !BARE_NUMERIC_RE.test(n) && !/^(?:n|s|e|en|es|er)$/i.test(n));
+
+  let pkgQty = 1;
+  let shoppingUnit = 'Stk';
+  let measurePill = null;
+
+  if (COUNTABLE_SHOPPING_UNITS.has(unit)) {
+    if (recipeQty === null || recipeQty === undefined) {
+      pkgQty = 1;
+    } else if (recipeQty < 0.75) {
+      pkgQty = 1;
+    } else {
+      pkgQty = Math.max(1, Math.round(recipeQty));
+    }
+    shoppingUnit = unit;
+    if (unit === 'Stk') {
+      measurePill = (recipeQty !== null && recipeQty !== undefined && recipeQty < 1)
+        ? `${formatGermanQuantity(recipeQty, null)} Stk`
+        : null;
+    } else {
+      measurePill = (recipeQty !== null && recipeQty !== undefined && recipeQty < 1)
+        ? formatGermanQuantity(recipeQty, unit)
+        : null;
+    }
+  } else {
+    pkgQty = 1;
+    shoppingUnit = 'Stk';
+    const formatted = formatGermanQuantity(recipeQty, unit);
+    measurePill = (formatted && !BARE_NUMERIC_RE.test(formatted)) ? formatted : null;
+  }
+
+  return {
+    package_count_quantity: pkgQty,
+    shopping_unit: shoppingUnit,
+    recipe_measure_pill: measurePill,
+    clean_notes: cleanNotes
+  };
+}
+
+/**
+ * Kitchen-friendly rounding when scaling recipe servings so whole countable items
+ * and containers never show awkward decimals like "1,2 Zwiebeln" or "2,4 Becher".
+ */
+export function scaleIngredientForServings(item, factor) {
+  if (!item) return item;
+  const origRecipeQty = item.recipe_quantity ?? item.base_quantity;
+  const unit = item.recipe_unit || item.unit || 'Stk';
+
+  if (origRecipeQty == null || origRecipeQty <= 0) {
+    item.quantity = 1;
+    item.package_count_quantity = 1;
+    return item;
+  }
+
+  const rawScaled = origRecipeQty * factor;
+
+  if (COUNTABLE_SHOPPING_UNITS.has(unit)) {
+    let displayVal;
+    let stepperQty;
+    if (unit === 'Stk') {
+      if (rawScaled < 0.75) {
+        displayVal = 0.5;
+        stepperQty = 1;
+      } else {
+        displayVal = Math.round(rawScaled);
+        stepperQty = Math.max(1, displayVal);
+      }
+    } else {
+      displayVal = Math.max(1, Math.round(rawScaled));
+      stepperQty = displayVal;
+    }
+
+    const formatted = formatGermanQuantity(displayVal, unit);
+    item.quantity = stepperQty;
+    item.package_count_quantity = stepperQty;
+    item.display_amount = formatted;
+    item.display_quantity = formatted;
+
+    const preservedNotes = (item.notes || []).filter(n => n && n !== item.specification);
+    const nextTags = [];
+    if (unit === 'Stk' && displayVal < 1) {
+      nextTags.push(`${formatGermanQuantity(displayVal, null)} Stk`);
+    } else if (unit !== 'Stk') {
+      nextTags.push(unit);
+    }
+    for (const n of preservedNotes) {
+      if (!nextTags.includes(n)) nextTags.push(n);
+    }
+    item.tags = nextTags;
+    item.recipe_measure_pill = (unit === 'Stk' && displayVal < 1) ? `${formatGermanQuantity(displayVal, null)} Stk` : null;
+  } else {
+    const uClean = unit.toLowerCase().replace(/\.$/, '');
+    let scaledMeasure;
+    if (['g', 'ml', 'mg'].includes(uClean)) {
+      if (rawScaled >= 50) scaledMeasure = Math.round(rawScaled / 5) * 5;
+      else if (rawScaled >= 10) scaledMeasure = Math.round(rawScaled);
+      else scaledMeasure = Math.max(1, Math.round(rawScaled * 2) / 2);
+    } else if (['kg', 'l', 'cl', 'dl'].includes(uClean)) {
+      scaledMeasure = Math.max(0.05, Math.round(rawScaled * 20) / 20);
+    } else if (['scheibe', 'zehe', 'blatt', 'zweig', 'stange', 'würfel'].includes(uClean)) {
+      scaledMeasure = rawScaled >= 2 ? Math.round(rawScaled) : Math.max(0.5, Math.round(rawScaled * 2) / 2);
+    } else {
+      scaledMeasure = Math.max(0.5, Math.round(rawScaled * 2) / 2);
+    }
+
+    const formatted = formatGermanQuantity(scaledMeasure, unit);
+    item.quantity = 1;
+    item.package_count_quantity = 1;
+    item.display_amount = formatted;
+    item.display_quantity = formatted;
+    item.recipe_measure_pill = formatted;
+
+    const preservedNotes = (item.notes || []).filter(n => n && n !== item.specification);
+    const nextTags = formatted ? [formatted] : [];
+    for (const n of preservedNotes) {
+      if (!nextTags.includes(n)) nextTags.push(n);
+    }
+    item.tags = nextTags;
+  }
+
+  return item;
+}
+
+export function scaleRecipeIngredients(ingredients, baseServings, targetServings) {
+  if (!Array.isArray(ingredients) || !baseServings || baseServings <= 0) return ingredients;
+  const factor = targetServings / baseServings;
+  ingredients.forEach(item => scaleIngredientForServings(item, factor));
+  return ingredients;
 }
 
 // --- PARSE INGREDIENT LINE ---
 export function parseIngredientLine(text) {
   const rawOriginal = (text || '').trim();
-  let normalized = rawOriginal;
+  let normalized = stripPluralMarkers(rawOriginal);
 
   for (const [char, val] of Object.entries(UNICODE_FRACTIONS)) {
     normalized = normalized.replaceAll(char, ` ${char} `);
@@ -265,7 +439,10 @@ function finishParsedItem(raw, nameInput, qty, unit, containerWeight) {
   const pMatches = name.match(/\((.*?)\)/g);
   if (pMatches) {
     for (const p of pMatches) {
-      notes.push(p.replace(/^\(|\)$/g, '').trim());
+      const pClean = p.replace(/^\(|\)$/g, '').trim();
+      if (pClean && !/^(?:n|s|e|en|es|er)$/i.test(pClean) && !BARE_NUMERIC_RE.test(pClean)) {
+        notes.push(pClean);
+      }
     }
     name = name.replace(/\(.*?\)/g, '').trim();
   }
@@ -602,30 +779,45 @@ export function mergeDuplicateIngredients(ingredients) {
 
     if (matchIdx >= 0) {
       const existing = mergedList[matchIdx];
-      const [newQty, newUnit] = mergeQuantitiesAndUnits(
-        existing.quantity, existing.unit,
-        item.quantity, item.unit
-      );
-      existing.quantity = newQty;
+      const exRQty = existing.recipe_quantity !== undefined ? existing.recipe_quantity : existing.quantity;
+      const exRUnit = existing.recipe_unit || existing.unit;
+      const itRQty = item.recipe_quantity !== undefined ? item.recipe_quantity : item.quantity;
+      const itRUnit = item.recipe_unit || item.unit;
+
+      const [newQty, newUnit] = mergeQuantitiesAndUnits(exRQty, exRUnit, itRQty, itRUnit);
+      existing.recipe_quantity = newQty;
+      existing.recipe_unit = newUnit;
       existing.base_quantity = newQty;
       existing.unit = newUnit;
       existing.display_quantity = formatGermanQuantity(newQty, newUnit);
       existing.display_amount = existing.display_quantity;
       existing.was_merged = true;
       existing.original_lines = [...existing.original_lines, ...(item.original_lines || [item.raw])];
-      existing.raw = existing.original_lines.map(l => `"${l}"`).join(' + ');
+      existing.raw = existing.original_lines.map(l => `„${l}“`).join(' + ');
 
       if (!existing.specification && item.specification) {
         existing.specification = item.specification;
       }
 
-      existing.is_pantry_staple = isPantryStaple(existing.name, existing.raw, existing.quantity, existing.unit);
+      existing.is_pantry_staple = isPantryStaple(existing.name, existing.raw, newQty, newUnit);
       existing.is_staple = existing.is_pantry_staple;
       existing.selected = !existing.is_pantry_staple;
 
-      if (existing.display_quantity) {
-        existing.tags = [existing.display_quantity];
+      const alloc = computeShoppingAllocation(newQty, newUnit, existing.notes);
+      existing.package_count_quantity = alloc.package_count_quantity;
+      existing.quantity = alloc.package_count_quantity;
+      existing.recipe_measure_pill = alloc.recipe_measure_pill;
+
+      const nextTags = [];
+      if (alloc.recipe_measure_pill) {
+        nextTags.push(alloc.recipe_measure_pill);
+      } else if (COUNTABLE_SHOPPING_UNITS.has(newUnit) && newUnit !== 'Stk') {
+        nextTags.push(newUnit);
       }
+      for (const n of alloc.clean_notes) {
+        if (!nextTags.includes(n) && n !== existing.specification) nextTags.push(n);
+      }
+      existing.tags = nextTags;
     } else {
       mergedList.push({ ...item });
     }
@@ -703,23 +895,28 @@ export function processIngredientLines(rawLines, userMappings = []) {
 
     const stapleFlag = isPantryStaple(itemName, itemData.raw, qty, unit, matchedTax);
     const displayQty = formatGermanQuantity(qty, unit);
+    const alloc = computeShoppingAllocation(qty, unit, itemData.notes);
 
     const itemTags = [];
-    if (displayQty) itemTags.push(displayQty);
-    if (itemData.notes) {
-      for (const n of itemData.notes) {
-        if (!itemTags.includes(n) && n !== spec) itemTags.push(n);
-      }
+    if (alloc.recipe_measure_pill) {
+      itemTags.push(alloc.recipe_measure_pill);
+    } else if (COUNTABLE_SHOPPING_UNITS.has(unit) && unit !== 'Stk' && qty !== null && qty !== undefined) {
+      itemTags.push(unit);
+    }
+    for (const n of alloc.clean_notes) {
+      if (!itemTags.includes(n) && n !== spec) itemTags.push(n);
     }
 
     parsedIngredients.push({
       id: `ing-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
       name: itemName,
-      quantity: qty,
+      quantity: alloc.package_count_quantity,
+      package_count_quantity: alloc.package_count_quantity,
       base_quantity: qty,
       unit,
       display_quantity: displayQty,
       display_amount: displayQty,
+      recipe_measure_pill: alloc.recipe_measure_pill,
       specification: spec,
       category,
       icon,
@@ -734,6 +931,7 @@ export function processIngredientLines(rawLines, userMappings = []) {
       original_name: itemData.name,
       recipe_quantity: qty,
       recipe_unit: unit,
+      notes: alloc.clean_notes,
       tags: itemTags,
       matched: isMatched
     });

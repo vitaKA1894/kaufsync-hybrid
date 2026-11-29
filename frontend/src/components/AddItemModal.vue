@@ -4,8 +4,9 @@ import { useRoute } from 'vue-router';
 import { useBottomSheetDrag } from '../utils/useBottomSheetDrag';
 
 import { searchTaxonomy, findTaxonomyItem, debounce } from '../utils/search';
-import { parseQuickInput } from '../utils/quickInputParser';
+import { parseQuickInput, shouldShowQuickAddCard } from '../utils/quickInputParser';
 import { findMergeCandidate, buildMergedItemUpdate } from '../utils/itemMerge';
+import { countActiveItems } from '../utils/itemTransfer';
 import {
   createInitialRapidState,
   onRapidQueryInput,
@@ -145,6 +146,21 @@ const rapidSheetStyle = computed(() => {
   }
   return style;
 });
+
+const combinedModalStyle = computed(() => {
+  if (isLongPressEditMode.value) {
+    return [sheetStyle.value, rapidSheetStyle.value];
+  }
+  return [sheetStyle.value, rapidSheetStyle.value];
+});
+
+const scrollElementIntoView = (evt) => {
+  const target = evt?.target;
+  if (!target || typeof target.scrollIntoView !== 'function') return;
+  setTimeout(() => {
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, 150);
+};
 
 const keepRapidSearchFocus = () => {
   if (isLongPressEditMode.value || showInlineCustomNoteInput.value || showScanner.value) return;
@@ -313,19 +329,17 @@ const {
   onTouchEnd: onCatTouchEnd
 } = useBottomSheetDrag(() => { showCategorySelector.value = false; }, 90);
 
-const activeChipStyle = computed(() => {
-  const catDef = getCategoryDef(selectedItem.value?.category);
-  return {
-    background: `color-mix(in srgb, ${catDef.bg} 20%, transparent)`,
-    color: catDef.color,
-    borderColor: `color-mix(in srgb, ${catDef.bg} 50%, transparent)`
-  };
-});
+const activeChipStyle = computed(() => ({
+  background: 'rgba(56, 189, 248, 0.22)',
+  color: '#f8fafc',
+  borderColor: '#38bdf8',
+  boxShadow: '0 0 0 1px rgba(56, 189, 248, 0.35)'
+}));
 
 const defaultChipStyle = {
   background: '#1e293b',
-  color: '#cbd5e1',
-  borderColor: '#334155'
+  color: '#e2e8f0',
+  borderColor: '#475569'
 };
 
 // Pills computation: Custom notes first, then v2 variants -> attributes -> packSizes (with legacy constellations fallback)
@@ -483,6 +497,7 @@ const handlePriceBlur = async () => {
     return;
   }
   priceError.value = '';
+  priceInput.value = parsed.value.toFixed(2).replace('.', ',');
   if (!openedFromNewAdd.value) {
     await savePersonalPrice({ item: priceContextItem.value, unitPriceEur: parsed.value });
   }
@@ -680,8 +695,7 @@ const otherTargetLists = computed(() => {
 });
 
 const getListOpenCount = (list) => {
-  if (!Array.isArray(list?.items)) return 0;
-  return list.items.filter(it => !it.is_deleted && (it.status === 'active' || it.status === 'open' || it.status === 'unavailable')).length;
+  return countActiveItems(list);
 };
 
 const isSelectedUnavailable = computed(() => {
@@ -1239,7 +1253,7 @@ const confirmSelection = (bypassWarning = false) => {
   if (!query.value || query.value.trim() === '') return;
 
   // If natural-language modifiers are detected, Enter triggers immediate Quick-Add!
-  if (parsedQuickInput.value?.has_modifiers && parsedQuickInput.value?.matched_name) {
+  if (shouldShowQuickAddCard(parsedQuickInput.value)) {
     quickAddParsedItem();
     return;
   }
@@ -1460,7 +1474,7 @@ watch(() => props.editItem, (newVal) => {
     <div
       v-if="isOpen"
       class="modal-backdrop"
-      :style="!isLongPressEditMode && keyboardBottomInset > 0 ? { paddingBottom: keyboardBottomInset + 'px' } : null"
+      :style="keyboardBottomInset > 0 ? { paddingBottom: keyboardBottomInset + 'px' } : null"
       @click="handleDismiss"
     >
       <div
@@ -1468,7 +1482,7 @@ watch(() => props.editItem, (newVal) => {
         :class="{ 'is-details': isLongPressEditMode, 'is-rapid-add': !isLongPressEditMode }"
         @click.stop
         ref="sheetRef"
-        :style="isLongPressEditMode ? sheetStyle : [sheetStyle, rapidSheetStyle]"
+        :style="combinedModalStyle"
       >
 
         <!-- CONTINUOUS RAPID ADD-ITEM FLOW (+ Artikel & Scanner) -->
@@ -1492,9 +1506,8 @@ watch(() => props.editItem, (newVal) => {
                     </div>
                     <div class="inline-confirm-text">
                       <span class="inline-confirm-status">
-                        ✓ {{ selectedItem.name }} {{ rapidState.actionKind === 'updated' ? 'aktualisiert' : 'hinzugefügt' }}
+                        ✓ {{ selectedItem.name }}<template v-if="rapidState.actionKind === 'updated'"> · aktualisiert</template>
                       </span>
-                      <span class="inline-confirm-sub">Details zu {{ selectedItem.name }}</span>
                     </div>
                   </div>
                   <button
@@ -1502,6 +1515,7 @@ watch(() => props.editItem, (newVal) => {
                     class="inline-undo-btn"
                     @mousedown.prevent
                     @click="handleRapidUndo"
+                    aria-label="Hinzufügen rückgängig machen"
                   >
                     Rückgängig
                   </button>
@@ -1538,22 +1552,6 @@ watch(() => props.editItem, (newVal) => {
                   </div>
                 </div>
 
-                <!-- Compact Unit Selector Pills (only if multiple allowed units) -->
-                <div v-if="availableUnits.length > 1" class="unit-pill-row" @touchstart.stop>
-                  <button
-                    v-for="u in availableUnits"
-                    :key="'r-unit-' + u"
-                    type="button"
-                    class="unit-pill-btn"
-                    :class="{ active: currentUnit === u }"
-                    :style="currentUnit === u ? activeChipStyle : defaultChipStyle"
-                    @mousedown.prevent
-                    @click="selectUnit(u)"
-                  >
-                    {{ u }}
-                  </button>
-                </div>
-
                 <!-- Variants & Locally Remembered Custom Note Pills -->
                 <div v-if="totalSliderPillsCount > 0" class="slider-header">
                   <span class="slider-title">Varianten &amp; Notizen</span>
@@ -1574,28 +1572,34 @@ watch(() => props.editItem, (newVal) => {
                   :class="{ 'is-expanded': isSliderExpanded }"
                   @touchstart.stop
                 >
-                  <button
+                  <div
                     v-for="note in allCustomNotes"
                     :key="'r-note-' + note"
-                    type="button"
                     class="ks-chip tag-chip tag-custom-note"
                     :class="{ active: activeTags.includes(note) }"
                     :style="activeTags.includes(note) ? activeChipStyle : defaultChipStyle"
-                    @mousedown.prevent
-                    @click="toggleTag(note)"
                   >
-                    <span class="pill-text">{{ note }}</span>
-                    <span
+                    <button
+                      type="button"
+                      class="pill-main-btn"
+                      @mousedown.prevent
+                      @click="toggleTag(note)"
+                    >
+                      {{ note }}
+                    </button>
+                    <button
+                      type="button"
                       class="pill-remove-btn"
                       @mousedown.prevent
                       @click.stop="handleRemoveCustomNote(note)"
+                      aria-label="Notiz entfernen"
                       title="Notiz entfernen"
                     >
                       <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
                         <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
                       </svg>
-                    </span>
-                  </button>
+                    </button>
+                  </div>
 
                   <button
                     v-for="tag in constellationPills"
@@ -1649,49 +1653,37 @@ watch(() => props.editItem, (newVal) => {
                   </button>
                 </div>
 
-                <!-- Compact Inline Custom Note Control -->
-                <div class="inline-note-wrap">
+                <!-- Unified Custom Note Input (matches Long-Press Detail Modal) -->
+                <div class="custom-note-input-row rapid-custom-note-row">
+                  <input
+                    ref="inlineNoteInputRef"
+                    type="text"
+                    v-model="customNoteInput"
+                    placeholder="Eigene Notiz hinzufügen…"
+                    class="custom-note-input"
+                    @focus="scrollElementIntoView"
+                    @keydown.enter.prevent="confirmInlineCustomNote"
+                  />
                   <button
-                    v-if="!showInlineCustomNoteInput"
                     type="button"
-                    class="inline-note-toggle-btn"
-                    @click="openInlineCustomNote"
+                    class="custom-note-add-btn"
+                    :disabled="!customNoteInput.trim()"
+                    @mousedown.prevent
+                    @click="confirmInlineCustomNote"
+                    aria-label="Notiz speichern"
                   >
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
                       <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
                     </svg>
-                    <span>Eigene Notiz hinzufügen</span>
                   </button>
-                  <div v-else class="custom-note-input-row rapid-custom-note-row">
-                    <input
-                      ref="inlineNoteInputRef"
-                      type="text"
-                      v-model="customNoteInput"
-                      placeholder="Eigene Notiz (z. B. lactosefrei)…"
-                      class="custom-note-input"
-                      @keydown.enter.prevent="confirmInlineCustomNote"
-                    />
-                    <button
-                      type="button"
-                      class="custom-note-add-btn"
-                      :disabled="!customNoteInput.trim()"
-                      @mousedown.prevent
-                      @click="confirmInlineCustomNote"
-                      aria-label="Notiz speichern"
-                    >
-                      <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
-                        <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
-                      </svg>
-                    </button>
-                  </div>
                 </div>
               </div>
 
               <!-- STATE B: LIVE SEARCH RESULTS -->
               <div v-else-if="rapidState.mode === 'searching'" class="results-list rapid-results-list">
-                <!-- Pinned Quick-Add Card when Natural-Language Modifiers are detected -->
+                <!-- Pinned Quick-Add Card when Natural-Language Modifiers are detected AND article name exists -->
                 <button
-                  v-if="parsedQuickInput?.has_modifiers && parsedQuickInput?.matched_name"
+                  v-if="shouldShowQuickAddCard(parsedQuickInput)"
                   type="button"
                   class="quick-add-card"
                   :style="{ '--qa-accent': getCategoryDef(parsedQuickInput.matched_category).color }"
@@ -1763,7 +1755,7 @@ watch(() => props.editItem, (newVal) => {
                   </div>
                 </div>
 
-                <div v-if="results.length === 0 && !parsedQuickInput?.has_modifiers" class="no-results">
+                <div v-if="results.length === 0 && !shouldShowQuickAddCard(parsedQuickInput) && query.trim().length > 0 && /[A-Za-zÄÖÜäöüß]/.test(query)" class="no-results">
                   Keine Vorschläge gefunden. Drücke Enter, um „{{ query }}“ hinzuzufügen.
                 </div>
               </div>
@@ -1874,7 +1866,7 @@ watch(() => props.editItem, (newVal) => {
             <span>{{ editIncrementNotice }}</span>
           </div>
 
-          <!-- Header: Icon, Name, Category Selector (No saved badge, no trash icon) -->
+          <!-- Header: Icon, Name, Category Selector + Close X -->
           <div class="modal-header modal-header--details">
             <div class="header-content">
               <div
@@ -1888,11 +1880,24 @@ watch(() => props.editItem, (newVal) => {
                 />
               </div>
               <div class="header-text-col">
-                <h2 class="item-title">{{ selectedItem.name }}</h2>
+                <div class="detail-title-row">
+                  <h2 class="item-title">{{ selectedItem.name }}</h2>
+                  <button
+                    type="button"
+                    class="detail-close-btn"
+                    @click="handleDismiss"
+                    aria-label="Schließen"
+                  >
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+                      <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+                    </svg>
+                  </button>
+                </div>
                 <button
                   type="button"
                   class="category-select-btn"
                   @click="showCategorySelector = true"
+                  aria-label="Kategorie ändern"
                 >
                   <div class="cat-pill-content">
                     <span
@@ -1912,7 +1917,7 @@ watch(() => props.editItem, (newVal) => {
             </div>
           </div>
 
-          <div class="tags-content">
+          <div class="tags-content" @touchstart.stop>
             <!-- Dedicated Quantity Stepper Row -->
             <div class="quantity-stepper-row">
               <span class="quantity-stepper-label">Menge</span>
@@ -1942,21 +1947,6 @@ watch(() => props.editItem, (newVal) => {
               </div>
             </div>
 
-            <!-- Compact Unit Selector Pills (only shown when item defines multiple allowed units) -->
-            <div v-if="availableUnits.length > 1" class="unit-pill-row" @touchstart.stop>
-              <button
-                v-for="u in availableUnits"
-                :key="'unit-' + u"
-                type="button"
-                class="unit-pill-btn"
-                :class="{ active: currentUnit === u }"
-                :style="currentUnit === u ? activeChipStyle : defaultChipStyle"
-                @click="selectUnit(u)"
-              >
-                {{ u }}
-              </button>
-            </div>
-
             <!-- Optional Per-Unit Price Input -->
             <div v-if="showPriceInput" class="price-input-card">
               <div class="price-input-row">
@@ -1972,6 +1962,7 @@ watch(() => props.editItem, (newVal) => {
                     class="price-field"
                     :placeholder="pricePlaceholder"
                     aria-label="Preis pro Stück in Euro"
+                    @focus="scrollElementIntoView"
                     @input="handlePriceInputChange"
                     @blur="handlePriceBlur"
                     @keyup.enter="handlePriceBlur"
@@ -1992,7 +1983,7 @@ watch(() => props.editItem, (newVal) => {
 
             <!-- Compact Variant & Notes Slider -->
             <div v-if="totalSliderPillsCount > 0" class="slider-header">
-              <span class="slider-title">Varianten & Notizen</span>
+              <span class="slider-title">Varianten &amp; Notizen</span>
               <button
                 v-if="totalSliderPillsCount > 7"
                 type="button"
@@ -2010,26 +2001,32 @@ watch(() => props.editItem, (newVal) => {
               @touchstart.stop
             >
               <!-- 1. Remembered Custom Note Pills -->
-              <button
+              <div
                 v-for="note in allCustomNotes"
                 :key="'note-' + note"
-                type="button"
                 class="ks-chip tag-chip tag-custom-note"
                 :class="{ active: activeTags.includes(note) }"
                 :style="activeTags.includes(note) ? activeChipStyle : defaultChipStyle"
-                @click="toggleTag(note)"
               >
-                <span class="pill-text">{{ note }}</span>
-                <span
+                <button
+                  type="button"
+                  class="pill-main-btn"
+                  @click="toggleTag(note)"
+                >
+                  {{ note }}
+                </button>
+                <button
+                  type="button"
                   class="pill-remove-btn"
                   @click.stop="handleRemoveCustomNote(note)"
+                  aria-label="Notiz entfernen"
                   title="Notiz entfernen"
                 >
                   <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
                     <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
                   </svg>
-                </span>
-              </button>
+                </button>
+              </div>
 
               <!-- 2. Constellations Pills -->
               <button
@@ -2063,8 +2060,9 @@ watch(() => props.editItem, (newVal) => {
               <input
                 type="text"
                 v-model="customNoteInput"
-                placeholder="Eigene Notiz hinzufügen..."
+                placeholder="Eigene Notiz hinzufügen…"
                 class="custom-note-input"
+                @focus="scrollElementIntoView"
                 @keydown.enter.prevent="handleAddCustomNote"
               />
               <button
@@ -2284,14 +2282,44 @@ watch(() => props.editItem, (newVal) => {
   min-width: 0;
 }
 
+.detail-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
 .item-title {
-  margin: 0 0 6px 0;
+  margin: 0;
   font-size: 22px;
   font-weight: 700;
   color: #f8fafc;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.detail-close-btn {
+  width: 44px;
+  height: 44px;
+  margin: -6px -8px -6px 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s, color 0.15s;
+}
+
+.detail-close-btn:active {
+  background: rgba(255, 255, 255, 0.18);
 }
 
 .category-select-btn {
@@ -2472,6 +2500,7 @@ watch(() => props.editItem, (newVal) => {
   border: 1px solid rgba(51, 65, 85, 0.7);
   border-radius: 14px;
   margin-bottom: 16px;
+  flex-shrink: 0;
 }
 
 .quantity-stepper-label {
@@ -2483,13 +2512,13 @@ watch(() => props.editItem, (newVal) => {
 .quantity-stepper-controls {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .stepper-btn {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
   background: #334155;
   border: 1px solid #475569;
   color: #f8fafc;
@@ -2519,44 +2548,19 @@ watch(() => props.editItem, (newVal) => {
   text-align: center;
 }
 
-.unit-pill-row {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  white-space: nowrap;
-  margin-top: -6px;
-  margin-bottom: 14px;
-  padding-bottom: 2px;
-  scrollbar-width: none;
-}
-
-.unit-pill-row::-webkit-scrollbar {
-  display: none;
-}
-
-.unit-pill-btn {
-  padding: 4px 10px;
-  border-radius: 9999px;
-  border: 1px solid #334155;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: all 0.15s ease;
-}
-
 /* Variant Slider */
 .slider-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-bottom: 8px;
+  flex-shrink: 0;
 }
 
 .slider-title {
   font-size: 13px;
   font-weight: 600;
-  color: #94a3b8;
+  color: #cbd5e1;
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
@@ -2568,8 +2572,9 @@ watch(() => props.editItem, (newVal) => {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  padding: 2px 6px;
-  border-radius: 6px;
+  padding: 6px 10px;
+  min-height: 36px;
+  border-radius: 8px;
 }
 
 .variant-slider {
@@ -2581,6 +2586,7 @@ watch(() => props.editItem, (newVal) => {
   -webkit-overflow-scrolling: touch;
   padding-bottom: 6px;
   scrollbar-width: none;
+  flex-shrink: 0;
 }
 
 .variant-slider::-webkit-scrollbar {
@@ -2595,15 +2601,18 @@ watch(() => props.editItem, (newVal) => {
 
 .tag-chip {
   padding: 8px 14px;
+  min-height: 44px;
   border-radius: 9999px;
   font-size: 14px;
   font-weight: 500;
   border: 1px solid #334155;
-  color: #cbd5e1;
+  color: #e2e8f0;
   background: #1e293b;
   cursor: pointer;
   transition: all 0.15s ease;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
 }
 
 .tag-chip.active {
@@ -2613,28 +2622,41 @@ watch(() => props.editItem, (newVal) => {
 .tag-custom-note {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 10px 8px 14px;
+  gap: 0;
+  padding: 0 2px 0 14px;
+  min-height: 44px;
+}
+
+.pill-main-btn {
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+  padding: 10px 4px 10px 0;
+  cursor: pointer;
+  white-space: nowrap;
 }
 
 .pill-remove-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 44px;
+  height: 44px;
+  margin-right: -4px;
+  border: none;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.1);
-  color: #94a3b8;
-  margin-left: 2px;
+  background: transparent;
+  color: #cbd5e1;
   transition: background 0.15s, color 0.15s;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .pill-remove-btn:hover,
 .pill-remove-btn:active {
-  background: rgba(239, 68, 68, 0.3);
-  color: #ef4444;
+  background: rgba(239, 68, 68, 0.25);
+  color: #fca5a5;
 }
 
 /* Custom Note Input */
@@ -2645,19 +2667,25 @@ watch(() => props.editItem, (newVal) => {
   margin-top: 10px;
   margin-bottom: 16px;
   position: relative;
+  flex-shrink: 0;
 }
 
 .custom-note-input {
   flex: 1;
   min-width: 0;
+  min-height: 44px;
   background: #1e293b;
-  border: 1px solid #334155;
+  border: 1px solid #475569;
   border-radius: 12px;
-  padding: 10px 42px 10px 14px;
+  padding: 10px 48px 10px 14px;
   font-size: 14px;
-  color: #f1f5f9;
+  color: #f8fafc;
   outline: none;
   transition: border-color 0.2s;
+}
+
+.custom-note-input::placeholder {
+  color: #94a3b8;
 }
 
 .custom-note-input:focus {
@@ -2666,12 +2694,12 @@ watch(() => props.editItem, (newVal) => {
 
 .custom-note-add-btn {
   position: absolute;
-  right: 6px;
+  right: 4px;
   top: 50%;
   transform: translateY(-50%);
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
   background: var(--ks-primary, #38bdf8);
   border: none;
   color: #0f172a;
@@ -2682,12 +2710,18 @@ watch(() => props.editItem, (newVal) => {
   transition: opacity 0.15s, transform 0.1s;
 }
 
+.custom-note-add-btn::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+
 .custom-note-add-btn:active {
   transform: translateY(-50%) scale(0.92);
 }
 
 .custom-note-add-btn:disabled {
-  opacity: 0.3;
+  opacity: 0.35;
   cursor: not-allowed;
 }
 
@@ -2697,6 +2731,7 @@ watch(() => props.editItem, (newVal) => {
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
   margin-bottom: 16px;
+  flex-shrink: 0;
 }
 
 .meta-tag-col-btn {
@@ -2705,12 +2740,13 @@ watch(() => props.editItem, (newVal) => {
   justify-content: center;
   gap: 6px;
   padding: 10px 8px;
+  min-height: 44px;
   border-radius: 12px;
   font-size: 13px;
   font-weight: 500;
   background: #1e293b;
   border: 1px solid #334155;
-  color: #cbd5e1;
+  color: #e2e8f0;
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -3078,6 +3114,7 @@ watch(() => props.editItem, (newVal) => {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .detail-secondary-actions-row {
@@ -3091,11 +3128,12 @@ watch(() => props.editItem, (newVal) => {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 9px 12px;
+  padding: 10px 12px;
+  min-height: 44px;
   border-radius: 12px;
   border: 1px solid rgba(148, 163, 184, 0.25);
   background: rgba(30, 41, 59, 0.72);
-  color: #cbd5e1;
+  color: #e2e8f0;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -3182,6 +3220,7 @@ watch(() => props.editItem, (newVal) => {
   border: 1px solid rgba(51, 65, 85, 0.65);
   border-radius: 14px;
   margin-bottom: 14px;
+  flex-shrink: 0;
 }
 
 .price-input-row {
@@ -3207,7 +3246,7 @@ watch(() => props.editItem, (newVal) => {
 .price-total-hint {
   font-size: 12px;
   font-weight: 600;
-  color: #94a3b8;
+  color: #cbd5e1;
   font-variant-numeric: tabular-nums;
 }
 
@@ -3219,7 +3258,8 @@ watch(() => props.editItem, (newVal) => {
   border: 1px solid rgba(71, 85, 105, 0.8);
   border-radius: 10px;
   padding: 6px 10px;
-  width: 124px;
+  min-height: 44px;
+  width: 132px;
   flex-shrink: 0;
 }
 
@@ -3240,24 +3280,24 @@ watch(() => props.editItem, (newVal) => {
 }
 
 .price-field::placeholder {
-  color: #64748b;
+  color: #94a3b8;
   font-weight: 500;
 }
 
 .price-currency-suffix {
   font-size: 13px;
   font-weight: 600;
-  color: #94a3b8;
+  color: #cbd5e1;
 }
 
 .price-clear-btn {
-  width: 20px;
-  height: 20px;
+  width: 28px;
+  height: 28px;
   border-radius: 9999px;
   border: none;
   background: rgba(148, 163, 184, 0.2);
-  color: #cbd5e1;
-  font-size: 13px;
+  color: #e2e8f0;
+  font-size: 14px;
   line-height: 1;
   cursor: pointer;
   display: inline-flex;
@@ -3387,23 +3427,26 @@ watch(() => props.editItem, (newVal) => {
 }
 
 .inline-confirm-sub {
-  font-size: 11px;
-  color: #94a3b8;
+  font-size: 12px;
+  color: #cbd5e1;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .inline-undo-btn {
-  padding: 6px 11px;
+  padding: 8px 14px;
+  min-height: 44px;
   border-radius: 9999px;
-  border: 1px solid rgba(248, 113, 113, 0.45);
-  background: rgba(239, 68, 68, 0.16);
-  color: #fca5a5;
-  font-size: 12px;
+  border: 1px solid rgba(248, 113, 113, 0.55);
+  background: rgba(239, 68, 68, 0.18);
+  color: #fecaca;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
 }
 
 .inline-undo-btn:active {
@@ -3433,12 +3476,13 @@ watch(() => props.editItem, (newVal) => {
   justify-content: center;
   gap: 6px;
   align-self: flex-start;
-  padding: 7px 12px;
+  padding: 8px 14px;
+  min-height: 44px;
   border-radius: 9999px;
-  border: 1px dashed rgba(148, 163, 184, 0.35);
-  background: rgba(30, 41, 59, 0.55);
-  color: #cbd5e1;
-  font-size: 12px;
+  border: 1px dashed rgba(148, 163, 184, 0.45);
+  background: rgba(30, 41, 59, 0.65);
+  color: #e2e8f0;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }

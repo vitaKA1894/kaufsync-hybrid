@@ -138,10 +138,15 @@ const formatPreview = (tmpl) => {
             <div class="ks-sheet__handle"></div>
             <div class="tmpl-header">
               <div>
-                <h3 class="tmpl-heading">Einkaufsvorlagen</h3>
-                <p class="tmpl-sub">Wiederkehrende Einkäufe mit 1 Tipp übernehmen</p>
+                <h3 class="tmpl-heading">Vorlagen</h3>
+                <p class="tmpl-sub">Wiederkehrende Einkäufe mit einem Tippen übernehmen</p>
               </div>
-              <button type="button" class="tmpl-new-btn" @click="openCreate">+ Neu</button>
+              <div class="tmpl-header-actions">
+                <button type="button" class="tmpl-new-btn" @click="openCreate">+ Neu</button>
+                <button type="button" class="tmpl-close-btn" @click="emit('close')" aria-label="Schließen">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -193,8 +198,6 @@ const formatPreview = (tmpl) => {
               </div>
             </div>
           </div>
-
-          <button type="button" class="ks-btn-pill-secondary full-width" @click="emit('close')">Schließen</button>
         </div>
       </div>
     </transition>
@@ -262,25 +265,49 @@ const formatPreview = (tmpl) => {
 
 .tmpl-heading {
   margin: 0;
-  font-size: 19px;
+  font-size: 20px;
   font-weight: 800;
   color: #f8fafc;
 }
 
 .tmpl-sub {
-  margin: 2px 0 0;
-  font-size: 12px;
-  color: #94a3b8;
+  margin: 3px 0 0;
+  font-size: 13px;
+  color: #cbd5e1;
+}
+
+.tmpl-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .tmpl-new-btn {
-  padding: 8px 14px;
+  padding: 0 14px;
+  min-height: 44px;
   border-radius: 9999px;
   border: 1px solid rgba(56, 189, 248, 0.45);
   background: rgba(56, 189, 248, 0.16);
   color: #7dd3fc;
   font-size: 13px;
   font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+}
+
+.tmpl-close-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -352,7 +379,7 @@ const formatPreview = (tmpl) => {
 
 .tmpl-empty-desc {
   font-size: 13px;
-  color: #94a3b8;
+  color: #cbd5e1;
   margin: 6px auto 14px;
   max-width: 340px;
   line-height: 1.4;
@@ -392,7 +419,7 @@ const formatPreview = (tmpl) => {
 
 .tmpl-card-preview {
   font-size: 12px;
-  color: #94a3b8;
+  color: #cbd5e1;
   margin-top: 2px;
   line-height: 1.35;
 }
@@ -405,23 +432,24 @@ const formatPreview = (tmpl) => {
 
 .tmpl-apply-btn {
   flex: 1;
-  padding: 8px 12px;
-  border-radius: 10px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 12px;
   border: none;
   background: linear-gradient(135deg, #38bdf8, #0284c7);
   color: #082f49;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 800;
   cursor: pointer;
 }
 
 .tmpl-icon-action {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
   background: rgba(15, 23, 42, 0.7);
-  color: #cbd5e1;
+  color: #e2e8f0;
   display: flex;
   align-items: center;
   justify-content: center;

@@ -95,6 +95,11 @@ onBeforeUnmount(() => {
               <span class="ks-loyalty-tag">Bonuskarte</span>
               <h2 class="ks-loyalty-title">{{ listName || 'Einkaufsliste' }}</h2>
             </div>
+            <button type="button" class="ks-loyalty-close-btn" @click="handleClose" aria-label="Schließen">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+                <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+              </svg>
+            </button>
           </div>
 
           <!-- Pure White High-Contrast Scan Surface -->
@@ -191,6 +196,20 @@ onBeforeUnmount(() => {
   color: #f8fafc;
 }
 
+.ks-loyalty-close-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
 /* Pure White High-Contrast Scan Surface */
 .ks-loyalty-scan-surface {
   background: #ffffff;
@@ -234,7 +253,7 @@ onBeforeUnmount(() => {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #64748b;
+  color: #475569;
 }
 
 .ks-card-number-value {

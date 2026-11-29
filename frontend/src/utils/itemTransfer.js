@@ -26,6 +26,22 @@ export function isItemCompleted(item) {
   return normalizeItemStatus(item?.status) === 'completed';
 }
 
+/**
+ * Counts all remaining unpurchased items ('active'/'open' + 'unavailable') consistently
+ * across Dashboard cards, Templates save, list pickers, and headers.
+ */
+export function countActiveItems(listOrItems) {
+  const arr = Array.isArray(listOrItems)
+    ? listOrItems
+    : (Array.isArray(listOrItems?.items) ? listOrItems.items : []);
+  let count = 0;
+  for (const item of arr) {
+    if (!item || item.is_deleted) continue;
+    if (isItemVisibleActive(item)) count++;
+  }
+  return count;
+}
+
 export function toWidgetStatus(status) {
   const norm = normalizeItemStatus(status);
   if (norm === 'completed') return 'checked';

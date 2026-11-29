@@ -11,7 +11,8 @@ import TemplatesModal from '../components/TemplatesModal.vue';
 import Sortable from 'sortablejs';
 import QrcodeVue from 'qrcode.vue';
 import LoyaltyCardModal from '../components/LoyaltyCardModal.vue';
-import { getCardForList } from '../services/loyaltyCardService';
+import { getCardForList, getCachedCardForListSync, syncCardForList } from '../services/loyaltyCardService';
+import { reorderCategories } from '../utils/categoryOrder';
 import { useBottomSheetDrag } from '../utils/useBottomSheetDrag';
 import SyncStatusBadge from '../components/SyncStatusBadge.vue';
 import { App as CapApp } from '@capacitor/app';
@@ -41,7 +42,8 @@ import {
   isItemOpenOnly,
   isItemUnavailable,
   isItemVisibleActive,
-  isItemCompleted
+  isItemCompleted,
+  countActiveItems
 } from '../utils/itemTransfer';
 import {
   partitionItemsOnCheckout,
@@ -210,11 +212,26 @@ const isUserKeepAwakeSettingEnabled = () => {
   return localStorage.getItem('ks_keep_screen_awake') === 'true' || Boolean(currentUser.value?.keep_screen_awake);
 };
 
-// Bonuskarte für die aktuell geöffnete Liste
-const currentListLoyaltyCard = ref(null);
+// Bonuskarte für die aktuell geöffnete Liste (sofortige 0-ms Initialisierung für Frame 1)
+const currentListLoyaltyCard = ref(getCachedCardForListSync(listId));
 const showLoyaltyModal = ref(false);
 const openLoyaltyCardModal = () => {
   showLoyaltyModal.value = true;
+};
+
+// Live Screen-Reader Ankündigungen
+const liveAnnouncement = ref('');
+let liveAnnouncementTimer = null;
+const announceStatus = (msg) => {
+  if (!msg) return;
+  liveAnnouncement.value = '';
+  requestAnimationFrame(() => {
+    liveAnnouncement.value = msg;
+  });
+  if (liveAnnouncementTimer) clearTimeout(liveAnnouncementTimer);
+  liveAnnouncementTimer = setTimeout(() => {
+    liveAnnouncement.value = '';
+  }, 4000);
 };
 
 const isShoppingSessionActive = ref(false);
@@ -343,7 +360,7 @@ const openRecipeModal = (url = '') => {
 };
 
 const handleRecipeImported = ({ count, title }) => {
-    successMessage.value = `${count} Zutaten aus '${title}' hinzugefügt!`;
+    successMessage.value = `${count} Zutaten aus „${title}“ hinzugefügt!`;
     setTimeout(() => { successMessage.value = ''; }, 3500);
     loadItems();
 };
@@ -494,6 +511,10 @@ const clearMetaFilter = () => {
     clearTimeout(filterNoticeTimer);
     filterNoticeTimer = null;
   }
+  if (liveAnnouncementTimer) {
+    clearTimeout(liveAnnouncementTimer);
+    liveAnnouncementTimer = null;
+  }
 };
 
 // Automatisches Zurücksetzen der Abschlussaufforderung, sobald wieder echte offene Artikel existieren
@@ -584,6 +605,17 @@ const saveCategoryOrder = () => {
   scheduleWidgetSnapshotSync();
 };
 
+const moveCategory = (index, delta) => {
+  const nextOrder = reorderCategories(categoryOrder.value, index, delta);
+  const catName = categoryOrder.value[index];
+  const targetIdx = index + delta;
+  if (targetIdx < 0 || targetIdx >= categoryOrder.value.length) return;
+  categoryOrder.value = nextOrder;
+  saveCategoryOrder();
+  triggerLightHaptic();
+  announceStatus(`„${catName}“ auf Position ${targetIdx + 1} von ${nextOrder.length} verschoben`);
+};
+
 const resetCategoryOrder = () => {
   localStorage.removeItem(`ks_sort_${listId}`);
   loadCategoryOrder();
@@ -598,13 +630,12 @@ watch(showSortSheet, async (newVal) => {
     await nextTick();
     if (sortListRef.value && !sortableInstance) {
       sortableInstance = new Sortable(sortListRef.value, {
-        handle: '.sort-item',
+        handle: '.drag-handle',
         animation: 150,
         onEnd: (evt) => {
-          const itemEl = evt.item;
           const oldIndex = evt.oldIndex;
           const newIndex = evt.newIndex;
-
+          if (oldIndex === newIndex || oldIndex == null || newIndex == null) return;
           const temp = categoryOrder.value[oldIndex];
           categoryOrder.value.splice(oldIndex, 1);
           categoryOrder.value.splice(newIndex, 0, temp);
@@ -641,15 +672,23 @@ const loadItems = async () => {
       const lists = JSON.parse(cachedData);
       currentList.value = lists.find(l => l.id === listId) || currentList.value;
     }
-    // Lade Bonuskarte aus lokalem Dexie-Store (0 ms Offline-Verfügbarkeit)
-    currentListLoyaltyCard.value = await getCardForList(listId);
+    // Lade Bonuskarte aus lokalem Dexie-Store & Cache (0 ms Offline-Verfügbarkeit)
+    const dexieCard = await getCardForList(listId);
+    if (dexieCard) {
+      currentListLoyaltyCard.value = dexieCard;
+    }
   } catch (e) {
     console.warn('Local read error:', e);
   }
 
-  // 2. Fetch fresh lists & items from API if online
+  // 2. Fetch fresh lists & items from API if online (plus background loyalty card sync)
   try {
     const token = localStorage.getItem('token');
+    if (token && isOnline.value) {
+      syncCardForList(listId, token).then((syncedCard) => {
+        currentListLoyaltyCard.value = syncedCard;
+      }).catch(() => {});
+    }
     const response = await fetch(apiUrl('/api/lists'), {
       headers: { 'Authorization': `Bearer ${token}` }
     });
@@ -813,6 +852,7 @@ const handleAddItem = async (itemPayload) => {
   
   items.value.push(newItem);
   showCompletionPrompt.value = false;
+  announceStatus(`„${newItem.name}“ hinzugefügt`);
 
   // Hinweismeldung, falls Artikel durch einen aktiven Filter ausgeblendet wird
   if (activeMetaFilter.value !== 'all' && !itemHasMetaTag(newItem, activeMetaFilter.value)) {
@@ -897,6 +937,7 @@ const toggleItemStatus = async (item) => {
 
     // 2. Record consumption cycle purchase event
     recordPurchase(listId, item);
+    announceStatus(`„${item.name}“ abgehakt. Rückgängig verfügbar.`);
 
     // 3. Snapshot & Smart Undo Snackbar (aktualisiert bei schnellem Nacheinander, kein Stacking)
     if (undoSnackbar.value.timer) {
@@ -974,8 +1015,7 @@ const openQuickTransferSheet = (itemOrItems) => {
 };
 
 const getListOpenCountForPicker = (list) => {
-  if (!Array.isArray(list?.items)) return 0;
-  return list.items.filter(it => !it.is_deleted && isItemVisibleActive(it)).length;
+  return countActiveItems(list);
 };
 
 const performItemsTransfer = async (itemsToMove, targetList) => {
@@ -1006,8 +1046,8 @@ const performItemsTransfer = async (itemsToMove, targetList) => {
     clearTimeout(undoSnackbar.value.timer);
   }
   const msg = res.movedRecords.length === 1
-    ? `„${res.movedRecords[0].sourceItem.name}“ nach ${targetList.name} verschoben`
-    : `${res.movedRecords.length} Artikel nach ${targetList.name} verschoben`;
+    ? `„${res.movedRecords[0].sourceItem.name}“ → ${targetList.name}`
+    : `${res.movedRecords.length} Artikel → ${targetList.name}`;
 
   undoSnackbar.value = {
     visible: true,
@@ -1249,7 +1289,7 @@ const clearCompleted = async () => {
 };
 
 const confirmDeleteItem = (item) => {
-  confirmMessage.value = `Möchtest du '${item.name}' wirklich löschen?`;
+  confirmMessage.value = `Möchtest du „${item.name}“ wirklich löschen?`;
   confirmAction.value = async () => {
     await deleteItem(item.id);
   };
@@ -1335,7 +1375,7 @@ const notifyShoppingStarted = async () => {
     });
     if (response.ok) {
       isShoppingSessionActive.value = true;
-      successMessage.value = 'Gruppenmitglieder benachrichtigt: Du gehst einkaufen! 🛒';
+      successMessage.value = 'Gruppenmitglieder benachrichtigt: Du gehst\u00A0einkaufen!\u00A0🛒';
       setTimeout(() => successMessage.value = '', 3500);
       showSettingsSheet.value = false;
     } else {
@@ -1634,7 +1674,7 @@ const shareOrCopyLink = async () => {
     try {
       await navigator.share({
         title: `KaufSync - ${currentList.value.name}`,
-        text: `Tritt meiner Einkaufsliste '${currentList.value.name}' auf KaufSync bei!`,
+        text: `Tritt meiner Einkaufsliste „${currentList.value.name}“ auf KaufSync bei!`,
         url: joinLink
       });
       return;
@@ -1725,7 +1765,7 @@ const shareOrCopyReadonlyLink = async () => {
     try {
       await navigator.share({
         title: `Einkaufsliste: ${currentList.value.name}`,
-        text: `Hier ist die Einkaufsliste '${currentList.value.name}' (Nur-Lesen):`,
+        text: `Hier ist die Einkaufsliste „${currentList.value.name}“ (Nur-Lesen):`,
         url: publicLink
       });
       return;
@@ -1971,6 +2011,10 @@ onUnmounted(() => {
     clearTimeout(filterNoticeTimer);
     filterNoticeTimer = null;
   }
+  if (liveAnnouncementTimer) {
+    clearTimeout(liveAnnouncementTimer);
+    liveAnnouncementTimer = null;
+  }
   if (undoSnackbar.value.timer) {
     clearTimeout(undoSnackbar.value.timer);
     undoSnackbar.value.timer = null;
@@ -1993,16 +2037,17 @@ onUnmounted(() => {
 
 <template>
   <div class="page-shell list-view-layout" :class="{ 'modal-open': isAddModalOpen, 'has-meta-filters': hasAnyMetaTags }" @click="showShareSheet = false; showSortSheet = false; showChangelogSheet = false; showSettingsSheet = false;">
+    <div class="sr-only" aria-live="polite" role="status">{{ liveAnnouncement }}</div>
 
-    <header class="page-topbar" style="justify-content: space-between;">
-      <div style="display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0;">
-        <img src="/android-chrome-512x512.png" alt="KaufSync Logo" style="width: 24px; height: 24px; object-fit: contain; margin-right: 4px;">
+    <header class="page-topbar list-topbar">
+      <div class="list-topbar-left">
+        <img src="/android-chrome-512x512.png" alt="KaufSync Logo" class="list-topbar-logo">
         <button class="ks-icon-btn" @click.stop="router.push('/')" aria-label="Zurück">
           <svg viewBox="0 0 24 24"><path d="M11.175 19 4 12l7.175-7 1.425 1.4L7.85 11H20v2H7.85l4.75 4.6Z"/></svg>
         </button>
         <h1 class="list-title">{{ currentList ? currentList.name : 'Laden...' }}</h1>
       </div>
-      <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+      <div class="list-topbar-right">
         <button
           v-if="showPriceHeaderPill"
           type="button"
@@ -2031,11 +2076,14 @@ onUnmounted(() => {
       <div v-if="showSettingsSheet" class="ks-sheet" :style="settingsDrag.sheetStyle" @click.stop>
         <div class="ks-sheet-drag-header" @touchstart="settingsDrag.onTouchStart" @touchmove="settingsDrag.onTouchMove" @touchend="settingsDrag.onTouchEnd" style="touch-action: none; cursor: grab; padding-bottom: 4px;">
           <div class="ks-sheet__handle"></div>
-          <div class="modal-header" style="margin-bottom: 12px;">
-            <div>
-              <h3 class="sheet-heading" style="margin: 0;">Listen-Optionen</h3>
-              <p class="sheet-support" style="margin: 2px 0 0; font-size: 13px; color: #94a3b8;">{{ currentList?.name }}</p>
+          <div class="ks-sheet-header-row">
+            <div class="ks-sheet-header-titles">
+              <h3 class="ks-sheet-title">Listen-Optionen</h3>
+              <p v-if="currentList?.name" class="ks-sheet-subtitle">{{ currentList.name }}</p>
             </div>
+            <button type="button" class="ks-sheet-close-btn" @click="showSettingsSheet = false" aria-label="Schließen">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+            </button>
           </div>
         </div>
 
@@ -2054,16 +2102,16 @@ onUnmounted(() => {
             <div class="settings-menu-arrow">›</div>
           </button>
           <button v-else class="settings-menu-item" @click="finishShopping">
-            <div class="settings-menu-icon" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8;">
+            <div class="settings-menu-icon" style="background: rgba(16, 185, 129, 0.16); color: #34d399;">
               <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
                 <path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/>
               </svg>
             </div>
             <div class="settings-menu-content">
-              <div class="settings-menu-title">Einkauf abgeschlossen</div>
-              <div class="settings-menu-desc">Einkauf beenden & Benachrichtigung senden</div>
+              <div class="settings-menu-title">Einkauf läuft</div>
+              <div class="settings-menu-desc">Tippen, um den Einkauf zu beenden</div>
             </div>
-            <span class="settings-menu-badge" style="background: rgba(16, 185, 129, 0.2); color: #34d399; border-color: rgba(16, 185, 129, 0.35);">Aktiv</span>
+            <span class="settings-menu-badge" style="background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.35);">Aktiv</span>
           </button>
 
           <!-- 2. TEILEN -->
@@ -2150,7 +2198,14 @@ onUnmounted(() => {
       <div v-if="showShareSheet" class="ks-sheet" :style="shareDrag.sheetStyle" @click.stop>
         <div class="ks-sheet-drag-header" @touchstart="shareDrag.onTouchStart" @touchmove="shareDrag.onTouchMove" @touchend="shareDrag.onTouchEnd" style="touch-action: none; cursor: grab; padding-bottom: 4px;">
           <div class="ks-sheet__handle"></div>
-          <h3 class="sheet-heading">Liste teilen</h3>
+          <div class="ks-sheet-header-row">
+            <div class="ks-sheet-header-titles">
+              <h3 class="ks-sheet-title">Liste teilen</h3>
+            </div>
+            <button type="button" class="ks-sheet-close-btn" @click="showShareSheet = false" aria-label="Schließen">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+            </button>
+          </div>
         </div>
 
         <div v-if="!isOnline" class="ks-offline-notice">
@@ -2211,37 +2266,33 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <!-- AUSSTEHENDE ANFRAGEN (FÜR BESITZER) -->
-        <div v-if="isListOwner" class="share-section mt-4" style="border-top: 1px solid rgba(255,255,255,0.08); padding-top: 16px;">
+        <!-- AUSSTEHENDE ANFRAGEN (NUR ANZEIGEN, WENN ANFRAGEN VORHANDEN) -->
+        <div v-if="isListOwner && joinRequests.length > 0" class="share-section mt-4" style="border-top: 1px solid rgba(255,255,255,0.08); padding-top: 16px;">
           <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
             <p class="section-label" style="margin: 0; font-weight: 600; color: #f8fafc;">
               Ausstehende Beitrittsanfragen
             </p>
-            <span v-if="joinRequests.length > 0" class="text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold border border-amber-500/30">
+            <span class="text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold border border-amber-500/30">
               {{ joinRequests.length }}
             </span>
           </div>
 
-          <div v-if="isLoadingRequests" class="text-xs text-slate-400 py-3 text-center">
-            Lade Anfragen...
-          </div>
-
-          <div v-else-if="joinRequests.length > 0" class="space-y-2 mt-2">
+          <div class="space-y-2 mt-2">
             <div v-for="req in joinRequests" :key="req.id" class="flex items-center justify-between p-3 rounded-xl bg-slate-800/80 border border-slate-700/60 shadow-sm">
               <div class="min-w-0 flex-1 mr-2">
                 <div class="text-sm font-semibold text-white truncate">{{ req.display_name }}</div>
-                <div class="text-xs text-slate-400 truncate">{{ req.email }}</div>
+                <div class="text-xs text-slate-300 truncate">{{ req.email }}</div>
               </div>
               <div class="flex items-center gap-1.5 flex-shrink-0">
                 <button
-                  class="px-3 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-sm active:scale-95 transition-all disabled:opacity-50"
+                  class="px-3 py-2 min-h-[44px] rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-sm active:scale-95 transition-all disabled:opacity-50"
                   :disabled="!isOnline"
                   @click="approveJoinRequest(req.id)"
                 >
                   Zulassen
                 </button>
                 <button
-                  class="px-2.5 py-1.5 rounded-full bg-slate-700 hover:bg-rose-500/30 hover:text-rose-300 text-slate-300 font-semibold text-xs transition-all disabled:opacity-50"
+                  class="px-3 py-2 min-h-[44px] rounded-full bg-slate-700 hover:bg-rose-500/30 hover:text-rose-200 text-slate-200 font-semibold text-xs transition-all disabled:opacity-50"
                   :disabled="!isOnline"
                   @click="rejectJoinRequest(req.id)"
                 >
@@ -2249,10 +2300,6 @@ onUnmounted(() => {
                 </button>
               </div>
             </div>
-          </div>
-
-          <div v-else class="text-xs text-slate-500 italic py-2">
-            Keine offenen Beitrittsanfragen.
           </div>
         </div>
 
@@ -2276,8 +2323,13 @@ onUnmounted(() => {
       <div v-if="showChangelogSheet" class="ks-sheet" :style="changelogDrag.sheetStyle" @click.stop>
         <div class="ks-sheet-drag-header" @touchstart="changelogDrag.onTouchStart" @touchmove="changelogDrag.onTouchMove" @touchend="changelogDrag.onTouchEnd" style="touch-action: none; cursor: grab; padding-bottom: 4px;">
           <div class="ks-sheet__handle"></div>
-          <div class="modal-header" style="justify-content: space-between; margin-bottom: 12px;">
-              <h3 class="sheet-heading" style="margin: 0;">Aktivitäten</h3>
+          <div class="ks-sheet-header-row">
+            <div class="ks-sheet-header-titles">
+              <h3 class="ks-sheet-title">Historie &amp; Aktivitäten</h3>
+            </div>
+            <button type="button" class="ks-sheet-close-btn" @click="showChangelogSheet = false" aria-label="Schließen">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+            </button>
           </div>
         </div>
 
@@ -2356,8 +2408,15 @@ onUnmounted(() => {
       <div v-if="showSortSheet" class="ks-sheet" :style="sortDrag.sheetStyle" @click.stop>
         <div class="ks-sheet-drag-header" @touchstart="sortDrag.onTouchStart" @touchmove="sortDrag.onTouchMove" @touchend="sortDrag.onTouchEnd" style="touch-action: none; cursor: grab; padding-bottom: 4px;">
           <div class="ks-sheet__handle"></div>
-          <h3 class="sheet-heading">Laufweg im Supermarkt</h3>
-          <p class="sheet-support">Sortiere die Kategorien, damit sie deinem Weg durch den Markt entsprechen.</p>
+          <div class="ks-sheet-header-row">
+            <div class="ks-sheet-header-titles">
+              <h3 class="ks-sheet-title">Laufweg im Supermarkt</h3>
+              <p class="ks-sheet-subtitle">Sortiere die Kategorien für deinen Weg durch den Markt</p>
+            </div>
+            <button type="button" class="ks-sheet-close-btn" @click="showSortSheet = false" aria-label="Schließen">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+            </button>
+          </div>
         </div>
         
         <div class="sort-list" ref="sortListRef">
@@ -2378,7 +2437,27 @@ onUnmounted(() => {
                <span class="sort-category-name text-slate-100 font-medium text-sm">{{ formatCategoryName(catName) }}</span>
             </div>
             <div class="sort-actions">
-              <span class="drag-handle" :style="{ color: getCategoryDef(catName).color }" style="display: flex; align-items: center; justify-content: center; width: 32px; height: 32px;">
+              <button
+                type="button"
+                class="sort-move-btn"
+                :disabled="index === 0"
+                @click.stop="moveCategory(index, -1)"
+                :aria-label="`${formatCategoryName(catName)} – Kategorie nach oben verschieben`"
+                title="Nach oben verschieben"
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                class="sort-move-btn"
+                :disabled="index === categoryOrder.length - 1"
+                @click.stop="moveCategory(index, 1)"
+                :aria-label="`${formatCategoryName(catName)} – Kategorie nach unten verschieben`"
+                title="Nach unten verschieben"
+              >
+                ↓
+              </button>
+              <span class="drag-handle" :style="{ color: getCategoryDef(catName).color }" aria-hidden="true">
                  <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M3 15v-2h18v2H3Zm0-4V9h18v2H3Z"/></svg>
               </span>
             </div>
@@ -2428,7 +2507,9 @@ onUnmounted(() => {
                    @touchend="cancelPress"
                    @touchmove="cancelPress">
               <div class="absolute -top-4 -right-4 w-24 h-24 rounded-full blur-xl opacity-15 pointer-events-none" :style="{ backgroundColor: isItemUnavailable(item) ? '#f59e0b' : group.def.color }"></div>
-              <span v-if="isItemUnavailable(item)" class="unavailable-badge">Ausverkauft</span>
+              <div v-if="isItemUnavailable(item)" class="unavailable-badge-slot">
+                <span class="unavailable-badge">Ausverkauft</span>
+              </div>
               <div class="item-icon-container flex items-center justify-center mb-1 select-none" :style="{ color: isItemUnavailable(item) ? '#fbbf24' : group.def.color }">
                 <CategoryIcon class="icon-svg" :name="item.name" :category="item.category" size="66" />
               </div>
@@ -2455,6 +2536,7 @@ onUnmounted(() => {
                 v-if="isItemUnavailable(item)"
                 type="button"
                 class="quick-transfer-pill quick-transfer-pill--tile-slot"
+                aria-label="In anderen Markt verschieben"
                 @mousedown.stop
                 @touchstart.stop
                 @click.stop="openQuickTransferSheet(item)"
@@ -2462,9 +2544,9 @@ onUnmounted(() => {
                 → Markt
               </button>
               <div v-else class="quantity-controls flex items-center justify-between w-full mt-auto bg-slate-900 rounded-lg p-1" @click.stop>
-                <button @click.stop="updateItemQuantity(item, -1)" class="w-8 h-8 rounded-md bg-slate-800 text-slate-300 font-bold flex items-center justify-center active:scale-90 transition-transform">-</button>
+                <button @click.stop="updateItemQuantity(item, -1)" class="tile-qty-btn bg-slate-800 text-slate-200 font-bold flex items-center justify-center active:scale-90 transition-transform" aria-label="Menge verringern">-</button>
                 <span class="qty-val" :style="{ color: group.def.color }" style="font-weight: bold;">{{ formatQuantity(item) }}</span>
-                <button @click.stop="updateItemQuantity(item, 1)" class="w-8 h-8 rounded-md font-bold text-slate-900 flex items-center justify-center active:scale-90 transition-transform" :style="{ backgroundColor: group.def.color }">+</button>
+                <button @click.stop="updateItemQuantity(item, 1)" class="tile-qty-btn font-bold text-slate-950 flex items-center justify-center active:scale-90 transition-transform" :style="{ backgroundColor: group.def.color }" aria-label="Menge erhöhen">+</button>
               </div>
               </div>
             </transition-group>
@@ -2483,7 +2565,9 @@ onUnmounted(() => {
                    @touchend="cancelPress"
                    @touchmove="cancelPress">
               <div class="absolute -top-4 -right-4 w-24 h-24 rounded-full blur-xl opacity-15 pointer-events-none" :style="{ backgroundColor: isItemUnavailable(item) ? '#f59e0b' : item._groupDef.color }"></div>
-              <span v-if="isItemUnavailable(item)" class="unavailable-badge">Ausverkauft</span>
+              <div v-if="isItemUnavailable(item)" class="unavailable-badge-slot">
+                <span class="unavailable-badge">Ausverkauft</span>
+              </div>
               <div class="item-icon-container flex items-center justify-center mb-1 select-none" :style="{ color: isItemUnavailable(item) ? '#fbbf24' : item._groupDef.color }">
                 <CategoryIcon class="icon-svg" :name="item.name" :category="item.category" size="66" />
               </div>
@@ -2510,6 +2594,7 @@ onUnmounted(() => {
                 v-if="isItemUnavailable(item)"
                 type="button"
                 class="quick-transfer-pill quick-transfer-pill--tile-slot"
+                aria-label="In anderen Markt verschieben"
                 @mousedown.stop
                 @touchstart.stop
                 @click.stop="openQuickTransferSheet(item)"
@@ -2517,9 +2602,9 @@ onUnmounted(() => {
                 → Markt
               </button>
               <div v-else class="quantity-controls flex items-center justify-between w-full mt-auto bg-slate-900 rounded-lg p-1" @click.stop>
-                <button @click.stop="updateItemQuantity(item, -1)" class="w-8 h-8 rounded-md bg-slate-800 text-slate-300 font-bold flex items-center justify-center active:scale-90 transition-transform">-</button>
+                <button @click.stop="updateItemQuantity(item, -1)" class="tile-qty-btn bg-slate-800 text-slate-200 font-bold flex items-center justify-center active:scale-90 transition-transform" aria-label="Menge verringern">-</button>
                 <span class="qty-val" :style="{ color: item._groupDef.color }" style="font-weight: bold;">{{ formatQuantity(item) }}</span>
-                <button @click.stop="updateItemQuantity(item, 1)" class="w-8 h-8 rounded-md font-bold text-slate-900 flex items-center justify-center active:scale-90 transition-transform" :style="{ backgroundColor: item._groupDef.color }">+</button>
+                <button @click.stop="updateItemQuantity(item, 1)" class="tile-qty-btn font-bold text-slate-950 flex items-center justify-center active:scale-90 transition-transform" :style="{ backgroundColor: item._groupDef.color }" aria-label="Menge erhöhen">+</button>
               </div>
             </div>
           </transition-group>
@@ -2594,6 +2679,7 @@ onUnmounted(() => {
                       v-if="isItemUnavailable(item)"
                       type="button"
                       class="quick-transfer-pill quick-transfer-pill--row-slot"
+                      aria-label="In anderen Markt verschieben"
                       @mousedown.stop
                       @touchstart.stop
                       @click.stop="openQuickTransferSheet(item)"
@@ -2601,9 +2687,9 @@ onUnmounted(() => {
                       → Markt
                     </button>
                     <div v-else class="row-quantity-controls">
-                      <button @click.stop="updateItemQuantity(item, -1)" class="row-qty-btn row-qty-btn-minus">-</button>
+                      <button @click.stop="updateItemQuantity(item, -1)" class="row-qty-btn row-qty-btn-minus" aria-label="Menge verringern">-</button>
                       <span class="row-qty-val" :style="{ color: group.def.color }">{{ formatQuantity(item) }}</span>
-                      <button @click.stop="updateItemQuantity(item, 1)" class="row-qty-btn row-qty-btn-plus" :style="{ backgroundColor: group.def.color }">+</button>
+                      <button @click.stop="updateItemQuantity(item, 1)" class="row-qty-btn row-qty-btn-plus" :style="{ backgroundColor: group.def.color }" aria-label="Menge erhöhen">+</button>
                     </div>
                   </div>
                 </div>
@@ -2727,16 +2813,17 @@ onUnmounted(() => {
             <div class="flex items-center gap-2 min-w-0 flex-1 mr-1">
               <span class="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xs font-bold flex-shrink-0">✓</span>
               <div class="min-w-0 flex-1">
-                <div class="text-xs line-through text-slate-300 font-semibold truncate">{{ item.name }}</div>
-                <div v-if="formatQuantity(item)" class="text-[10px] text-slate-500 truncate">{{ formatQuantity(item) }} {{ item.unit || '' }}</div>
+                <div class="text-xs line-through text-slate-200 font-semibold truncate">{{ item.name }}</div>
+                <div v-if="formatQuantity(item)" class="text-[11px] text-slate-300 truncate">{{ formatQuantity(item) }} {{ item.unit || '' }}</div>
               </div>
             </div>
             <button
-              class="w-6 h-6 rounded-lg flex items-center justify-center text-slate-500 hover:text-rose-400 hover:bg-slate-700/50 flex-shrink-0 text-xs transition-colors"
+              class="completed-delete-btn flex items-center justify-center text-slate-300 hover:text-rose-300 hover:bg-slate-700/60 flex-shrink-0 transition-colors"
               @click.stop="confirmDeleteItem(item)"
-              aria-label="Löschen"
+              :aria-label="`${item.name} löschen`"
+              title="Artikel löschen"
             >
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
             </button>
           </div>
         </transition-group>
@@ -2833,30 +2920,28 @@ onUnmounted(() => {
           </div>
         </transition>
 
-        <div class="bottom-action-buttons-cluster">
-            <button class="add-trigger-btn add-item-main-btn" @click="openAddModal">
-                <svg viewBox="0 0 24 24"><path d="M11 19v-6H5v-2h6V5h2v6h6v2h-6v6Z"/></svg>
-                <span class="btn-text-full">Artikel hinzufügen</span>
-                <span class="btn-text-short">Artikel</span>
+        <div class="bottom-action-buttons-cluster" :class="{ 'has-loyalty-card': Boolean(currentListLoyaltyCard) }">
+            <button class="add-trigger-btn add-item-main-btn" @click="openAddModal" aria-label="Artikel hinzufügen">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 19v-6H5v-2h6V5h2v6h6v2h-6v6Z"/></svg>
+                <span class="btn-main-label">Artikel</span>
             </button>
             <button class="add-trigger-btn barcode-trigger-btn" @click="openScannerModal" aria-label="Barcode scannen" title="Barcode scannen">
-                <svg viewBox="0 0 24 24" fill="currentColor" class="barcode-icon">
+                <svg viewBox="0 0 24 24" fill="currentColor" class="barcode-icon" aria-hidden="true">
                   <path d="M3 4h4v2H5v2H3V4zm2 16H3v-4h2v2h2v2zm16-4h-2v2h-2v2h4v-4zm-2-12h-2V2h4v4h-2V4zM7 6h2v12H7V6zm3 0h1v12h-1V6zm2 0h3v12h-3V6zm4 0h1v12h-1V6zm2 0h1v12h-1V6z"/>
                 </svg>
-                <span class="btn-text-full">Barcode scannen</span>
-                <span class="btn-text-short">Barcode</span>
+                <span class="btn-compact-label">Barcode</span>
             </button>
             <button
               v-if="currentListLoyaltyCard"
               class="add-trigger-btn loyalty-trigger-btn"
               @click="openLoyaltyCardModal"
-              aria-label="Bonuskarte an der Kasse vorzeigen"
-              title="Bonuskarte vorzeigen"
+              aria-label="Bonuskarte öffnen"
+              title="Bonuskarte öffnen"
             >
-              <svg viewBox="0 0 24 24" fill="currentColor" class="loyalty-icon">
+              <svg viewBox="0 0 24 24" fill="currentColor" class="loyalty-icon" aria-hidden="true">
                 <path d="M20 4H4c-1.11 0-1.99.89-1.99 2L2 18c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V6c0-1.11-.89-2-2-2zm0 14H4v-6h16v6zm0-10H4V6h16v2z"/>
               </svg>
-              <span>Bonuskarte</span>
+              <span class="btn-compact-label">Bonuskarte</span>
             </button>
         </div>
       </div>
@@ -2880,12 +2965,19 @@ onUnmounted(() => {
       <div v-if="showTransferSheet" class="ks-sheet" :style="transferDrag.sheetStyle" @click.stop>
         <div class="ks-sheet-drag-header" @touchstart="transferDrag.onTouchStart" @touchmove="transferDrag.onTouchMove" @touchend="transferDrag.onTouchEnd" style="touch-action: none; cursor: grab;">
           <div class="ks-sheet__handle"></div>
-          <h3 class="sheet-heading">
-            {{ transferPendingItems.length > 1
-              ? `${transferPendingItems.length} Artikel in anderen Markt verschieben`
-              : `„${transferPendingItems[0]?.name || 'Artikel'}“ verschieben` }}
-          </h3>
-          <p class="sheet-support">Wähle die Ziel-Einkaufsliste. Bereits dort vorhandene Artikel werden zusammengeführt.</p>
+          <div class="ks-sheet-header-row">
+            <div class="ks-sheet-header-titles">
+              <h3 class="ks-sheet-title">
+                {{ transferPendingItems.length > 1
+                  ? `${transferPendingItems.length} Artikel in anderen Markt verschieben`
+                  : `„${transferPendingItems[0]?.name || 'Artikel'}“ verschieben` }}
+              </h3>
+              <p class="ks-sheet-subtitle">Wähle die Ziel-Einkaufsliste. Bereits vorhandene Artikel werden zusammengeführt.</p>
+            </div>
+            <button type="button" class="ks-sheet-close-btn" @click="showTransferSheet = false" aria-label="Schließen">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+            </button>
+          </div>
         </div>
         <div v-if="otherAvailableLists.length === 0" class="transfer-empty-state">
           Noch keine weitere Einkaufsliste vorhanden. Erstelle zuerst eine zweite Liste im Dashboard.
@@ -2972,7 +3064,103 @@ onUnmounted(() => {
   padding-bottom: 160px; 
 }
 
-.list-title { margin: 0; font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list-topbar {
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.list-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.list-topbar-logo {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.list-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.list-title {
+  margin: 0;
+  font-size: clamp(16px, 4.5vw, 20px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.ks-sheet-header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.ks-sheet-header-titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.ks-sheet-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  color: #f8fafc;
+  line-height: 1.25;
+}
+
+.ks-sheet-subtitle {
+  margin: 3px 0 0;
+  font-size: 13px;
+  color: #cbd5e1;
+  line-height: 1.35;
+}
+
+.ks-sheet-close-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(30, 41, 59, 0.85);
+  color: #e2e8f0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.ks-sheet-close-btn:hover {
+  background: rgba(51, 65, 85, 0.95);
+  color: #ffffff;
+}
 
 .items-section { margin-bottom: 32px; }
 
@@ -3120,7 +3308,7 @@ onUnmounted(() => {
   display: flex; flex-direction: column;
   justify-content: center;
   align-items: center;
-  height: 38px;
+  min-height: 38px;
   width: 100%;
   margin: 4px 0 6px;
   position: relative;
@@ -3177,8 +3365,20 @@ onUnmounted(() => {
 }
 
 .completed-item-card {
-  min-height: 44px;
+  min-height: 48px;
   touch-action: manipulation;
+}
+
+.completed-delete-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+  margin: -6px -6px -6px 4px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
 }
 
 .list-view-layout.modal-open {
@@ -3187,13 +3387,23 @@ onUnmounted(() => {
 
 .item-regular-tags {
   font-size: 11px;
-  color: #94a3b8;
-  line-height: 1.2;
+  color: #cbd5e1;
+  line-height: 1.25;
   width: 100%;
   padding: 0 4px;
-  height: 14px;
+  min-height: 14px;
   display: block;
   text-align: center;
+}
+
+.tile-qty-btn {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
 }
 
 .item-regular-tags-text {
@@ -3269,73 +3479,74 @@ onUnmounted(() => {
 
 .bottom-action-buttons-cluster {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: 8px;
   width: 100%;
 }
 .bottom-action-buttons-cluster .add-item-main-btn {
-  flex: 1.25;
+  flex: 1.45;
   min-width: 0;
 }
 .bottom-action-buttons-cluster .barcode-trigger-btn {
-  flex: 1.1;
-  min-width: 0;
-  background: linear-gradient(135deg, #38bdf8 0%, #2563eb 100%);
-  color: #ffffff;
-  border: none;
-  box-shadow: 0 10px 25px -4px rgba(56, 189, 248, 0.4), 0 4px 12px rgba(0, 0, 0, 0.35);
-}
-.bottom-action-buttons-cluster .loyalty-trigger-btn {
   flex: 1;
   min-width: 0;
   background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+  color: #e2e8f0;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  box-shadow: 0 8px 20px -4px rgba(0, 0, 0, 0.5), 0 0 12px rgba(56, 189, 248, 0.16);
+}
+.bottom-action-buttons-cluster .barcode-trigger-btn svg {
+  color: #38bdf8;
+}
+.bottom-action-buttons-cluster .loyalty-trigger-btn {
+  flex: 0 0 clamp(68px, 19vw, 86px);
+  min-width: 68px;
+  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
   border: 1px solid rgba(245, 158, 11, 0.5);
-  box-shadow: 0 10px 25px -4px rgba(0, 0, 0, 0.6), 0 0 14px rgba(245, 158, 11, 0.2);
+  box-shadow: 0 8px 20px -4px rgba(0, 0, 0, 0.55), 0 0 14px rgba(245, 158, 11, 0.2);
   color: #f8fafc;
 }
 .bottom-action-buttons-cluster .loyalty-trigger-btn svg {
-  color: #f59e0b;
+  color: #fbbf24;
 }
 .bottom-action-buttons-cluster .loyalty-trigger-btn:hover {
-  border-color: #f59e0b;
+  border-color: #fbbf24;
   box-shadow: 0 10px 25px -4px rgba(0, 0, 0, 0.7), 0 0 18px rgba(245, 158, 11, 0.35);
 }
 
-.bottom-action-buttons-cluster .btn-text-short {
-  display: none;
+/* Option A: When loyalty card is present, primary button ~55-60%, right has two equal compact buttons */
+.bottom-action-buttons-cluster.has-loyalty-card .add-item-main-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 10px 14px;
+  font-size: 16px;
 }
-.bottom-action-buttons-cluster .btn-text-full {
-  display: inline;
-  white-space: nowrap;
+.bottom-action-buttons-cluster.has-loyalty-card .barcode-trigger-btn,
+.bottom-action-buttons-cluster.has-loyalty-card .loyalty-trigger-btn {
+  flex: 0 0 clamp(70px, 20vw, 88px);
+  min-width: 68px;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 4px;
+}
+.bottom-action-buttons-cluster.has-loyalty-card .btn-compact-label {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-@media (max-width: 440px) {
-  .bottom-action-buttons-cluster .btn-text-full {
-    display: none;
-  }
-  .bottom-action-buttons-cluster .btn-text-short {
-    display: inline;
-  }
-  .add-trigger-btn {
-    padding: 12px 10px;
-    font-size: 13px;
-    gap: 6px;
-  }
-  .add-trigger-btn svg {
-    width: 18px;
-    height: 18px;
-  }
+  white-space: nowrap;
 }
 
 .add-trigger-btn {
   display: flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 54px;
+  min-height: 56px;
   background: linear-gradient(135deg, #38bdf8 0%, #2563eb 100%);
   color: #ffffff;
   border: none; border-radius: 18px;
-  padding: 12px 16px; font-size: 14px; font-weight: 700;
+  padding: 12px 16px; font-size: 15px; font-weight: 700;
   cursor: pointer;
   box-shadow: 0 10px 25px -4px rgba(56, 189, 248, 0.4), 0 4px 12px rgba(0, 0, 0, 0.35);
   transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.2s ease;
@@ -3347,7 +3558,7 @@ onUnmounted(() => {
 .add-trigger-btn:active {
   transform: scale(0.98);
 }
-.add-trigger-btn svg { width: 20px; height: 20px; fill: currentColor; flex-shrink: 0; }
+.add-trigger-btn svg { width: 22px; height: 22px; fill: currentColor; flex-shrink: 0; }
 
 /* --- SINGLE-COLUMN ROW VIEW (ZEILENANSICHT) --- */
 .row-view-container {
@@ -3518,11 +3729,13 @@ onUnmounted(() => {
 }
 
 .row-qty-btn {
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  min-height: 38px;
+  border-radius: 9px;
   font-weight: 700;
-  font-size: 14px;
+  font-size: 16px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3793,8 +4006,41 @@ onUnmounted(() => {
   border-radius: 999px;
   flex-shrink: 0;
 }
-.sort-info { display: flex; align-items: center; gap: 12px; font-weight: 500; }
-.sort-actions { display: flex; gap: 4px; }
+.sort-info { display: flex; align-items: center; gap: 12px; font-weight: 500; flex: 1; min-width: 0; }
+.sort-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.sort-move-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.85);
+  color: #f8fafc;
+  font-size: 16px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+.sort-move-btn:hover:not(:disabled) {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: #38bdf8;
+}
+.sort-move-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+.drag-handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  cursor: grab;
+}
 .small-btn { width: 36px; height: 36px; }
 .small-btn:disabled { opacity: 0.2; pointer-events: none; }
 .full-width { width: 100%; }
@@ -3892,10 +4138,9 @@ onUnmounted(() => {
 }
 .settings-menu-desc {
   font-size: 12px;
-  color: #94a3b8;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  color: #cbd5e1;
+  line-height: 1.35;
+  white-space: normal;
 }
 .settings-menu-arrow {
   font-size: 22px;
@@ -4123,10 +4368,10 @@ onUnmounted(() => {
 
 .undo-snack-text {
   font-size: 13px;
-  color: #cbd5e1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  color: #e2e8f0;
+  line-height: 1.3;
+  white-space: normal;
+  word-break: break-word;
 }
 
 .undo-item-name {
@@ -4329,13 +4574,24 @@ onUnmounted(() => {
   box-shadow: 0 4px 16px rgba(245, 158, 11, 0.14);
 }
 
+.unavailable-badge-slot {
+  width: 100%;
+  display: flex;
+  justify-content: flex-end;
+  min-height: 20px;
+  margin-bottom: 4px;
+  position: relative;
+  z-index: 3;
+}
+
 .grid-card.is-unavailable .item-icon-container {
-  padding-top: 14px;
+  height: 44px;
+  margin-bottom: 2px;
 }
 
 .grid-card.is-unavailable .icon-svg :deep(svg) {
-  width: 50px;
-  height: 50px;
+  width: 42px;
+  height: 42px;
 }
 
 .row-item-card.is-unavailable {
@@ -4344,22 +4600,18 @@ onUnmounted(() => {
 }
 
 .unavailable-badge {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  z-index: 3;
-  font-size: 8.5px;
+  font-size: 9px;
   font-weight: 800;
-  line-height: 1.1;
+  line-height: 1.15;
   letter-spacing: 0.03em;
   text-transform: uppercase;
   padding: 2px 6px;
   border-radius: 9999px;
-  background: rgba(245, 158, 11, 0.22);
-  border: 1px solid rgba(251, 191, 36, 0.5);
-  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.24);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  color: #fde68a;
   pointer-events: none;
-  max-width: calc(100% - 12px);
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -4544,7 +4796,8 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 5px 10px;
+  min-height: 44px;
+  padding: 6px 12px;
   border-radius: 9999px;
   background: rgba(30, 41, 59, 0.78);
   border: 1px solid rgba(148, 163, 184, 0.25);

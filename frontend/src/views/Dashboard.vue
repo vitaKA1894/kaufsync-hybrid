@@ -11,6 +11,8 @@ import { syncTemplates } from '../services/templateService';
 import { syncSnapshotToNativeWidget } from '../services/widgetBridgeService';
 import { clearListNoteHistory } from '../utils/articleNoteHistory';
 import { clearListConsumptionData } from '../services/consumptionService';
+import { countActiveItems } from '../utils/itemTransfer';
+import { getAllCards } from '../services/loyaltyCardService';
 
 const router = useRouter();
 
@@ -270,6 +272,9 @@ const loadLists = async () => {
       localStorage.setItem('cachedLists', JSON.stringify(data));
     } catch (e) {}
     await saveLocalLists(data);
+    if (isOnline.value && token) {
+      getAllCards(token).catch(() => {});
+    }
     syncSnapshotToNativeWidget();
     setupWebSockets();
     checkPendingRecipeImport();
@@ -431,8 +436,7 @@ const getStoreIcon = (name) => {
 };
 
 const getActiveCount = (list) => {
-  if (!list || !list.items) return 0;
-  return list.items.filter(i => i.status === 'active').length;
+  return countActiveItems(list);
 };
 
 const handleImageError = (event) => {
@@ -615,9 +619,17 @@ onUnmounted(() => {
     <transition name="sheet-slide">
       <div v-if="showOptionsSheet" class="ks-sheet" :style="optionsDrag.sheetStyle" @click.stop>
         <div class="ks-sheet__handle" @touchstart="optionsDrag.onTouchStart" @touchmove="optionsDrag.onTouchMove" @touchend="optionsDrag.onTouchEnd"></div>
-        <div style="padding: 0 4px 16px; text-align: center;">
-          <h3 style="margin: 0; font-size: 18px; font-weight: 700; color: var(--ks-text);">{{ selectedListForOptions?.name }}</h3>
-          <p style="margin: 4px 0 0; font-size: 13px; color: #94a3b8;">Wähle eine Aktion für diese Liste</p>
+        <div class="modal-top-header" style="padding: 0 4px 16px;">
+          <div style="width: 44px; flex-shrink: 0;"></div>
+          <div class="modal-top-title-wrap" style="text-align: center;">
+            <h3 style="margin: 0; font-size: 19px; font-weight: 700; color: var(--ks-text);">{{ selectedListForOptions?.name }}</h3>
+            <p style="margin: 4px 0 0; font-size: 13px; color: #cbd5e1;">Wähle eine Aktion für diese Liste</p>
+          </div>
+          <button class="modal-close-icon-btn" @click="closeActionSheet" aria-label="Schließen">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+              <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+            </svg>
+          </button>
         </div>
 
         <div v-if="!isOnline" class="ks-offline-notice">
@@ -872,25 +884,28 @@ onUnmounted(() => {
 }
 .modern-modal-title {
   margin: 0;
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 700;
   color: #f8fafc;
 }
 .modern-modal-subtitle {
   margin: 2px 0 0;
-  font-size: 12px;
-  color: #94a3b8;
+  font-size: 13px;
+  color: #cbd5e1;
 }
 .modal-close-icon-btn {
-  background: transparent;
-  border: none;
-  color: #94a3b8;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #e2e8f0;
   cursor: pointer;
-  padding: 6px;
-  border-radius: 8px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   transition: all 0.15s ease;
 }
 .modal-close-icon-btn:hover {

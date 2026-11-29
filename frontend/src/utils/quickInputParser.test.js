@@ -10,7 +10,7 @@ globalThis.localStorage = {
   key: (i) => Array.from(store.keys())[i] ?? null
 };
 
-const { parseQuickInput } = await import('./quickInputParser.js');
+const { parseQuickInput, shouldShowQuickAddCard } = await import('./quickInputParser.js');
 const { saveCustomNote } = await import('./articleNoteHistory.js');
 
 console.log('Testing quickInputParser.js...');
@@ -94,5 +94,13 @@ assert.strictEqual(pEdge4.count_quantity, 1, '0x must clamp cleanly to minimum 1
 
 const pEdge5 = parseQuickInput('8x4 Deo');
 assert.strictEqual(pEdge5.count_quantity, 1, 'Product name 8x4 must NOT parse as multiplier 8');
+
+// 9. Incomplete multiplier/modifier guard (no article name -> never show empty Quick-Add preview card)
+for (const incomplete of ['2x', '3×', '2x ', '2x !', '500g']) {
+  const res = parseQuickInput(incomplete);
+  assert.strictEqual(res.has_modifiers, false, `"${incomplete}" must NOT set has_modifiers=true`);
+  assert.strictEqual(shouldShowQuickAddCard(res), false, `"${incomplete}" must NOT display Quick-Add card`);
+}
+assert.strictEqual(shouldShowQuickAddCard(p1), true);
 
 console.log('All quickInputParser tests PASSED!');

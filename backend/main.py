@@ -2202,7 +2202,7 @@ async def start_shopping(
             notif = models.Notification(
                 user_id=member.id,
                 title="🛒 Ich gehe einkaufen!",
-                body=f"{user_display} ist jetzt für '{db_list.name}' einkaufen. Brauchst du noch etwas?",
+                body=f"{user_display} ist jetzt für „{db_list.name}“ einkaufen. Brauchst du noch etwas?",
                 action_url=f"/list/{db_list.id}"
             )
             db.add(notif)
@@ -2235,7 +2235,7 @@ async def start_shopping(
             "user_id": current_user.id,
             "user_name": user_display,
             "title": "🛒 Ich gehe einkaufen!",
-            "body": f"{user_display} ist jetzt für '{db_list.name}' einkaufen. Brauchst du noch etwas?",
+            "body": f"{user_display} ist jetzt für „{db_list.name}“ einkaufen. Brauchst du noch etwas?",
             "url": f"/list/{db_list.id}"
         }
     })
@@ -2269,7 +2269,7 @@ async def finish_shopping(
             notif = models.Notification(
                 user_id=member.id,
                 title="✅ Einkauf abgeschlossen",
-                body=f"{user_display} hat den Einkauf für '{db_list.name}' beendet.",
+                body=f"{user_display} hat den Einkauf für „{db_list.name}“ beendet.",
                 action_url=f"/list/{db_list.id}"
             )
             db.add(notif)

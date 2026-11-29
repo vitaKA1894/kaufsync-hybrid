@@ -350,7 +350,7 @@ const handleSave = async () => {
 .tmpl-items-empty {
   padding: 20px 12px;
   text-align: center;
-  color: #94a3b8;
+  color: #cbd5e1;
   font-size: 13px;
 }
 
@@ -376,8 +376,8 @@ const handleSave = async () => {
 }
 
 .tmpl-edit-tags {
-  font-size: 11px;
-  color: #94a3b8;
+  font-size: 12px;
+  color: #cbd5e1;
 }
 
 .tmpl-edit-stepper {
@@ -387,9 +387,9 @@ const handleSave = async () => {
 }
 
 .tmpl-step-btn {
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
   border: 1px solid rgba(148, 163, 184, 0.25);
   background: rgba(15, 23, 42, 0.8);
   color: #e2e8f0;
@@ -408,10 +408,16 @@ const handleSave = async () => {
 .tmpl-remove-btn {
   background: transparent;
   border: none;
-  color: #94a3b8;
+  color: #cbd5e1;
   cursor: pointer;
-  padding: 4px 6px;
-  font-size: 14px;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  font-size: 16px;
+  flex-shrink: 0;
 }
 
 .tmpl-remove-btn:hover {

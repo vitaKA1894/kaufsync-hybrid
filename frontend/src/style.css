@@ -27,8 +27,8 @@
   --ks-border-strong: rgba(56, 189, 248, 0.3);
 
   --ks-text: #e7eaf0;
-  --ks-text-soft: #c2c7d0;
-  --ks-text-muted: #97a0ad;
+  --ks-text-soft: #d1d5db;
+  --ks-text-muted: #a8b3c4;
 
   --ks-success: #a6f0b3;
   --ks-success-bg: rgba(58, 91, 64, 0.9);
@@ -203,6 +203,9 @@ img {
   border: 1px solid var(--ks-border);
   font-size: 14px;
   line-height: 1.4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .ks-snackbar--error {

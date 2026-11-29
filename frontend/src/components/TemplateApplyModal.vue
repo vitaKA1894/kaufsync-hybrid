@@ -122,9 +122,14 @@ const handleApply = async () => {
               <h3 class="tmpl-apply-title">{{ template.name }}</h3>
               <p class="tmpl-apply-sub">Artikel prüfen &amp; übernehmen ({{ selectedCount }}/{{ templateItems.length }})</p>
             </div>
-            <div class="tmpl-toggle-pills">
-              <button type="button" class="tmpl-mini-pill" @click="selectAll">Alle</button>
-              <button type="button" class="tmpl-mini-pill" @click="selectNone">Keine</button>
+            <div class="tmpl-header-right">
+              <div class="tmpl-toggle-pills">
+                <button type="button" class="tmpl-mini-pill" @click="selectAll">Alle</button>
+                <button type="button" class="tmpl-mini-pill" @click="selectNone">Keine</button>
+              </div>
+              <button type="button" class="tmpl-apply-close-btn" @click="emit('close')" aria-label="Schließen">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+              </button>
             </div>
           </div>
         </div>
@@ -190,14 +195,14 @@ const handleApply = async () => {
         </div>
 
         <div class="tmpl-apply-footer">
-          <button type="button" class="ks-btn-pill-secondary flex-1" @click="emit('close')">Abbrechen</button>
+          <button type="button" class="ks-btn-pill-secondary flex-1 tmpl-footer-btn" @click="emit('close')">Abbrechen</button>
           <button
             type="button"
-            class="ks-btn-pill-primary flex-1"
+            class="ks-btn-pill-primary flex-1 tmpl-footer-btn"
             :disabled="isApplying || selectedCount === 0 || !targetListId"
             @click="handleApply"
           >
-            {{ isApplying ? 'Übernehme...' : `In Liste übernehmen (${selectedCount})` }}
+            {{ isApplying ? 'Übernehme...' : `Übernehmen (${selectedCount})` }}
           </button>
         </div>
       </div>
@@ -235,20 +240,32 @@ const handleApply = async () => {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
+}
+
+.tmpl-apply-title-group {
+  flex: 1;
+  min-width: 0;
 }
 
 .tmpl-apply-title {
   margin: 0;
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 800;
   color: #f8fafc;
 }
 
 .tmpl-apply-sub {
-  margin: 2px 0 0;
-  font-size: 12px;
-  color: #94a3b8;
+  margin: 3px 0 0;
+  font-size: 13px;
+  color: #cbd5e1;
+}
+
+.tmpl-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .tmpl-toggle-pills {
@@ -258,7 +275,8 @@ const handleApply = async () => {
 }
 
 .tmpl-mini-pill {
-  padding: 5px 10px;
+  padding: 6px 12px;
+  min-height: 36px;
   border-radius: 9999px;
   background: rgba(56, 189, 248, 0.14);
   border: 1px solid rgba(56, 189, 248, 0.35);
@@ -266,6 +284,20 @@ const handleApply = async () => {
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
+}
+
+.tmpl-apply-close-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
 }
 
 .tmpl-apply-error {
@@ -384,7 +416,7 @@ const handleApply = async () => {
 .tmpl-target-label {
   font-size: 12px;
   font-weight: 700;
-  color: #94a3b8;
+  color: #cbd5e1;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -405,7 +437,8 @@ const handleApply = async () => {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 8px 12px;
+  padding: 9px 14px;
+  min-height: 44px;
   border-radius: 9999px;
   background: rgba(30, 41, 59, 0.85);
   border: 1px solid rgba(148, 163, 184, 0.25);
@@ -432,6 +465,10 @@ const handleApply = async () => {
   display: flex;
   gap: 10px;
   margin-top: 4px;
+}
+
+.tmpl-footer-btn {
+  white-space: nowrap;
 }
 
 .flex-1 {

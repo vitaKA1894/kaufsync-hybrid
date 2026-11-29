@@ -314,15 +314,16 @@ const handleClose = () => {
 
 .modal-close-btn {
   background: rgba(255, 255, 255, 0.06);
-  border: none;
-  color: #94a3b8;
-  width: 32px;
-  height: 32px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #e2e8f0;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  flex-shrink: 0;
   transition: all 0.15s ease;
 }
 

@@ -5,6 +5,48 @@ import { maskCardCode, validateEan13 } from '../utils/barcodeValidation.js';
 
 export { maskCardCode, validateEan13 };
 
+const CARDS_SYNC_STORAGE_KEY = 'ks_loyalty_cards_cache_v1';
+
+function readSyncCardsCache() {
+  if (typeof localStorage === 'undefined') return {};
+  try {
+    const raw = localStorage.getItem(CARDS_SYNC_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return (parsed && typeof parsed === 'object') ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeSyncCardsCache(map) {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(CARDS_SYNC_STORAGE_KEY, JSON.stringify(map || {}));
+  } catch {}
+}
+
+function setCachedCardSync(listId, card) {
+  if (!listId) return;
+  const map = readSyncCardsCache();
+  if (card) {
+    map[listId] = card;
+  } else {
+    delete map[listId];
+  }
+  writeSyncCardsCache(map);
+}
+
+/**
+ * Synchronous 0-ms loyalty card lookup from localStorage cache so frame 1 renders
+ * the 3-button bottom bar immediately without layout flash.
+ */
+export function getCachedCardForListSync(listId) {
+  if (!listId) return null;
+  const map = readSyncCardsCache();
+  return map[listId] || null;
+}
+
 /**
  * Service for offline-first loyalty cards (1:1 per user & list).
  */
@@ -34,11 +76,44 @@ export async function getCardForList(listId) {
   if (!listId) return null;
   try {
     const card = await db.loyaltyCards.where('list_id').equals(listId).first();
-    return card || null;
+    if (card) {
+      setCachedCardSync(listId, card);
+    }
+    return card || getCachedCardForListSync(listId) || null;
   } catch (err) {
     console.warn('Error reading loyalty card from Dexie:', err);
-    return null;
+    return getCachedCardForListSync(listId);
   }
+}
+
+/**
+ * Hydrates a list's loyalty card from local cache and synchronizes from backend when online.
+ */
+export async function syncCardForList(listId, token) {
+  if (!listId) return null;
+  const localCard = await getCardForList(listId);
+  if (!isOnline.value || !token) return localCard;
+
+  try {
+    const res = await fetch(apiUrl(`/api/lists/${listId}/loyalty-card`), {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (res.ok) {
+      const serverCard = await res.json();
+      if (serverCard && serverCard.code_value) {
+        await db.loyaltyCards.put(serverCard);
+        setCachedCardSync(listId, serverCard);
+        return serverCard;
+      } else {
+        await db.loyaltyCards.where('list_id').equals(listId).delete();
+        setCachedCardSync(listId, null);
+        return null;
+      }
+    }
+  } catch (err) {
+    console.warn('Background sync for list loyalty card failed:', err);
+  }
+  return localCard;
 }
 
 /**
@@ -59,13 +134,18 @@ export async function getAllCards(token) {
       });
       if (res.ok) {
         const serverCards = await res.json();
-        // Update Dexie
+        // Update Dexie and sync cache
         await db.transaction('rw', db.loyaltyCards, async () => {
           await db.loyaltyCards.clear();
           for (const c of serverCards) {
             await db.loyaltyCards.put(c);
           }
         });
+        const nextMap = {};
+        for (const c of serverCards) {
+          if (c && c.list_id) nextMap[c.list_id] = c;
+        }
+        writeSyncCardsCache(nextMap);
         return serverCards;
       }
     } catch (netErr) {
@@ -119,8 +199,9 @@ export async function saveCard(listId, codeValue, codeFormat, token) {
     };
   }
 
-  // Put in Dexie
+  // Put in Dexie and sync cache
   await db.loyaltyCards.put(savedCard);
+  setCachedCardSync(listId, savedCard);
   return savedCard;
 }
 
@@ -141,6 +222,7 @@ export async function deleteCard(listId, token) {
     }
   }
 
-  // Delete from Dexie
+  // Delete from Dexie and sync cache
   await db.loyaltyCards.where('list_id').equals(listId).delete();
+  setCachedCardSync(listId, null);
 }

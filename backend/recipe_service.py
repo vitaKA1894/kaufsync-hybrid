@@ -110,6 +110,42 @@ KNOWN_UNITS = {
 }
 
 CONTAINER_CANONICAL = {'Dose', 'Glas', 'Becher', 'Pck.', 'Flasche', 'Schale', 'Tube', 'Netz', 'Bund'}
+COUNTABLE_SHOPPING_UNITS = {
+    'Stk', 'Becher', 'Dose', 'Glas', 'Flasche', 'Pck.', 'Bund', 'Kopf', 'Rolle', 'Netz', 'Schale', 'Kasten'
+}
+
+PLURAL_UNIT_FORMS = {
+    'Scheibe': 'Scheiben',
+    'Dose': 'Dosen',
+    'Flasche': 'Flaschen',
+    'Zehe': 'Zehen',
+    'Stange': 'Stangen',
+    'Schale': 'Schalen',
+    'Rolle': 'Rollen',
+    'Knolle': 'Knollen',
+    'Tube': 'Tuben',
+    'Kugel': 'Kugeln',
+    'Wurzel': 'Wurzeln',
+    'Blatt': 'Blätter',
+    'Glas': 'Gläser',
+    'Kopf': 'Köpfe',
+    'Kasten': 'Kästen',
+    'Zweig': 'Zweige',
+    'Prise': 'Prisen',
+    'Tasse': 'Tassen',
+    'Netz': 'Netze',
+}
+
+BARE_NUMERIC_RE = re.compile(r'^\d+(?:[.,]\d+)?$')
+PLURAL_MARKER_PAREN_RE = re.compile(r'([A-Za-zÄÖÜäöüß]+)\((n|en|e|s|es|er)\)', re.IGNORECASE)
+PLURAL_MARKER_SLASH_RE = re.compile(r'([A-Za-zÄÖÜäöüß]+)\/(n|en|e|s|es|er)(?=\s|$|[,.;:])', re.IGNORECASE)
+PLURAL_MARKER_LOOSE_RE = re.compile(r'(?:\s*\((?:n|en|e|s|es|er)\)|\s+\/(?:n|en|e|s|es|er))(?=\s|$|[,.;:])', re.IGNORECASE)
+
+def strip_plural_markers(text: str) -> str:
+    s = PLURAL_MARKER_PAREN_RE.sub(r'\1\2', text or '')
+    s = PLURAL_MARKER_SLASH_RE.sub(r'\1\2', s)
+    s = PLURAL_MARKER_LOOSE_RE.sub('', s)
+    return re.sub(r'\s+', ' ', s).strip()
 
 UNIT_CONVERSIONS = {
     'g': ('weight', 1.0),
@@ -229,12 +265,51 @@ def format_german_quantity(qty: Optional[float], unit: Optional[str]) -> str:
 
     if not unit or unit == 'Stk':
         return q_str
-    return f"{q_str} {unit}".strip()
+    display_unit = PLURAL_UNIT_FORMS.get(unit, unit) if qty != 1 else unit
+    return f"{q_str} {display_unit}".strip()
+
+def compute_shopping_allocation(
+    recipe_qty: Optional[float],
+    recipe_unit: Optional[str],
+    notes: Optional[List[str]] = None
+) -> Dict[str, Any]:
+    unit = recipe_unit or 'Stk'
+    clean_notes = [
+        n.strip() for n in (notes or [])
+        if n and str(n).strip()
+        and not BARE_NUMERIC_RE.match(str(n).strip())
+        and not re.match(r'^(?:n|s|e|en|es|er)$', str(n).strip(), re.IGNORECASE)
+    ]
+
+    if unit in COUNTABLE_SHOPPING_UNITS:
+        if recipe_qty is None:
+            pkg_qty = 1
+        elif recipe_qty < 0.75:
+            pkg_qty = 1
+        else:
+            pkg_qty = max(1, int(round(recipe_qty)))
+        shopping_unit = unit
+        if unit == 'Stk':
+            measure_pill = f"{format_german_quantity(recipe_qty, None)} Stk" if (recipe_qty is not None and recipe_qty < 1) else None
+        else:
+            measure_pill = format_german_quantity(recipe_qty, unit) if (recipe_qty is not None and recipe_qty < 1) else None
+    else:
+        pkg_qty = 1
+        shopping_unit = 'Stk'
+        formatted = format_german_quantity(recipe_qty, unit)
+        measure_pill = formatted if (formatted and not BARE_NUMERIC_RE.match(formatted)) else None
+
+    return {
+        'package_count_quantity': pkg_qty,
+        'shopping_unit': shopping_unit,
+        'recipe_measure_pill': measure_pill,
+        'clean_notes': clean_notes,
+    }
 
 # --- INGREDIENT LINE PARSER ---
 def parse_ingredient_line(line: str) -> Dict[str, Any]:
     raw_original = line.strip()
-    text = raw_original
+    text = strip_plural_markers(raw_original)
 
     # Normalize unicode fraction characters with space
     for uchar, val in UNICODE_FRACTIONS.items():
@@ -326,7 +401,13 @@ def _finish_parsed_item(raw: str, name: str, qty: Optional[float], unit: str, co
     # Extract parenthetical notes e.g. "(Loin Ribs)"
     p_matches = re.findall(r'\((.*?)\)', name)
     for p in p_matches:
-        notes.append(p.strip())
+        p_clean = p.strip()
+        if (
+            p_clean
+            and not re.match(r'^(?:n|s|e|en|es|er)$', p_clean, re.IGNORECASE)
+            and not BARE_NUMERIC_RE.match(p_clean)
+        ):
+            notes.append(p_clean)
     name = re.sub(r'\(.*?\)', '', name).strip()
 
     # Extract comma specification/notes e.g. "Paprikapulver, edelsüß"
@@ -634,33 +715,48 @@ def merge_duplicate_ingredients(ingredients: List[Dict[str, Any]]) -> List[Dict[
 
         if match_idx >= 0:
             existing = merged_list[match_idx]
-            new_qty, new_unit = merge_quantities_and_units(
-                existing.get('quantity'), existing.get('unit'),
-                item.get('quantity'), item.get('unit')
-            )
-            existing['quantity'] = new_qty
+            ex_r_qty = existing.get('recipe_quantity') if existing.get('recipe_quantity') is not None else existing.get('quantity')
+            ex_r_unit = existing.get('recipe_unit') or existing.get('unit')
+            it_r_qty = item.get('recipe_quantity') if item.get('recipe_quantity') is not None else item.get('quantity')
+            it_r_unit = item.get('recipe_unit') or item.get('unit')
+
+            new_qty, new_unit = merge_quantities_and_units(ex_r_qty, ex_r_unit, it_r_qty, it_r_unit)
+            existing['recipe_quantity'] = new_qty
+            existing['recipe_unit'] = new_unit
             existing['base_quantity'] = new_qty
             existing['unit'] = new_unit
             existing['display_quantity'] = format_german_quantity(new_qty, new_unit)
             existing['display_amount'] = existing['display_quantity']
             existing['was_merged'] = True
             existing['original_lines'].extend(item.get('original_lines', [item.get('raw', '')]))
-            existing['raw'] = ' + '.join([f'"{line}"' for line in existing['original_lines']])
+            existing['raw'] = ' + '.join([f'„{line}“' for line in existing['original_lines']])
 
             # Specifications
             if not existing.get('specification') and item.get('specification'):
                 existing['specification'] = item.get('specification')
 
-            # Re-evaluate staple
+            # Re-evaluate staple using merged recipe quantity
             existing['is_pantry_staple'] = is_pantry_staple(
-                existing['name'], existing['raw'], existing['quantity'], existing['unit']
+                existing['name'], existing['raw'], new_qty, new_unit
             )
             existing['is_staple'] = existing['is_pantry_staple']
             existing['selected'] = not existing['is_pantry_staple']
 
-            # Update tags
-            if existing['display_quantity']:
-                existing['tags'] = [existing['display_quantity']]
+            # Recompute shopping allocation (stepper vs pill)
+            alloc = compute_shopping_allocation(new_qty, new_unit, existing.get('notes'))
+            existing['package_count_quantity'] = alloc['package_count_quantity']
+            existing['quantity'] = float(alloc['package_count_quantity'])
+            existing['recipe_measure_pill'] = alloc['recipe_measure_pill']
+
+            new_tags = []
+            if alloc['recipe_measure_pill']:
+                new_tags.append(alloc['recipe_measure_pill'])
+            elif new_unit in COUNTABLE_SHOPPING_UNITS and new_unit != 'Stk':
+                new_tags.append(new_unit)
+            for n in alloc['clean_notes']:
+                if n not in new_tags and n != existing.get('specification'):
+                    new_tags.append(n)
+            existing['tags'] = new_tags
         else:
             merged_list.append(item)
 
@@ -1066,23 +1162,27 @@ def process_ingredient_lines(
         selected_by_default = not staple_flag
 
         display_qty = format_german_quantity(qty, unit)
+        alloc = compute_shopping_allocation(qty, unit, item_data.get('notes'))
 
         item_tags = []
-        if display_qty:
-            item_tags.append(display_qty)
-        if item_data.get('notes'):
-            for n in item_data['notes']:
-                if n not in item_tags and n != spec:
-                    item_tags.append(n)
+        if alloc['recipe_measure_pill']:
+            item_tags.append(alloc['recipe_measure_pill'])
+        elif unit in COUNTABLE_SHOPPING_UNITS and unit != 'Stk' and qty is not None:
+            item_tags.append(unit)
+        for n in alloc['clean_notes']:
+            if n not in item_tags and n != spec:
+                item_tags.append(n)
 
         parsed_ingredients.append({
             'id': str(uuid.uuid4()),
             'name': item_name,
-            'quantity': qty,
+            'quantity': float(alloc['package_count_quantity']),
+            'package_count_quantity': alloc['package_count_quantity'],
             'base_quantity': qty,
             'unit': unit,
             'display_quantity': display_qty,
             'display_amount': display_qty,
+            'recipe_measure_pill': alloc['recipe_measure_pill'],
             'specification': spec,
             'category': category,
             'icon': icon,
@@ -1097,6 +1197,7 @@ def process_ingredient_lines(
             'original_name': item_data['name'],
             'recipe_quantity': qty,
             'recipe_unit': unit,
+            'notes': alloc['clean_notes'],
             'tags': item_tags,
             'matched': is_matched
         })

@@ -374,13 +374,17 @@ export function parseQuickInput(rawInput, listId = '') {
     }
   }
 
+  const hasArticleName = remainingCore.length > 0 && /[A-Za-zÄÖÜäöüß]/.test(remainingCore);
+
   const hasModifiers = Boolean(
-    hasExplicitCount ||
-    countQuantity > 1 ||
-    packageSizePill ||
-    detectedVariantPills.length > 0 ||
-    detectedCustomPills.length > 0 ||
-    detectedMeta.length > 0
+    hasArticleName && (
+      hasExplicitCount ||
+      countQuantity > 1 ||
+      packageSizePill ||
+      detectedVariantPills.length > 0 ||
+      detectedCustomPills.length > 0 ||
+      detectedMeta.length > 0
+    )
   );
 
   return {
@@ -388,10 +392,10 @@ export function parseQuickInput(rawInput, listId = '') {
     has_modifiers: hasModifiers,
     count_quantity: countQuantity,
     package_size_pill: packageSizePill,
-    core_query: remainingCore || resolved.name || trimmed,
+    core_query: hasArticleName ? (remainingCore || resolved.name || '') : '',
     resolved_source: resolved.source,
     matched_taxonomy_id: resolved.taxonomyId,
-    matched_name: resolved.name || remainingCore || trimmed,
+    matched_name: hasArticleName ? (resolved.name || remainingCore || '') : '',
     matched_category: resolved.category || 'Sonstiges',
     matched_icon: resolved.icon || null,
     default_unit: resolved.defaultUnit || 'Stk',
@@ -400,4 +404,15 @@ export function parseQuickInput(rawInput, listId = '') {
     detected_custom_pills: detectedCustomPills,
     detected_meta_tags: detectedMeta
   };
+}
+
+/**
+ * Guards Quick-Add preview activation so modifier-only inputs (e.g. "2x", "3×")
+ * never render an empty Quick-Add preview card.
+ */
+export function shouldShowQuickAddCard(parsed) {
+  if (!parsed || !parsed.has_modifiers) return false;
+  const core = String(parsed.core_query || '').trim();
+  const matched = String(parsed.matched_name || '').trim();
+  return core.length > 0 && matched.length > 0 && /[A-Za-zÄÖÜäöüß]/.test(core);
 }

@@ -408,7 +408,7 @@ const openCardModal = (list) => {
 const handleCardSaved = (savedCard) => {
   if (selectedCardList.value && savedCard) {
     loyaltyCardsMap.value[selectedCardList.value.id] = savedCard;
-    successMessage.value = `Bonuskarte für '${selectedCardList.value.name}' gespeichert! 💳`;
+    successMessage.value = `Bonuskarte für „${selectedCardList.value.name}“ gespeichert! 💳`;
     setTimeout(() => {
       if (successMessage.value && successMessage.value.includes('Bonuskarte')) successMessage.value = '';
     }, 3000);
@@ -430,7 +430,7 @@ const executeDeleteCard = async () => {
     delete loyaltyCardsMap.value[list.id];
     showDeleteCardConfirm.value = false;
     cardToDeleteList.value = null;
-    successMessage.value = `Bonuskarte für '${list.name}' entfernt.`;
+    successMessage.value = `Bonuskarte für „${list.name}“ entfernt.`;
     setTimeout(() => { if (successMessage.value && successMessage.value.includes('Bonuskarte')) successMessage.value = ''; }, 3000);
   } catch (err) {
     errorMessage.value = err.message || 'Fehler beim Löschen der Bonuskarte.';

@@ -374,16 +374,16 @@ const handleResetAll = async () => {
   align-items: center;
   gap: 4px;
   font-size: 11px;
-  color: #94a3b8;
+  color: #cbd5e1;
   background: rgba(51, 65, 85, 0.6);
-  padding: 1px 7px;
+  padding: 2px 8px;
   border-radius: 9999px;
 }
 
 .learned-delete-btn {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
   border: 1px solid rgba(239, 68, 68, 0.25);
   background: rgba(239, 68, 68, 0.1);
   color: #f87171;
