@@ -192,6 +192,7 @@ class PublicListResponse(BaseModel):
     id: str
     name: str
     icon_name: Optional[str] = None
+    category_order: Optional[str] = None
     created_at: datetime
     items: List[PublicItemResponse] = []
 

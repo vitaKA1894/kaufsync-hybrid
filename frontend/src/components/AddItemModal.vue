@@ -2039,7 +2039,7 @@ watch(() => props.editItem, (newVal) => {
                     @click="confirmAddItem"
                   >
                     <div class="search-result-icon search-result-icon--custom">
-                      <UiIcon name="ui-plus" :size="18" color="#38bdf8" />
+                      <UiIcon name="ui-plus" :size="20" color="#38bdf8" />
                     </div>
                     <div class="search-result-info">
                       <span class="search-result-name">„{{ query.trim() }}“ neu hinzufügen</span>
@@ -2047,7 +2047,7 @@ watch(() => props.editItem, (newVal) => {
                     </div>
                     <div class="search-result-right">
                       <span class="search-result-plus">
-                        <UiIcon name="ui-plus" :size="16" color="#38bdf8" />
+                        <UiIcon name="ui-plus" :size="17" color="#38bdf8" />
                       </span>
                     </div>
                   </button>
@@ -2062,7 +2062,7 @@ watch(() => props.editItem, (newVal) => {
                     @click="selectAddSuggestion(item)"
                   >
                     <div class="search-result-icon" :style="{ color: getCategoryDef(item.category).color }">
-                      <CategoryIcon :name="item.name" :category="item.category" size="28" />
+                      <CategoryIcon :name="item.name" :category="item.category" size="30" />
                     </div>
                     <div class="search-result-info">
                       <span class="search-result-name" v-html="highlightText(item.name, query)"></span>
@@ -2071,7 +2071,7 @@ watch(() => props.editItem, (newVal) => {
                     <div class="search-result-right">
                       <span v-if="getOpenItemQuantity(item) > 0" class="search-result-count">{{ getOpenItemQuantity(item) }}×</span>
                       <span class="search-result-plus">
-                        <UiIcon name="ui-plus" :size="16" color="#38bdf8" />
+                        <UiIcon name="ui-plus" :size="17" color="#38bdf8" />
                       </span>
                     </div>
                   </button>
@@ -3894,6 +3894,7 @@ watch(() => props.editItem, (newVal) => {
   flex-direction: column;
   gap: 12px;
   padding-right: 2px;
+  padding-bottom: 12px;
 }
 
 .streamlined-header-row {
@@ -4222,12 +4223,12 @@ watch(() => props.editItem, (newVal) => {
   }
 }
 
-/* Style B: 48 px Single-Column Search Results & Mode 2 Instant Mini-Editor */
+/* Style B: 56 px Single-Column Search Results & Mode 2 Instant Mini-Editor */
 .add-suggestions-wrap--list {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: min(44vh, 300px);
+  max-height: min(48vh, 336px);
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
 }
@@ -4246,7 +4247,7 @@ watch(() => props.editItem, (newVal) => {
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 48px;
+  min-height: 56px;
   padding: 8px 12px;
   background: transparent;
   border: none;
@@ -4270,9 +4271,9 @@ watch(() => props.editItem, (newVal) => {
 }
 
 .search-result-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
   background: rgba(30, 41, 59, 0.9);
   display: flex;
   align-items: center;
@@ -4290,11 +4291,11 @@ watch(() => props.editItem, (newVal) => {
   flex-direction: column;
   min-width: 0;
   flex: 1;
-  gap: 1px;
+  gap: 2px;
 }
 
 .search-result-name {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   color: #f8fafc;
   white-space: nowrap;
@@ -4303,7 +4304,7 @@ watch(() => props.editItem, (newVal) => {
 }
 
 .search-result-cat {
-  font-size: 11px;
+  font-size: 12px;
   color: #94a3b8;
   white-space: nowrap;
   overflow: hidden;
@@ -4313,7 +4314,7 @@ watch(() => props.editItem, (newVal) => {
 .search-result-right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   flex-shrink: 0;
 }
 
@@ -4322,13 +4323,13 @@ watch(() => props.editItem, (newVal) => {
   font-weight: 700;
   color: #38bdf8;
   background: rgba(56, 189, 248, 0.16);
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: 9999px;
 }
 
 .search-result-plus {
-  width: 28px;
-  height: 28px;
+  width: 34px;
+  height: 34px;
   border-radius: 9999px;
   background: rgba(56, 189, 248, 0.14);
   display: inline-flex;
@@ -4486,7 +4487,15 @@ watch(() => props.editItem, (newVal) => {
 }
 
 .modal-footer-single-btn {
-  padding-top: 10px;
+  padding: 4px 0 0;
   flex-shrink: 0;
+}
+
+.modal-footer-single-btn .ks-btn-pill-primary.full-width {
+  height: 40px;
+  min-height: 40px;
+  padding: 0 16px;
+  font-size: 14px;
+  border-radius: 12px;
 }
 </style>

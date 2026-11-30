@@ -2204,15 +2204,6 @@ onUnmounted(() => {
         <h1 class="list-title">{{ currentList ? currentList.name : 'Laden...' }}</h1>
       </div>
       <div class="list-topbar-right">
-        <button
-          v-if="showPriceHeaderPill"
-          type="button"
-          class="ks-price-pill"
-          @click.stop="showCostBreakdown = true"
-          aria-label="Geschätzten Warenwert und Aufschlüsselung öffnen"
-        >
-          {{ checkoutSummary.pillLabel }}
-        </button>
         <SyncStatusBadge />
         <button class="ks-icon-btn" @click.stop="showSettingsSheet = !showSettingsSheet" aria-label="Listen-Optionen">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
@@ -2645,6 +2636,18 @@ onUnmounted(() => {
 
     <!-- GRUPPIERTE AKTIVE ARTIKEL -->
     <div class="list-scroll-area">
+      <div v-if="totalOpenCount > 0" class="list-scroll-summary-row">
+        <span class="list-summary-count">{{ totalOpenCount }} Artikel offen</span>
+        <button
+          v-if="isPriceEstimateEnabled() && checkoutSummary.hasAnyPriced && checkoutSummary.totalEur > 0"
+          type="button"
+          class="list-summary-cost-btn"
+          @click.stop="showCostBreakdown = true"
+          aria-label="Geschätzten Warenwert und Aufschlüsselung öffnen"
+        >
+          Geschätzt {{ checkoutSummary.pillLabel }}
+        </button>
+      </div>
       <template v-if="groupedActiveItems.length > 0">
         <!-- 1. KACHELANSICHT -->
         <template v-if="viewMode === 'tiles'">
@@ -3326,6 +3329,52 @@ onUnmounted(() => {
 .list-topbar {
   justify-content: space-between;
   gap: 8px;
+  border-bottom: none;
+  box-shadow: none;
+  background: linear-gradient(180deg, rgba(10, 15, 26, 0.98) 0%, rgba(10, 15, 26, 0.92) 100%);
+  margin-bottom: 10px;
+}
+
+.list-topbar::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -22px;
+  height: 22px;
+  background: linear-gradient(180deg, rgba(10, 15, 26, 0.92) 0%, rgba(10, 15, 26, 0.45) 55%, rgba(10, 15, 26, 0) 100%);
+  pointer-events: none;
+}
+
+.list-scroll-summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 2px 14px;
+  font-size: 13px;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+}
+
+.list-summary-count {
+  font-weight: 500;
+  color: #94a3b8;
+}
+
+.list-summary-cost-btn {
+  background: transparent;
+  border: none;
+  padding: 2px 0;
+  color: #cbd5e1;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.list-summary-cost-btn:active {
+  color: #38bdf8;
 }
 
 .list-topbar-left {

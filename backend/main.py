@@ -1541,6 +1541,7 @@ def get_public_list(
         "id": db_list.id,
         "name": db_list.name,
         "icon_name": db_list.icon_name,
+        "category_order": db_list.category_order,
         "created_at": db_list.created_at,
         "items": active_items
     }
