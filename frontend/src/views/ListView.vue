@@ -2561,13 +2561,13 @@ onUnmounted(() => {
 
     <!-- SORTIER SHEET -->
     <transition name="sheet-slide">
-      <div v-if="showSortSheet" class="ks-sheet" :style="sortDrag.sheetStyle" @click.stop>
-        <div class="ks-sheet-drag-header" @touchstart="sortDrag.onTouchStart" @touchmove="sortDrag.onTouchMove" @touchend="sortDrag.onTouchEnd" style="touch-action: none; cursor: grab; padding-bottom: 4px;">
+      <div v-if="showSortSheet" class="ks-sheet ks-sheet--sort" :style="sortDrag.sheetStyle" @click.stop>
+        <div class="ks-sheet-drag-header ks-sheet--sort-header" @touchstart="sortDrag.onTouchStart" @touchmove="sortDrag.onTouchMove" @touchend="sortDrag.onTouchEnd" style="touch-action: none; cursor: grab;">
           <div class="ks-sheet__handle"></div>
           <div class="ks-sheet-header-row">
             <div class="ks-sheet-header-titles">
-              <h3 class="ks-sheet-title">Laufweg im Supermarkt</h3>
-              <p class="ks-sheet-subtitle">Sortiere die Kategorien für deinen Weg durch den Markt</p>
+              <h3 class="ks-sheet-title">Laufweg anpassen</h3>
+              <p class="ks-sheet-subtitle">{{ currentList?.name || 'Sortiere die Kategorien für deinen Weg durch den Markt' }}</p>
             </div>
             <button type="button" class="ks-sheet-close-btn" @click="showSortSheet = false" aria-label="Schließen">
               <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
@@ -2575,7 +2575,7 @@ onUnmounted(() => {
           </div>
         </div>
         
-        <div class="sort-list" ref="sortListRef">
+        <div class="sort-list sort-list--scrollable" ref="sortListRef">
           <div
             v-for="(catName, index) in categoryOrder"
             :key="catName"
@@ -2620,10 +2620,12 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <button class="ks-btn-pill-primary full-width" style="width: 100%; margin-top: 16px;" @click="showSortSheet = false">Fertig</button>
-        <button v-if="isCustomOrder" class="ks-btn-pill-secondary full-width" style="width: 100%; margin-top: 10px; color: #fca5a5;" @click="resetCategoryOrder">
-          Auf Markt-Standard zurücksetzen
-        </button>
+        <div class="sort-sheet-footer">
+          <button class="ks-btn-pill-primary full-width" style="width: 100%;" @click="showSortSheet = false">Fertig</button>
+          <button v-if="isCustomOrder" class="ks-btn-pill-secondary full-width" style="width: 100%; margin-top: 10px; color: #fca5a5;" @click="resetCategoryOrder">
+            Auf Markt-Standard zurücksetzen
+          </button>
+        </div>
       </div>
     </transition>
 
@@ -2700,10 +2702,14 @@ onUnmounted(() => {
               >
                 → Markt
               </button>
-              <div v-else class="quantity-controls flex items-center justify-between w-full mt-auto bg-slate-900 rounded-lg p-1" @click.stop>
-                <button @click.stop="updateItemQuantity(item, -1)" class="tile-qty-btn bg-slate-800 text-slate-200 font-bold flex items-center justify-center active:scale-90 transition-transform" aria-label="Menge verringern">-</button>
-                <span class="qty-val" :style="{ color: group.def.color }" style="font-weight: bold;">{{ formatQuantity(item) }}</span>
-                <button @click.stop="updateItemQuantity(item, 1)" class="tile-qty-btn font-bold text-slate-950 flex items-center justify-center active:scale-90 transition-transform" :style="{ backgroundColor: group.def.color }" aria-label="Menge erhöhen">+</button>
+              <div v-else class="grid-unified-pill" @click.stop @mousedown.stop @touchstart.stop>
+                <button type="button" @click.stop="updateItemQuantity(item, -1)" class="grid-pill-btn grid-pill-btn--minus" aria-label="Menge verringern">
+                  <UiIcon name="ui-minus" :size="13" color="#e2e8f0" />
+                </button>
+                <span class="grid-pill-qty">{{ formatQuantity(item) }}</span>
+                <button type="button" @click.stop="updateItemQuantity(item, 1)" class="grid-pill-btn grid-pill-btn--plus" :style="{ backgroundColor: group.def.color }" aria-label="Menge erhöhen">
+                  <UiIcon name="ui-plus" :size="13" color="#0f172a" />
+                </button>
               </div>
               </div>
             </transition-group>
@@ -2759,10 +2765,14 @@ onUnmounted(() => {
               >
                 → Markt
               </button>
-              <div v-else class="quantity-controls flex items-center justify-between w-full mt-auto bg-slate-900 rounded-lg p-1" @click.stop>
-                <button @click.stop="updateItemQuantity(item, -1)" class="tile-qty-btn bg-slate-800 text-slate-200 font-bold flex items-center justify-center active:scale-90 transition-transform" aria-label="Menge verringern">-</button>
-                <span class="qty-val" :style="{ color: item._groupDef.color }" style="font-weight: bold;">{{ formatQuantity(item) }}</span>
-                <button @click.stop="updateItemQuantity(item, 1)" class="tile-qty-btn font-bold text-slate-950 flex items-center justify-center active:scale-90 transition-transform" :style="{ backgroundColor: item._groupDef.color }" aria-label="Menge erhöhen">+</button>
+              <div v-else class="grid-unified-pill" @click.stop @mousedown.stop @touchstart.stop>
+                <button type="button" @click.stop="updateItemQuantity(item, -1)" class="grid-pill-btn grid-pill-btn--minus" aria-label="Menge verringern">
+                  <UiIcon name="ui-minus" :size="13" color="#e2e8f0" />
+                </button>
+                <span class="grid-pill-qty">{{ formatQuantity(item) }}</span>
+                <button type="button" @click.stop="updateItemQuantity(item, 1)" class="grid-pill-btn grid-pill-btn--plus" :style="{ backgroundColor: item._groupDef.color }" aria-label="Menge erhöhen">
+                  <UiIcon name="ui-plus" :size="13" color="#0f172a" />
+                </button>
               </div>
             </div>
           </transition-group>
@@ -3238,7 +3248,9 @@ onUnmounted(() => {
                 class="floating-menu-row"
                 @click="moveItemFromContextMenu(tList)"
               >
-                <UiIcon name="ui-markt" :size="18" color="#ffffff" />
+                <span class="floating-market-logo-wrap">
+                  <StoreLogo :name="tList.name" :size="24" />
+                </span>
                 <span class="floating-menu-label">{{ tList.name }}</span>
                 <span class="floating-menu-count">{{ getListOpenCountForPicker(tList) }}</span>
               </button>
@@ -3641,6 +3653,59 @@ onUnmounted(() => {
   min-height: 14px;
   display: block;
   text-align: center;
+}
+
+/* Unified Pill Grid Stepper (Variant 1) */
+.grid-unified-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: auto;
+  padding: 3px;
+  border-radius: 9999px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.grid-pill-btn {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  border-radius: 9999px;
+  border: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+
+.grid-pill-btn:active {
+  transform: scale(0.9);
+}
+
+.grid-pill-btn--minus {
+  background: rgba(30, 41, 59, 0.95);
+}
+
+.grid-pill-btn--plus {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+}
+
+.grid-pill-qty {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: #f8fafc;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  padding: 0 2px;
 }
 
 .tile-qty-btn {
@@ -4229,8 +4294,33 @@ onUnmounted(() => {
 .tag-pill-icon { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; box-shadow: 0 2px 4px rgba(0,0,0,0.2); margin-right: 4px; }
 
 /* Sort List */
+.ks-sheet--sort {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - env(safe-area-inset-top, 16px) - 16px) !important;
+  padding-top: max(12px, env(safe-area-inset-top, 0px)) !important;
+  padding-bottom: max(16px, env(safe-area-inset-bottom, 0px)) !important;
+  overflow: hidden !important;
+}
+.ks-sheet--sort-header {
+  flex-shrink: 0;
+  padding-bottom: 8px;
+}
 .sort-list {
   display: flex; flex-direction: column; gap: 8px;
+}
+.sort-list--scrollable {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding-right: 2px;
+}
+.sort-sheet-footer {
+  flex-shrink: 0;
+  padding-top: 12px;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
 }
 .sort-item {
   display: flex; align-items: center; justify-content: space-between;
@@ -4238,9 +4328,16 @@ onUnmounted(() => {
   background: rgba(30, 41, 59, 0.75);
   border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  cursor: grab;
   user-select: none;
+  touch-action: pan-y;
   transition: border-color 0.2s ease, transform 0.15s ease;
+}
+.sort-category-name {
+  display: block;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .sort-item:active {
   cursor: grabbing;
@@ -4287,6 +4384,7 @@ onUnmounted(() => {
   width: 44px;
   height: 44px;
   cursor: grab;
+  touch-action: none;
 }
 .small-btn { width: 36px; height: 36px; }
 .small-btn:disabled { opacity: 0.2; pointer-events: none; }
@@ -5195,9 +5293,22 @@ onUnmounted(() => {
   line-height: 1;
 }
 
+.floating-market-logo-wrap {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
 .floating-market-list {
-  max-height: 220px;
+  max-height: min(46vh, 280px);
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 2px;

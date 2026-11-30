@@ -32,6 +32,13 @@ const storeKey = computed(() => {
 const pixelSize = computed(() => {
   return typeof props.size === 'number' ? `${props.size}px` : props.size;
 });
+
+const monogramChar = computed(() => {
+  const trimmed = (props.name || '').trim();
+  if (!trimmed) return '?';
+  const chars = Array.from(trimmed);
+  return chars[0] ? chars[0].toUpperCase() : '?';
+});
 </script>
 
 <template>
@@ -115,12 +122,10 @@ const pixelSize = computed(() => {
       <text x="50" y="58" text-anchor="middle" font-size="24" font-weight="900" font-family="system-ui, sans-serif" fill="#ff6600">Müller</text>
     </svg>
 
-    <!-- 13. GENERIC / FALLBACK CART -->
+    <!-- 13. GENERIC / FALLBACK MONOGRAM BADGE -->
     <svg v-else viewBox="0 0 100 100" class="store-svg">
-      <rect x="2" y="2" width="96" height="96" rx="16" fill="#1e293b" stroke="#334155" stroke-width="2"/>
-      <path d="M 28 32 L 35 32 L 44 60 L 68 60 L 75 40 L 38 40" fill="none" stroke="#38bdf8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-      <circle cx="45" cy="70" r="5" fill="#38bdf8"/>
-      <circle cx="67" cy="70" r="5" fill="#38bdf8"/>
+      <rect x="2" y="2" width="96" height="96" rx="22" fill="#1e293b" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="3"/>
+      <text x="50" y="64" text-anchor="middle" font-size="46" font-weight="800" font-family="system-ui, -apple-system, sans-serif" fill="#38bdf8">{{ monogramChar }}</text>
     </svg>
   </div>
 </template>

@@ -126,6 +126,26 @@ const currentUnit = ref('Stk');
 const customNoteInput = ref('');
 const openedFromNewAdd = ref(false);
 const isSliderExpanded = ref(false);
+const lastAddedItemId = ref(null);
+const isDetailsExpanded = ref(false);
+const seenLastAddedInList = ref(false);
+
+watch(
+  () => props.activeItems,
+  (list) => {
+    if (!lastAddedItemId.value || isLongPressEditMode.value) return;
+    const exists = (list || []).some(it => it && !it.is_deleted && it.id === lastAddedItemId.value);
+    if (exists) {
+      seenLastAddedInList.value = true;
+    } else if (seenLastAddedInList.value) {
+      lastAddedItemId.value = null;
+      selectedItem.value = null;
+      isDetailsExpanded.value = false;
+      seenLastAddedInList.value = false;
+    }
+  },
+  { deep: true }
+);
 const localNotesVersion = ref(0);
 const showCategorySelector = ref(false);
 const showTransferSelector = ref(false);
@@ -306,6 +326,9 @@ const restockSuggestion = async (sug) => {
   activeTags.value = [];
   customNoteInput.value = '';
   isSliderExpanded.value = false;
+  lastAddedItemId.value = null;
+  isDetailsExpanded.value = false;
+  seenLastAddedInList.value = false;
   showInlineCustomNoteInput.value = false;
   localNotesVersion.value++;
 
@@ -639,9 +662,10 @@ const commitPendingPrice = async () => {
   }
 };
 
-// Live Auto-Save (only in Edit mode; in Add mode item is only created on explicit "Hinzufügen")
+// Live Auto-Save (Edit mode OR just-added item in Concept B Turbo-Add mode)
 const liveAutoSave = () => {
-  if (!isLongPressEditMode.value) return;
+  const isEditingJustAdded = !isLongPressEditMode.value && lastAddedItemId.value && selectedItem.value?.id === lastAddedItemId.value;
+  if (!isLongPressEditMode.value && !isEditingJustAdded) return;
   if (!selectedItem.value || !selectedItem.value.id) return;
   emit('update', {
     id: selectedItem.value.id,
@@ -909,6 +933,9 @@ const setupEditItem = (item) => {
   activeTags.value = [...parsedTags];
   customNoteInput.value = '';
   isSliderExpanded.value = false;
+  lastAddedItemId.value = null;
+  isDetailsExpanded.value = false;
+  seenLastAddedInList.value = false;
   localNotesVersion.value++;
   populatePriceFieldFromContext({
     name: selectedItem.value.name,
@@ -1106,6 +1133,9 @@ const syncDraftFromQuery = (rawVal) => {
     currentQuantity.value = 1;
     currentUnit.value = 'Stk';
     isSliderExpanded.value = false;
+  lastAddedItemId.value = null;
+  isDetailsExpanded.value = false;
+  seenLastAddedInList.value = false;
     isCustomNewItem.value = false;
     categoryChangedInModal.value = false;
     return;
@@ -1148,45 +1178,129 @@ const syncDraftFromQuery = (rawVal) => {
   localNotesVersion.value++;
 };
 
+const hasExactSearchMatch = computed(() => {
+  const q = query.value.trim().toLowerCase();
+  if (!q) return true;
+  return results.value.some(r => (r.name || '').trim().toLowerCase() === q);
+});
+
+const parseTagsSafe = (rawTags) => {
+  if (!rawTags) return [];
+  if (Array.isArray(rawTags)) return rawTags;
+  try {
+    const parsed = JSON.parse(rawTags);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const turboAddItem = async (item, overrideQty = null, overrideTags = null) => {
+  if (!item || !item.name || isSubmittingAction.value) return;
+  isSubmittingAction.value = true;
+  try {
+    triggerLightHaptic();
+    const resolved = resolveArticleWithUserLayer(item.name);
+    const primaryName = (resolved.name || item.name || '').trim();
+    if (!primaryName) return;
+
+    const taxSource = resolved.taxItem || findTaxonomyItem(primaryName) || item;
+    const defUnit = resolved.defaultUnit || item.defaultUnit || item.unit || 'Stk';
+    const finalCategory = normalizeCategory(
+      item.category || resolved.category || DEFAULT_FALLBACK_CATEGORY,
+      primaryName,
+      resolved.taxonomyId || item.id || null
+    );
+    const finalTaxId = resolved.taxonomyId || item.id || null;
+    const finalBarcode = item.scanned_barcode || pendingBarcode.value || null;
+
+    const initialTags = Array.isArray(overrideTags) ? [...overrideTags] : [];
+    if (
+      item.matchedAlias &&
+      item.matchedAlias.toLowerCase() !== primaryName.toLowerCase() &&
+      !initialTags.some(t => t.toLowerCase() === item.matchedAlias.toLowerCase())
+    ) {
+      initialTags.push(item.matchedAlias);
+    }
+
+    const payload = {
+      id: crypto.randomUUID(),
+      name: primaryName,
+      category: finalCategory,
+      quantity: overrideQty || item.quantity || 1,
+      unit: defUnit,
+      tags: JSON.stringify(initialTags),
+      note: '',
+      taxonomy_id: finalTaxId,
+      scanned_barcode: finalBarcode
+    };
+
+    const mergeCand = findMergeCandidate(
+      props.activeItems || [],
+      payload,
+      resolveArticleWithUserLayer
+    );
+
+    let activeId = payload.id;
+    let nextQty = payload.quantity;
+    let nextTags = initialTags;
+
+    if (mergeCand) {
+      const merged = buildMergedItemUpdate(mergeCand, payload);
+      emit('update', merged);
+      activeId = mergeCand.id;
+      nextQty = merged.quantity || 1;
+      nextTags = parseTagsSafe(merged.tags);
+    } else {
+      emit('add', payload);
+    }
+
+    seenLastAddedInList.value = false;
+    lastAddedItemId.value = activeId;
+    categoryChangedInModal.value = false;
+    isCustomNewItem.value = Boolean(item._isCustomNew || (!finalTaxId && resolved.source !== 'user_mapping'));
+
+    selectedItem.value = {
+      id: activeId,
+      name: primaryName,
+      category: finalCategory,
+      subcategory: taxSource.subcategory || '',
+      taxonomyId: finalTaxId,
+      scanned_barcode: finalBarcode,
+      icon: resolved.icon || item.icon || null,
+      unit: defUnit,
+      allowedUnits: resolved.allowedUnits || item.allowedUnits || ['Stk'],
+      variants: taxSource.variants || null,
+      attributes: taxSource.attributes || null,
+      packSizes: taxSource.packSizes || null,
+      tags: taxSource.tags || { constellations: [] }
+    };
+
+    currentQuantity.value = nextQty;
+    currentUnit.value = defUnit;
+    activeTags.value = nextTags;
+    isDetailsExpanded.value = false;
+    isSliderExpanded.value = false;
+  lastAddedItemId.value = null;
+  isDetailsExpanded.value = false;
+  seenLastAddedInList.value = false;
+    customNoteInput.value = '';
+    query.value = '';
+    results.value = [];
+    parsedQuickInput.value = null;
+    hasPickedSuggestion.value = false;
+    localNotesVersion.value++;
+
+    await commitLearnedMappings();
+    keepRapidSearchFocus();
+  } finally {
+    isSubmittingAction.value = false;
+  }
+};
+
 const selectAddSuggestion = (item) => {
   if (!item) return;
-  triggerLightHaptic();
-  const resolved = resolveArticleWithUserLayer(item.name);
-  const primaryName = resolved.name || item.name;
-  const taxSource = resolved.taxItem || item;
-  const defUnit = resolved.defaultUnit || item.defaultUnit || item.unit || 'Stk';
-
-  hasPickedSuggestion.value = true;
-  query.value = primaryName;
-  results.value = [];
-  parsedQuickInput.value = null;
-  categoryChangedInModal.value = false;
-  isCustomNewItem.value = Boolean(item._isCustomNew);
-
-  selectedItem.value = {
-    id: null,
-    name: primaryName,
-    category: resolved.category || item.category || 'Sonstiges',
-    subcategory: taxSource.subcategory || '',
-    taxonomyId: resolved.taxonomyId || item.id || null,
-    scanned_barcode: item.scanned_barcode || pendingBarcode.value || null,
-    icon: resolved.icon || item.icon || null,
-    unit: defUnit,
-    allowedUnits: resolved.allowedUnits || item.allowedUnits || ['Stk'],
-    variants: taxSource.variants || null,
-    attributes: taxSource.attributes || null,
-    packSizes: taxSource.packSizes || null,
-    tags: taxSource.tags || { constellations: [] }
-  };
-
-  currentQuantity.value = 1;
-  currentUnit.value = defUnit;
-  activeTags.value = [];
-  if (item.matchedAlias && item.matchedAlias.toLowerCase() !== primaryName.toLowerCase()) {
-    activeTags.value.push(item.matchedAlias);
-  }
-  isSliderExpanded.value = false;
-  localNotesVersion.value++;
+  return turboAddItem(item);
 };
 
 const clearAddQuery = () => {
@@ -1195,11 +1309,6 @@ const clearAddQuery = () => {
   results.value = [];
   parsedQuickInput.value = null;
   hasPickedSuggestion.value = false;
-  selectedItem.value = null;
-  activeTags.value = [];
-  customNoteInput.value = '';
-  currentQuantity.value = 1;
-  isSliderExpanded.value = false;
   nextTick(() => {
     inputRef.value?.focus({ preventScroll: true });
   });
@@ -1207,65 +1316,57 @@ const clearAddQuery = () => {
 
 const confirmAddItem = async () => {
   if (isSubmittingAction.value) return;
-  const itemName = (selectedItem.value?.name || query.value || '').trim();
-  if (!itemName) return;
+  const raw = (query.value || '').trim();
+  if (!raw) return;
 
-  isSubmittingAction.value = true;
-  triggerLightHaptic();
-
-  // Commit any pending note typed in the inline note field
-  const pendingNote = customNoteInput.value.trim();
-  if (pendingNote) {
-    if (!activeTags.value.some(t => t.toLowerCase() === pendingNote.toLowerCase())) {
-      activeTags.value = [...activeTags.value, pendingNote];
+  const p = parsedQuickInput.value;
+  if (p && shouldShowQuickAddCard(p)) {
+    const modTags = [
+      ...(p.detected_variant_pills || []),
+      ...(p.detected_custom_pills || []),
+      ...(p.detected_meta_tags || [])
+    ];
+    for (const customPill of (p.detected_custom_pills || [])) {
+      saveCustomNote(props.listId, p.matched_name, customPill);
     }
-    saveCustomNote(props.listId, itemName, pendingNote);
-    customNoteInput.value = '';
+    return turboAddItem(
+      {
+        name: p.matched_name,
+        category: p.matched_category,
+        id: p.matched_taxonomy_id,
+        icon: p.matched_icon,
+        defaultUnit: p.default_unit
+      },
+      p.count_quantity || 1,
+      Array.from(new Set(modTags))
+    );
   }
 
-  const resolved = resolveArticleWithUserLayer(itemName);
-  const finalCategory = selectedItem.value?.category || resolved.category || 'Sonstiges';
-  const finalTaxId = selectedItem.value?.taxonomyId || resolved.taxonomyId || null;
-  const finalBarcode = selectedItem.value?.scanned_barcode || pendingBarcode.value || null;
-
-  const payload = {
-    id: crypto.randomUUID(),
-    name: itemName,
-    category: finalCategory,
-    quantity: currentQuantity.value || 1,
-    unit: currentUnit.value || 'Stk',
-    tags: JSON.stringify(activeTags.value),
-    note: '',
-    taxonomy_id: finalTaxId,
-    scanned_barcode: finalBarcode
-  };
-
-  const mergeCand = findMergeCandidate(
-    props.activeItems || [],
-    payload,
-    resolveArticleWithUserLayer
-  );
-
-  if (mergeCand) {
-    emit('update', buildMergedItemUpdate(mergeCand, payload));
-  } else {
-    emit('add', payload);
+  const exact = results.value.find(r => (r.name || '').trim().toLowerCase() === raw.toLowerCase());
+  if (exact) {
+    return turboAddItem(exact);
   }
 
-  if (selectedItem.value) {
-    selectedItem.value.name = itemName;
-    selectedItem.value.category = finalCategory;
-  }
-  await commitLearnedMappings();
-  closeModal();
+  const resolved = resolveArticleWithUserLayer(raw);
+  return turboAddItem({
+    name: resolved.name || raw,
+    category: resolved.category || DEFAULT_FALLBACK_CATEGORY,
+    id: resolved.taxonomyId || null,
+    icon: resolved.icon || null,
+    defaultUnit: resolved.defaultUnit || 'Stk',
+    allowedUnits: resolved.allowedUnits || ['Stk'],
+    _isCustomNew: !resolved.taxonomyId && resolved.source !== 'user_mapping'
+  });
 };
 
 const handleInput = (e) => {
   query.value = e.target.value;
   if (!isLongPressEditMode.value) {
     hasPickedSuggestion.value = false;
+    if (query.value.trim().length > 0) {
+      isDetailsExpanded.value = false;
+    }
     parsedQuickInput.value = parseQuickInput(query.value, props.listId);
-    syncDraftFromQuery(query.value);
     search(query.value);
     return;
   }
@@ -1316,7 +1417,7 @@ const quickAddParsedItem = async () => {
   const payload = {
     id: crypto.randomUUID(),
     name: p.matched_name,
-    category: p.matched_category || 'Sonstiges',
+    category: p.matched_category || DEFAULT_FALLBACK_CATEGORY,
     quantity: p.count_quantity || 1,
     unit: p.default_unit || 'Stk',
     tags: JSON.stringify(allPills),
@@ -1368,7 +1469,7 @@ const quickAddParsedItem = async () => {
   selectedItem.value = {
     id: boundId,
     name: p.matched_name,
-    category: p.matched_category || 'Sonstiges',
+    category: p.matched_category || DEFAULT_FALLBACK_CATEGORY,
     subcategory: taxSource.subcategory || '',
     taxonomyId: p.matched_taxonomy_id || taxSource.id || null,
     scanned_barcode: null,
@@ -1385,6 +1486,9 @@ const quickAddParsedItem = async () => {
   activeTags.value = [...finalTags];
   customNoteInput.value = '';
   isSliderExpanded.value = false;
+  lastAddedItemId.value = null;
+  isDetailsExpanded.value = false;
+  seenLastAddedInList.value = false;
   showInlineCustomNoteInput.value = false;
   localNotesVersion.value++;
 
@@ -1496,6 +1600,9 @@ const selectItem = async (item) => {
   activeTags.value = [];
   customNoteInput.value = '';
   isSliderExpanded.value = false;
+  lastAddedItemId.value = null;
+  isDetailsExpanded.value = false;
+  seenLastAddedInList.value = false;
   showInlineCustomNoteInput.value = false;
   localNotesVersion.value++;
 
@@ -1646,6 +1753,9 @@ const handleRapidUndo = () => {
   customNoteInput.value = '';
   showInlineCustomNoteInput.value = false;
   isSliderExpanded.value = false;
+  lastAddedItemId.value = null;
+  isDetailsExpanded.value = false;
+  seenLastAddedInList.value = false;
   openedFromNewAdd.value = false;
   rapidState.value = nextState;
   keepRapidSearchFocus();
@@ -1672,6 +1782,9 @@ const closeModal = () => {
   activeTags.value = [];
   customNoteInput.value = '';
   isSliderExpanded.value = false;
+  lastAddedItemId.value = null;
+  isDetailsExpanded.value = false;
+  seenLastAddedInList.value = false;
   showTransferSelector.value = false;
   openedFromNewAdd.value = false;
   duplicateWarning.value = false;
@@ -1843,7 +1956,7 @@ watch(() => props.editItem, (newVal) => {
           <template v-else>
             <div class="ks-sheet__handle" @touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd"></div>
 
-            <!-- Search / Name Header Input -->
+            <!-- Permanently Pinned Search / Name Header Input -->
             <div class="add-search-header">
               <div class="add-search-box">
                 <UiIcon name="ui-suche" :size="18" color="#94a3b8" class="add-search-icon" />
@@ -1851,9 +1964,10 @@ watch(() => props.editItem, (newVal) => {
                   ref="inputRef"
                   :value="query"
                   @input="handleInput($event); barcodeError = '';"
+                  @focus="isDetailsExpanded = false"
                   type="text"
                   class="add-search-input"
-                  placeholder="Artikel suchen oder neu anlegen..."
+                  placeholder="Artikel suchen oder hinzufügen..."
                   @keyup.enter="confirmAddItem"
                 />
                 <button
@@ -1875,15 +1989,15 @@ watch(() => props.editItem, (newVal) => {
                 <span>{{ barcodeError }}</span>
               </div>
 
-              <!-- Search Suggestions (when typing and no suggestion picked yet) -->
-              <div v-if="!hasPickedSuggestion && query.trim().length > 0 && (results.length > 0 || shouldShowQuickAddCard(parsedQuickInput))" class="add-suggestions-wrap">
+              <!-- Search Suggestions (1-Tap Turbo-Add) -->
+              <div v-if="query.trim().length > 0" class="add-suggestions-wrap add-suggestions-wrap--bounded">
                 <button
                   v-if="shouldShowQuickAddCard(parsedQuickInput)"
                   type="button"
                   class="quick-add-card"
                   :style="{ '--qa-accent': getCategoryDef(parsedQuickInput.matched_category).color }"
                   @mousedown.prevent
-                  @click="selectAddSuggestion({ name: parsedQuickInput.matched_name, category: parsedQuickInput.matched_category, id: parsedQuickInput.matched_taxonomy_id, icon: parsedQuickInput.matched_icon, defaultUnit: parsedQuickInput.default_unit })"
+                  @click="confirmAddItem"
                 >
                   <div class="quick-add-left" :style="{ color: getCategoryDef(parsedQuickInput.matched_category).color }">
                     <CategoryIcon :name="parsedQuickInput.matched_name" :category="parsedQuickInput.matched_category" size="30" />
@@ -1899,7 +2013,17 @@ watch(() => props.editItem, (newVal) => {
                   </div>
                 </button>
 
-                <div v-if="results.length > 0" class="add-suggestions-strip">
+                <div class="add-suggestions-strip">
+                  <button
+                    v-if="!hasExactSearchMatch"
+                    type="button"
+                    class="add-suggestion-pill add-suggestion-pill--custom"
+                    @mousedown.prevent
+                    @click="confirmAddItem"
+                  >
+                    <UiIcon name="ui-plus" :size="14" color="#38bdf8" />
+                    <span class="add-suggestion-name">„{{ query.trim() }}“ hinzufügen</span>
+                  </button>
                   <button
                     v-for="item in results.slice(0, 12)"
                     :key="item.id || item.name"
@@ -1917,7 +2041,7 @@ watch(() => props.editItem, (newVal) => {
               </div>
 
               <!-- Idle State: Restock Suggestions ("Bald wieder leer") or Quiet Hint -->
-              <div v-if="!selectedItem && query.trim().length === 0" class="rapid-idle-area">
+              <div v-else-if="!lastAddedItemId" class="rapid-idle-area">
                 <div v-if="visibleDueSuggestions.length > 0" class="restock-suggestions-section">
                   <div class="restock-section-header">
                     <div class="restock-title-wrapper">
@@ -1962,35 +2086,20 @@ watch(() => props.editItem, (newVal) => {
                 </div>
               </div>
 
-              <!-- Streamlined Item Controls (immediately available once suggestion picked or name entered) -->
-              <template v-if="selectedItem">
-                <div class="streamlined-header-row add-draft-row">
-                  <div class="streamlined-header-left">
-                    <div class="streamlined-icon-tile" :style="{ color: getCategoryDef(selectedItem.category).color }">
-                      <CategoryIcon :name="selectedItem.name" :category="selectedItem.category" size="38" />
-                    </div>
-                    <div class="streamlined-header-meta">
-                      <div class="streamlined-item-name">{{ selectedItem.name }}</div>
-                      <button
-                        type="button"
-                        class="category-select-btn"
-                        @click="showCategorySelector = true"
-                        aria-label="Kategorie ändern"
-                      >
-                        <span
-                          class="cat-dot"
-                          :style="{
-                            backgroundColor: getCategoryDef(selectedItem.category).color,
-                            boxShadow: '0 0 8px ' + getCategoryDef(selectedItem.category).color
-                          }"
-                        ></span>
-                        <span class="cat-label">{{ selectedItem.category }}</span>
-                        <UiIcon name="ui-chevron-down" :size="14" color="#cbd5e1" class="cat-chevron" />
-                      </button>
-                    </div>
+              <!-- Compact "Zuletzt hinzugefügt" Quick-Adjust Strip -->
+              <div v-if="lastAddedItemId && selectedItem" class="just-added-strip">
+                <div class="just-added-left">
+                  <div class="just-added-icon" :style="{ color: getCategoryDef(selectedItem.category).color }">
+                    <CategoryIcon :name="selectedItem.name" :category="selectedItem.category" size="26" />
                   </div>
+                  <div class="just-added-meta">
+                    <span class="just-added-kicker">Zuletzt hinzugefügt</span>
+                    <span class="just-added-name">{{ selectedItem.name }}</span>
+                  </div>
+                </div>
 
-                  <div class="compact-header-stepper">
+                <div class="just-added-actions">
+                  <div class="compact-header-stepper just-added-stepper">
                     <button
                       type="button"
                       class="stepper-btn"
@@ -2000,7 +2109,7 @@ watch(() => props.editItem, (newVal) => {
                       @click="decrementQuantity"
                       aria-label="Menge verringern"
                     >
-                      <UiIcon name="ui-minus" :size="16" color="#ffffff" />
+                      <UiIcon name="ui-minus" :size="14" color="#ffffff" />
                     </button>
                     <span class="stepper-value">{{ currentQuantity }}</span>
                     <button
@@ -2010,9 +2119,46 @@ watch(() => props.editItem, (newVal) => {
                       @click="incrementQuantity"
                       aria-label="Menge erhöhen"
                     >
-                      <UiIcon name="ui-plus" :size="16" color="#ffffff" />
+                      <UiIcon name="ui-plus" :size="14" color="#ffffff" />
                     </button>
                   </div>
+
+                  <button
+                    type="button"
+                    class="just-added-details-btn"
+                    :class="{ 'is-open': isDetailsExpanded }"
+                    @mousedown.prevent
+                    @click="isDetailsExpanded = !isDetailsExpanded"
+                    :aria-expanded="isDetailsExpanded"
+                  >
+                    <span>Details</span>
+                    <UiIcon :name="isDetailsExpanded ? 'ui-chevron-up' : 'ui-chevron-down'" :size="13" color="#38bdf8" />
+                  </button>
+                </div>
+              </div>
+
+              <!-- On-Demand Expandable Details Panel for Just-Added Item -->
+              <template v-if="lastAddedItemId && selectedItem && isDetailsExpanded">
+                <div class="just-added-cat-row">
+                  <button
+                    type="button"
+                    class="category-select-btn"
+                    @mousedown.prevent
+                    @click="showCategorySelector = true"
+                    aria-label="Kategorie ändern"
+                  >
+                    <span class="cat-pill-content">
+                      <span
+                        class="cat-dot"
+                        :style="{
+                          backgroundColor: getCategoryDef(selectedItem.category).color,
+                          boxShadow: '0 0 8px ' + getCategoryDef(selectedItem.category).color
+                        }"
+                      ></span>
+                      <span class="cat-label">{{ selectedItem.category }}</span>
+                    </span>
+                    <UiIcon name="ui-chevron-down" :size="14" color="#cbd5e1" class="cat-chevron" />
+                  </button>
                 </div>
 
                 <!-- Seamless DETAILS & AUSPRÄGUNGEN Card -->
@@ -2123,22 +2269,14 @@ watch(() => props.editItem, (newVal) => {
               </template>
             </div>
 
-            <!-- Classic Two-Button Footer (Abbrechen | Hinzufügen) -->
-            <div class="modal-footer-two-btn">
+            <!-- Single Full-Width Fertig Footer -->
+            <div class="modal-footer-single-btn">
               <button
                 type="button"
-                class="ks-btn-pill-secondary flex-1"
-                @click="handleCancel"
+                class="ks-btn-pill-primary full-width"
+                @click="handleDone"
               >
-                Abbrechen
-              </button>
-              <button
-                type="button"
-                class="ks-btn-pill-primary flex-1"
-                :disabled="!query.trim() && !selectedItem"
-                @click="confirmAddItem"
-              >
-                Hinzufügen
+                Fertig
               </button>
             </div>
           </template>
@@ -4041,5 +4179,123 @@ watch(() => props.editItem, (newVal) => {
     width: 30px;
     height: 30px;
   }
+}
+
+/* Concept B: Turbo-Add + Just-Added Strip + Single Fertig Footer */
+.add-suggestions-wrap--bounded {
+  max-height: 150px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.add-suggestion-pill--custom {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.just-added-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: rgba(30, 41, 59, 0.88);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  margin-bottom: 10px;
+}
+
+.just-added-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.just-added-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.just-added-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.just-added-kicker {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #38bdf8;
+  line-height: 1.1;
+}
+
+.just-added-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.just-added-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.just-added-stepper {
+  padding: 2px;
+  gap: 4px;
+}
+
+.just-added-stepper .stepper-btn {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+}
+
+.just-added-stepper .stepper-value {
+  min-width: 18px;
+  font-size: 13px;
+}
+
+.just-added-details-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 9999px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(56, 189, 248, 0.12);
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.just-added-details-btn.is-open {
+  background: rgba(56, 189, 248, 0.22);
+}
+
+.just-added-cat-row {
+  margin-bottom: 10px;
+}
+
+.modal-footer-single-btn {
+  padding-top: 10px;
+  flex-shrink: 0;
 }
 </style>
