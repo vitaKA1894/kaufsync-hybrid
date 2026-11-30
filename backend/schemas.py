@@ -94,7 +94,7 @@ class LoginRequest(BaseModel):
 # --- ITEM SCHEMAS ---
 class ItemBase(BaseModel):
     name: str
-    category: Optional[str] = "Sonstiges"
+    category: Optional[str] = "Sonstiges & Saison"
     quantity: float = 1.0
     unit: Optional[str] = "Stk"
     note: Optional[str] = None
@@ -178,7 +178,7 @@ class ReadonlyLinkResponse(BaseModel):
 class PublicItemResponse(BaseModel):
     id: str
     name: str
-    category: Optional[str] = "Sonstiges"
+    category: Optional[str] = "Sonstiges & Saison"
     quantity: float = 1.0
     unit: Optional[str] = "Stk"
     note: Optional[str] = None
@@ -258,7 +258,7 @@ class RecipeIngredientParsed(BaseModel):
     package_count_quantity: Optional[int] = 1
     recipe_measure_pill: Optional[str] = None
     tags: Optional[List[str]] = None
-    category: str = "Sonstiges"
+    category: str = "Sonstiges & Saison"
     icon: Optional[str] = None
     taxonomy_id: Optional[str] = None
     match_confidence: Optional[float] = 0.0
@@ -335,7 +335,7 @@ class UserItemMappingUpsert(BaseModel):
     mapping_type: str  # "article" | "barcode"
     lookup_key: str
     preferred_name: str
-    preferred_category: str = "Sonstiges"
+    preferred_category: str = "Sonstiges & Saison"
     preferred_icon: Optional[str] = None
     linked_taxonomy_id: Optional[str] = None
 
@@ -378,7 +378,7 @@ class TemplateItemInput(BaseModel):
     name: str
     quantity: float = 1.0
     unit: Optional[str] = "Stk"
-    category: str = "Sonstiges"
+    category: str = "Sonstiges & Saison"
     icon: Optional[str] = None
     taxonomy_id: Optional[str] = None
     variants: List[str] = []

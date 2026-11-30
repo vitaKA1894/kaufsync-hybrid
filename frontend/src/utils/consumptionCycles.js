@@ -5,7 +5,7 @@ import taxonomy from '../assets/taxonomy.json' with { type: 'json' };
  * If matched in taxonomy (by exact name or alias), returns the taxonomy item's ID as articleKey.
  * Otherwise returns normalized lowercase name as articleKey.
  */
-export function getCanonicalArticle(name, fallbackCategory = 'Sonstiges') {
+export function getCanonicalArticle(name, fallbackCategory = 'Sonstiges & Saison') {
   if (!name || typeof name !== 'string') {
     return {
       articleKey: '',
@@ -255,7 +255,7 @@ export function computeDueSuggestions({
     if (!ev) continue;
     let rawKey = ev.article_key;
     let displayName = ev.display_name || ev.item_name || '';
-    let category = ev.category || 'Sonstiges';
+    let category = ev.category || 'Sonstiges & Saison';
     let icon = ev.icon || null;
 
     const canon = getCanonicalArticle(displayName || rawKey, category);
@@ -268,7 +268,7 @@ export function computeDueSuggestions({
         articleKey: rawKey || groupKey,
         canonicalKeys: new Set([groupKey.toLowerCase(), ...(rawKey ? [rawKey.toLowerCase()] : [])]),
         displayName: canon.displayName || displayName || groupKey,
-        category: (canon.category && canon.category !== 'Sonstiges') ? canon.category : category,
+        category: (canon.category && canon.category !== 'Sonstiges & Saison' && canon.category !== 'Sonstiges') ? canon.category : category,
         icon: canon.icon || icon,
         typicalCycleDays: canon.typicalCycleDays ?? null,
         dates: []

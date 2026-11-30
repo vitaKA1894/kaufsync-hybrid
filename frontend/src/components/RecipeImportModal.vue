@@ -68,17 +68,10 @@ const {
   onTouchEnd
 } = useBottomSheetDrag(() => emit('close'), 100);
 
+import { DEFAULT_CATEGORY_ORDER } from '../utils/categories';
+
 // Predefined Categories for manual adjustments
-const predefinedCategories = [
-  'Obst & Gemüse',
-  'Brot & Backwaren',
-  'Fleisch & Fisch',
-  'Milchprodukte & Tiefkühlkost',
-  'Vorratskammer',
-  'Getränke & Genussmittel',
-  'Drogerie, Haushalt & Tierbedarf',
-  'Sonstiges'
-];
+const predefinedCategories = DEFAULT_CATEGORY_ORDER;
 
 // Error Categorization & Actions
 const canSwitchToText = computed(() => {
@@ -151,7 +144,7 @@ const pendingRecipeOverrides = ref({});
 const editForm = ref({
   name: '',
   display_amount: '',
-  category: 'Sonstiges'
+  category: 'Sonstiges & Saison'
 });
 
 const startEditItem = (idx) => {
@@ -165,7 +158,7 @@ const startEditItem = (idx) => {
   editForm.value = {
     name: it.name,
     display_amount: it.display_quantity || it.display_amount || (it.quantity ? `${it.quantity} ${it.unit || 'Stk'}` : ''),
-    category: it.category || 'Sonstiges'
+    category: it.category || 'Sonstiges & Saison'
   };
   nextTick(() => {
     const editEl = document.querySelector('.ingredient-edit-card');
@@ -183,12 +176,12 @@ const saveEditItem = (idx) => {
   const it = recipeData.value?.ingredients?.[idx];
   if (!it) return;
   const prevName = it.name;
-  const prevCat = it.category || 'Sonstiges';
+  const prevCat = it.category || 'Sonstiges & Saison';
   const newName = editForm.value.name.trim();
   if (newName) {
     it.name = newName;
   }
-  it.category = editForm.value.category || 'Sonstiges';
+  it.category = editForm.value.category || 'Sonstiges & Saison';
   const newAmount = editForm.value.display_amount.trim();
   it.display_amount = newAmount;
   it.display_quantity = newAmount;
@@ -580,7 +573,7 @@ const importSelectedItems = async () => {
 
       return {
         name: i.name.trim(),
-        category: i.category || 'Sonstiges',
+        category: i.category || 'Sonstiges & Saison',
         quantity: parseFloat(i.package_count_quantity ?? i.quantity) || 1.0,
         unit: i.unit || 'Stk',
         tags: tagsVal,

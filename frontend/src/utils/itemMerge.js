@@ -150,7 +150,7 @@ export function buildMergedItemUpdate(existing, incoming) {
   return {
     id: existing.id,
     name: existing.name,
-    category: existing.category || incoming.category || 'Sonstiges',
+    category: existing.category || incoming.category || 'Sonstiges & Saison',
     quantity: newQuantity,
     unit: existing.unit || incoming.unit || 'Stk',
     tags: tagsJson,

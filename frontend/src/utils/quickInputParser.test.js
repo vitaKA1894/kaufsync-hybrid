@@ -20,7 +20,7 @@ const p1 = parseQuickInput('3x Milch 1,5% bio !', 'list-1');
 assert.strictEqual(p1.has_modifiers, true);
 assert.strictEqual(p1.count_quantity, 3);
 assert.strictEqual(p1.matched_name, 'Milch');
-assert.strictEqual(p1.matched_category, 'Milchprodukte & Tiefkühlkost');
+assert.strictEqual(p1.matched_category, 'Kühlregal & Molkerei');
 assert(p1.detected_variant_pills.includes('1,5%'), 'Expected 1,5% variant');
 assert(p1.detected_variant_pills.includes('Bio'), 'Expected Bio attribute/variant');
 assert.deepStrictEqual(p1.detected_meta_tags, ['Dringend']);

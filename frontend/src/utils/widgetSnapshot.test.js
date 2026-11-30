@@ -14,9 +14,9 @@ assert.strictEqual(inferStoreKey('dm Drogerie'), 'dm');
 
 const unsorted = [
   { id: '1', name: 'Bananen', category: 'Obst & Gemüse', status: 'active' },
-  { id: '2', name: 'Zahnpasta', category: 'Drogerie, Haushalt & Tierbedarf', status: 'unavailable', tags: JSON.stringify(['Dringend']) }
+  { id: '2', name: 'Zahnpasta', category: 'Drogerie & Pflege', status: 'unavailable', tags: JSON.stringify(['Dringend']) }
 ];
-const dmSorted = sortItemsByAisleOrder(unsorted, ['Drogerie, Haushalt & Tierbedarf', 'Obst & Gemüse']);
+const dmSorted = sortItemsByAisleOrder(unsorted, ['Drogerie & Pflege', 'Obst & Gemüse']);
 assert.strictEqual(dmSorted[0].id, '2');
 assert.strictEqual(dmSorted[1].id, '1');
 
@@ -31,8 +31,8 @@ assert.strictEqual(dmSorted[1].id, '1');
         id: 'lidl-1',
         name: 'Lidl',
         items: [
-          { id: 'i1', name: 'Milch', quantity: 2, category: 'Milchprodukte & Tiefkühlkost', status: 'active', tags: JSON.stringify(['Dringend']) },
-          { id: 'i2', name: 'Butter', quantity: 1, category: 'Milchprodukte & Tiefkühlkost', status: 'unavailable', tags: '[]' },
+          { id: 'i1', name: 'Milch', quantity: 2, category: 'Kühlregal & Molkerei', status: 'active', tags: JSON.stringify(['Dringend']) },
+          { id: 'i2', name: 'Butter', quantity: 1, category: 'Kühlregal & Molkerei', status: 'unavailable', tags: '[]' },
           { id: 'i3', name: 'Brot', quantity: 1, category: 'Brot & Backwaren', status: 'completed', tags: '[]' }
         ]
       }

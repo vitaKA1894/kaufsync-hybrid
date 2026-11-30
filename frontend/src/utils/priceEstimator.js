@@ -192,7 +192,7 @@ export function computeListCheckoutSummary(items = [], priceContext = {}) {
       item,
       id: item.id,
       name: item.name,
-      category: item.category || 'Sonstiges',
+      category: item.category || 'Sonstiges & Saison',
       quantity: qty,
       isChecked: isItemCompleted(item),
       unitPriceEur: resolved.unitPriceEur,

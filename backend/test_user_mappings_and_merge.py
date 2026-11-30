@@ -31,14 +31,14 @@ def test_user_mappings_isolation_recipes_merge_and_gdpr_delete():
         user_a_id = user_a.id
         user_b_id = user_b.id
 
-        # 1. User A learns category override for "Rippchen" -> "Vorratskammer"
+        # 1. User A learns category override for "Rippchen" -> "Trockenvorrat & Konserven"
         upsert_res = client.put(
             "/api/users/me/item-mappings",
             json={
                 "mapping_type": "article",
                 "lookup_key": "rippchen",
                 "preferred_name": "Rippchen",
-                "preferred_category": "Vorratskammer",
+                "preferred_category": "Trockenvorrat & Konserven",
                 "preferred_icon": "Fleisch",
             },
             headers=headers_a,
@@ -58,8 +58,8 @@ def test_user_mappings_isolation_recipes_merge_and_gdpr_delete():
             headers=headers_b,
         )
         assert rec_a.status_code == 200 and rec_b.status_code == 200
-        assert rec_a.json()["ingredients"][0]["category"] == "Vorratskammer"
-        assert rec_b.json()["ingredients"][0]["category"] == "Fleisch & Fisch"
+        assert rec_a.json()["ingredients"][0]["category"] == "Trockenvorrat & Konserven"
+        assert rec_b.json()["ingredients"][0]["category"] == "Fleisch, Wurst & Fisch"
 
         # 3. Strict per-user isolation on GET & DELETE
         list_a = client.get("/api/users/me/item-mappings", headers=headers_a).json()
@@ -79,7 +79,7 @@ def test_user_mappings_isolation_recipes_merge_and_gdpr_delete():
                         "mapping_type": "barcode",
                         "lookup_key": "4001234567890",
                         "preferred_name": "Hausmarke Haferdrink",
-                        "preferred_category": "Milchprodukte & Tiefkühlkost",
+                        "preferred_category": "Kühlregal & Molkerei",
                     }
                 ]
             },
@@ -96,7 +96,7 @@ def test_user_mappings_isolation_recipes_merge_and_gdpr_delete():
         # Create initial plain Milch (qty 1) and explicit Milch · Haferdrink (qty 1)
         client.post(
             f"/api/lists/{list_id}/items",
-            json={"name": "Milch", "category": "Milchprodukte & Tiefkühlkost", "quantity": 1},
+            json={"name": "Milch", "category": "Kühlregal & Molkerei", "quantity": 1},
             headers=headers_a,
         )
 
@@ -108,7 +108,7 @@ def test_user_mappings_isolation_recipes_merge_and_gdpr_delete():
                 "items": [
                     {
                         "name": "Milch",
-                        "category": "Milchprodukte & Tiefkühlkost",
+                        "category": "Kühlregal & Molkerei",
                         "quantity": 2,
                         "tags": json.dumps(["Bio"]),
                     }
@@ -134,7 +134,7 @@ def test_user_mappings_isolation_recipes_merge_and_gdpr_delete():
                 "items": [
                     {
                         "name": "Milch",
-                        "category": "Milchprodukte & Tiefkühlkost",
+                        "category": "Kühlregal & Molkerei",
                         "quantity": 1,
                         "tags": json.dumps(["Haferdrink"]),
                     }

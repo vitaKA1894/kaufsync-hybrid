@@ -1,6 +1,7 @@
 import { ref } from 'vue';
 import { db } from '../db/index.js';
 import { apiUrl } from '../config/api.js';
+import { normalizeCategory } from '../utils/categories.js';
 import { applyTransferOptimistically, isItemCompleted } from '../utils/itemTransfer.js';
 
 // Reactive states for UI
@@ -116,7 +117,7 @@ export async function saveLocalLists(lists) {
               id: item.id,
               list_id: list.id,
               name: item.name,
-              category: item.category || 'Sonstiges',
+              category: normalizeCategory(item.category, item.name, item.taxonomy_id || null),
               quantity: item.quantity || 1,
               unit: item.unit || 'Stk',
               note: item.note || '',
@@ -162,7 +163,7 @@ export async function queueMutation({ listId, itemId, action, payload }) {
         id: itemId || payload.id || crypto.randomUUID(),
         list_id: listId,
         name: payload.name,
-        category: payload.category || 'Sonstiges',
+        category: normalizeCategory(payload.category, payload.name, payload.taxonomy_id || null),
         quantity: payload.quantity || 1,
         unit: payload.unit || 'Stk',
         note: payload.note || '',
@@ -290,7 +291,7 @@ export async function processSyncQueue() {
                 id: item.id,
                 list_id: listId,
                 name: item.name,
-                category: item.category || 'Sonstiges',
+                category: normalizeCategory(item.category, item.name, item.taxonomy_id || null),
                 quantity: item.quantity || 1,
                 unit: item.unit || 'Stk',
                 note: item.note || '',
@@ -378,7 +379,7 @@ async function fetchServerListDelta(listId) {
               id: item.id,
               list_id: listId,
               name: item.name,
-              category: item.category || 'Sonstiges',
+              category: normalizeCategory(item.category, item.name, item.taxonomy_id || null),
               quantity: item.quantity || 1,
               unit: item.unit || 'Stk',
               note: item.note || '',

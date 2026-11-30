@@ -5,17 +5,9 @@ import StoreLogo from './StoreLogo.vue';
 import { applyTemplateToTargetList } from '../services/templateService';
 import { useBottomSheetDrag } from '../utils/useBottomSheetDrag';
 import { triggerLightHaptic, triggerConfirmationHaptic } from '../utils/hapticsService';
+import { CATEGORY_COLORS } from '../utils/categories';
 
-const categoryColorMap = {
-  'Obst & Gemüse': '#86efac',
-  'Brot & Backwaren': '#fef08a',
-  'Fleisch & Fisch': '#fca5a5',
-  'Milchprodukte & Tiefkühlkost': '#93c5fd',
-  'Vorratskammer': '#fdba74',
-  'Getränke & Genussmittel': '#a5b4fc',
-  'Drogerie, Haushalt & Tierbedarf': '#5eead4',
-  'Sonstiges': '#d8b4fe'
-};
+const categoryColorMap = CATEGORY_COLORS;
 
 const props = defineProps({
   isOpen: Boolean,

@@ -132,20 +132,20 @@ def test_taxonomy_and_category_matching():
 
     by_name = {it["name"].lower(): it for it in items}
 
-    # Rippchen -> Fleisch & Fisch
+    # Rippchen -> Fleisch, Wurst & Fisch
     rippchen = next(it for it in items if "rippchen" in it["name"].lower())
-    assert rippchen["category"] == "Fleisch & Fisch"
+    assert rippchen["category"] == "Fleisch, Wurst & Fisch"
     assert rippchen["specification"] == "Loin Ribs"
 
-    # Gelierzucker -> Vorratskammer, NOT staple
+    # Gelierzucker -> Backen, NOT staple
     sugar = next(it for it in items if "gelierzucker" in it["name"].lower())
-    assert sugar["category"] == "Vorratskammer"
+    assert sugar["category"] == "Backen"
     assert sugar["is_pantry_staple"] is False
     assert sugar["selected"] is True
 
-    # Paprikapulver -> Vorratskammer, spec Edelsüß
+    # Paprikapulver -> Öle, Saucen & Gewürze, spec Edelsüß
     pap = next(it for it in items if "paprikapulver" in it["name"].lower())
-    assert pap["category"] == "Vorratskammer"
+    assert pap["category"] == "Öle, Saucen & Gewürze"
     assert pap["specification"] == "Edelsüß"
 
     # Zwiebel -> Obst & Gemüse
@@ -157,9 +157,9 @@ def test_taxonomy_and_category_matching():
     assert basilikum["category"] == "Obst & Gemüse"
     assert basilikum["is_pantry_staple"] is False
 
-    # Schlagsahne -> Milchprodukte & Tiefkühlkost
+    # Schlagsahne -> Kühlregal & Molkerei
     sahne = next(it for it in items if "sahne" in it["name"].lower())
-    assert sahne["category"] == "Milchprodukte & Tiefkühlkost"
+    assert sahne["category"] == "Kühlregal & Molkerei"
 
 def test_duplicate_merging_within_recipe():
     """Verify that multiple occurrences of the same item are merged."""
@@ -276,15 +276,37 @@ def test_schema_v2_staples_and_new_items():
     items = recipe_service.process_ingredient_lines(lines)
     by_name = {it["name"]: it for it in items}
 
-    assert by_name["Kreuzkümmel"]["category"] == "Vorratskammer"
+    assert by_name["Kreuzkümmel"]["category"] == "Öle, Saucen & Gewürze"
     assert by_name["Kreuzkümmel"]["is_pantry_staple"] is True
     assert by_name["Kreuzkümmel"]["selected"] is False
 
-    assert by_name["Kidneybohnen"]["category"] == "Vorratskammer"
+    assert by_name["Kidneybohnen"]["category"] == "Trockenvorrat & Konserven"
     assert by_name["Kidneybohnen"]["is_pantry_staple"] is False
 
-    assert by_name["Schraubgläser"]["category"] == "Drogerie, Haushalt & Tierbedarf"
-    assert by_name["Cheddar"]["category"] == "Milchprodukte & Tiefkühlkost"
+    assert by_name["Schraubgläser"]["category"] == "Haushalt & Putzen"
+    assert by_name["Cheddar"]["category"] == "Kühlregal & Molkerei"
+
+
+def test_guarded_keyword_fallback_matching():
+    """Verify Section 2.3 guarded keyword matching prevents false substring classifications."""
+    assert recipe_service.infer_category_fallback("Haarspülung") == "Drogerie & Pflege"
+    assert recipe_service.infer_category_fallback("Mundspülung") == "Drogerie & Pflege"
+    assert recipe_service.infer_category_fallback("Gewürzgurken") == "Trockenvorrat & Konserven"
+    assert recipe_service.infer_category_fallback("Eistee") == "Getränke"
+    assert recipe_service.infer_category_fallback("Teewurst") == "Fleisch, Wurst & Fisch"
+    assert recipe_service.infer_category_fallback("Milchpulver") == "Drogerie & Pflege"
+    assert recipe_service.infer_category_fallback("Kokosmilch") == "Trockenvorrat & Konserven"
+    assert recipe_service.infer_category_fallback("Rinderbrühe") == "Öle, Saucen & Gewürze"
+    assert recipe_service.infer_category_fallback("Honigmelone") == "Obst & Gemüse"
+    assert recipe_service.infer_category_fallback("Kräutermischung") == "Öle, Saucen & Gewürze"
+    assert recipe_service.infer_category_fallback("Kräuterbutter") == "Kühlregal & Molkerei"
+    assert recipe_service.infer_category_fallback("Kräuterquark") == "Kühlregal & Molkerei"
+    assert recipe_service.infer_category_fallback("Kräuterseitlinge") == "Obst & Gemüse"
+    assert recipe_service.infer_category_fallback("Petersilienwurzel") == "Obst & Gemüse"
+    assert recipe_service.infer_category_fallback("Basmatireis") == "Trockenvorrat & Konserven"
+    assert recipe_service.infer_category_fallback("Rindfleisch") == "Fleisch, Wurst & Fisch"
+    assert recipe_service.infer_category_fallback("Speiseeis") == "Tiefkühlkost"
+    assert recipe_service.infer_category_fallback("Unbekanntes Spezialding") == "Sonstiges & Saison"
 
 
 def test_strip_plural_markers_and_prevent_double_counting():

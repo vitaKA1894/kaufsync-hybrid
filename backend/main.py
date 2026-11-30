@@ -8,6 +8,12 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel
 
 import models, schemas, auth, recipe_service, price_service
+from categories import (
+    DEFAULT_FALLBACK_CATEGORY,
+    MIGRATION_15_CATEGORIES_KEY,
+    migrate_item_category,
+    normalize_category,
+)
 from database import engine, get_db, SessionLocal
 import json
 import secrets
@@ -92,14 +98,86 @@ def ensure_columns():
                         if not dup:
                             conn.exec_driver_sql(
                                 "INSERT INTO purchase_events (id, list_id, article_key, display_name, category, purchased_date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                                (generate_uuid(), l_id, a_key, i_name.strip(), "Sonstiges", d_str, c_at)
+                                (generate_uuid(), l_id, a_key, i_name.strip(), DEFAULT_FALLBACK_CATEGORY, d_str, c_at)
                             )
             except Exception as bf_err:
                 print(f"Backfill purchase_events notice: {bf_err}")
 
+            # One-time idempotent migration to 15 aisle-optimized categories
+            run_15_category_migration(conn)
+
             conn.commit()
     except Exception as e:
         print(f"ensure_columns error (ignored): {e}")
+
+
+def run_15_category_migration(conn) -> bool:
+    """
+    Idempotent one-time migration of all persisted items, purchase_events,
+    user_item_mappings, and template_items to the 15 target categories.
+    Returns True if migration ran, False if already applied.
+    """
+    conn.exec_driver_sql(
+        "CREATE TABLE IF NOT EXISTS schema_migrations (key VARCHAR PRIMARY KEY, applied_at DATETIME)"
+    )
+    already = conn.exec_driver_sql(
+        "SELECT 1 FROM schema_migrations WHERE key = ?",
+        (MIGRATION_15_CATEGORIES_KEY,),
+    ).first()
+    if already:
+        return False
+
+    # 1. items (active, completed, unavailable, deleted/history)
+    item_rows = conn.exec_driver_sql("SELECT id, name, category FROM items").fetchall()
+    for row_id, name, cat in item_rows:
+        new_cat = migrate_item_category(cat, item_name=name)
+        if new_cat != cat:
+            conn.exec_driver_sql(
+                "UPDATE items SET category = ? WHERE id = ?",
+                (new_cat, row_id),
+            )
+
+    # 2. purchase_events
+    pe_rows = conn.exec_driver_sql(
+        "SELECT id, display_name, article_key, category FROM purchase_events"
+    ).fetchall()
+    for row_id, display_name, article_key, cat in pe_rows:
+        new_cat = migrate_item_category(cat, item_name=display_name or article_key)
+        if new_cat != cat:
+            conn.exec_driver_sql(
+                "UPDATE purchase_events SET category = ? WHERE id = ?",
+                (new_cat, row_id),
+            )
+
+    # 3. user_item_mappings
+    um_rows = conn.exec_driver_sql(
+        "SELECT id, preferred_name, preferred_category, linked_taxonomy_id FROM user_item_mappings"
+    ).fetchall()
+    for row_id, pref_name, pref_cat, tax_id in um_rows:
+        new_cat = migrate_item_category(pref_cat, item_name=pref_name, taxonomy_id=tax_id)
+        if new_cat != pref_cat:
+            conn.exec_driver_sql(
+                "UPDATE user_item_mappings SET preferred_category = ? WHERE id = ?",
+                (new_cat, row_id),
+            )
+
+    # 4. template_items
+    ti_rows = conn.exec_driver_sql(
+        "SELECT id, name, category, taxonomy_id FROM template_items"
+    ).fetchall()
+    for row_id, name, cat, tax_id in ti_rows:
+        new_cat = migrate_item_category(cat, item_name=name, taxonomy_id=tax_id)
+        if new_cat != cat:
+            conn.exec_driver_sql(
+                "UPDATE template_items SET category = ? WHERE id = ?",
+                (new_cat, row_id),
+            )
+
+    conn.exec_driver_sql(
+        "INSERT INTO schema_migrations (key, applied_at) VALUES (?, ?)",
+        (MIGRATION_15_CATEGORIES_KEY, datetime.now(timezone.utc).isoformat()),
+    )
+    return True
 
 ensure_columns()
 
@@ -982,7 +1060,7 @@ def _resolve_taxonomy_canonical(name_or_key: str) -> Optional[Dict[str, Any]]:
             return entry
     return None
 
-def record_purchase_event(db: Session, list_id: str, item_name: str, category: str = "Sonstiges", source_item_id: Optional[str] = None):
+def record_purchase_event(db: Session, list_id: str, item_name: str, category: str = DEFAULT_FALLBACK_CATEGORY, source_item_id: Optional[str] = None):
     if not list_id or not item_name:
         return
     today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -999,7 +1077,7 @@ def record_purchase_event(db: Session, list_id: str, item_name: str, category: s
             list_id=list_id,
             article_key=article_key,
             display_name=(canon.get("name") if canon else None) or item_name.strip(),
-            category=(canon.get("category") if canon else None) or category or "Sonstiges",
+            category=(canon.get("category") if canon else None) or normalize_category(category, item_name=item_name),
             icon=canon.get("icon") if canon else None,
             purchased_date=today_str,
             source_item_id=source_item_id
@@ -1108,7 +1186,7 @@ def get_due_suggestions(
                 "article_key": ev.article_key,
                 "canonical_keys": {raw_ak, group_key},
                 "display_name": (canon_ev.get("name") if canon_ev else None) or ev.display_name,
-                "category": (canon_ev.get("category") if canon_ev else None) or ev.category or "Sonstiges",
+                "category": (canon_ev.get("category") if canon_ev else None) or normalize_category(ev.category, item_name=ev.display_name or ev.article_key),
                 "icon": (canon_ev.get("icon") if canon_ev else None) or ev.icon,
                 "dates": set()
             }
@@ -1118,8 +1196,8 @@ def get_due_suggestions(
             grouped[group_key]["canonical_keys"].add(ev.display_name.strip().lower())
             if not canon_ev:
                 grouped[group_key]["display_name"] = ev.display_name
-        if ev.category and ev.category != "Sonstiges" and not canon_ev:
-            grouped[group_key]["category"] = ev.category
+        if ev.category and ev.category not in ("Sonstiges", DEFAULT_FALLBACK_CATEGORY) and not canon_ev:
+            grouped[group_key]["category"] = normalize_category(ev.category, item_name=ev.display_name or ev.article_key)
         if ev.icon and not canon_ev:
             grouped[group_key]["icon"] = ev.icon
 
@@ -1247,9 +1325,10 @@ def _upsert_single_user_mapping(db: Session, user_id: str, data: schemas.UserIte
         models.UserItemMapping.lookup_key == l_key
     ).first()
 
+    norm_pref_cat = normalize_category(data.preferred_category, item_name=data.preferred_name, taxonomy_id=data.linked_taxonomy_id)
     if existing:
         existing.preferred_name = data.preferred_name.strip()
-        existing.preferred_category = data.preferred_category or "Sonstiges"
+        existing.preferred_category = norm_pref_cat
         existing.preferred_icon = data.preferred_icon
         existing.linked_taxonomy_id = data.linked_taxonomy_id
         existing.updated_at = datetime.now(timezone.utc)
@@ -1260,7 +1339,7 @@ def _upsert_single_user_mapping(db: Session, user_id: str, data: schemas.UserIte
         mapping_type=m_type,
         lookup_key=l_key,
         preferred_name=data.preferred_name.strip(),
-        preferred_category=data.preferred_category or "Sonstiges",
+        preferred_category=norm_pref_cat,
         preferred_icon=data.preferred_icon,
         linked_taxonomy_id=data.linked_taxonomy_id
     )
@@ -1345,7 +1424,7 @@ def _validate_and_build_template_items(template_id: str, items_input: List[schem
             name=name,
             quantity=max(1.0, float(item.quantity or 1.0)),
             unit=(item.unit or "Stk").strip() or "Stk",
-            category=(item.category or "Sonstiges").strip() or "Sonstiges",
+            category=normalize_category(item.category, item_name=name, taxonomy_id=item.taxonomy_id),
             icon=item.icon,
             taxonomy_id=item.taxonomy_id,
             variants_json=json.dumps(variants, ensure_ascii=False) if variants else None,
@@ -1817,7 +1896,7 @@ async def create_item(
     item_kwargs = {
         "list_id": list_id,
         "name": item_data.name,
-        "category": item_data.category or "Sonstiges",
+        "category": normalize_category(item_data.category, item_name=item_data.name, taxonomy_id=item_data.taxonomy_id),
         "quantity": item_data.quantity,
         "unit": item_data.unit or "Stk",
         "note": item_data.note,
@@ -1995,7 +2074,7 @@ def _add_or_merge_target_item(
     new_item = models.Item(
         list_id=list_id,
         name=name,
-        category=category or "Sonstiges",
+        category=normalize_category(category, item_name=name),
         quantity=quantity or 1.0,
         unit=unit or "Stk",
         note=note,
@@ -2360,7 +2439,7 @@ async def update_item(
         db_item.status = new_status_norm
     if item_data.quantity is not None: db_item.quantity = item_data.quantity
     if item_data.note is not None: db_item.note = item_data.note
-    if hasattr(item_data, 'category') and item_data.category is not None: db_item.category = item_data.category
+    if hasattr(item_data, 'category') and item_data.category is not None: db_item.category = normalize_category(item_data.category, item_name=db_item.name)
     if item_data.tags is not None: db_item.tags = item_data.tags
     if hasattr(item_data, 'scanned_barcode') and item_data.scanned_barcode is not None:
         db_item.scanned_barcode = item_data.scanned_barcode
@@ -2516,7 +2595,7 @@ async def sync_list(
                     was_deleted = existing.is_deleted
                     existing.is_deleted = False
                     existing.name = name
-                    existing.category = payload.get("category", existing.category or "Sonstiges")
+                    existing.category = normalize_category(payload.get("category", existing.category), item_name=name, taxonomy_id=payload.get("taxonomy_id"))
                     existing.quantity = payload.get("quantity", existing.quantity or 1)
                     existing.unit = payload.get("unit", existing.unit or "Stk")
                     existing.note = payload.get("note", existing.note)
@@ -2537,7 +2616,7 @@ async def sync_list(
                         id=target_id or models.generate_uuid(),
                         list_id=list_id,
                         name=name,
-                        category=payload.get("category", "Sonstiges"),
+                        category=normalize_category(payload.get("category"), item_name=name, taxonomy_id=payload.get("taxonomy_id")),
                         quantity=payload.get("quantity", 1),
                         unit=payload.get("unit", "Stk"),
                         note=payload.get("note"),
@@ -2565,7 +2644,10 @@ async def sync_list(
                     old_status = _normalize_item_status(item.status)
                     for field in ["name", "category", "quantity", "unit", "note", "tags", "scanned_barcode"]:
                         if field in payload and payload[field] is not None:
-                            setattr(item, field, payload[field])
+                            val = payload[field]
+                            if field == "category":
+                                val = normalize_category(val, item_name=payload.get("name") or item.name, taxonomy_id=payload.get("taxonomy_id"))
+                            setattr(item, field, val)
                     if "status" in payload and payload["status"] is not None:
                         item.status = _normalize_item_status(payload["status"])
                     item.updated_at = now

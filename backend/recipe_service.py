@@ -536,60 +536,184 @@ def match_ingredient_to_taxonomy(name: str, taxonomy_data: List[Dict[str, Any]])
     return best_match, conf
 
 def infer_category_fallback(name: str) -> str:
-    lower = name.lower()
+    lower = (name or '').lower()
 
-    # Specific overrides before broad substring checks
-    if any(k in lower for k in ['spülmaschinensalz', 'regeneriersalz', 'geschirrspülsalz', 'reiniger', 'spülmittel', 'seife', 'shampoo', 'zahnpasta', 'folie', 'alufolie', 'backpapier', 'müllbeutel', 'schraubglas', 'schraubgläser', 'bürste', 'tuch', 'tücher']):
-        return 'Drogerie, Haushalt & Tierbedarf'
+    # 1. Guarded specific overrides BEFORE broad substring checks (Section 2.3)
+    # *spülung: Haarspülung / Mundspülung -> Drogerie & Pflege (not Haushalt & Putzen)
+    if any(k in lower for k in ['haarspülung', 'mundspülung', 'conditioner', 'mundwasser']):
+        return 'Drogerie & Pflege'
 
-    if any(k in lower for k in ['kokosmilch', 'tütensuppe', 'fertigsuppe', 'knoblauchpulver', 'zwiebelpulver', 'agavendicksaft', 'ahornsirup', 'zuckerrübensirup', 'gelierzucker', 'vanillezucker']):
-        return 'Vorratskammer'
+    # *gewürz*: Gewürzgurken -> Trockenvorrat & Konserven (not Öle, Saucen & Gewürze)
+    if any(k in lower for k in ['gewürzgurke', 'essiggurke', 'cornichon']):
+        return 'Trockenvorrat & Konserven'
 
-    # Fleisch & Fisch
+    # *tee*: Eistee -> Getränke; Teewurst -> Fleisch, Wurst & Fisch (not Frühstück & Kaffee)
+    if 'eistee' in lower:
+        return 'Getränke'
+    if 'teewurst' in lower:
+        return 'Fleisch, Wurst & Fisch'
+
+    # *milch*: Milchpulver / baby formula -> Drogerie & Pflege; Kokosmilch -> Trockenvorrat & Konserven
+    if any(k in lower for k in ['milchpulver', 'anfangsmilch', 'folgemilch', 'babynahrung']):
+        return 'Drogerie & Pflege'
+    if 'kokosmilch' in lower:
+        return 'Trockenvorrat & Konserven'
+
+    # *rind*: Rinderbrühe (and other broths) -> Öle, Saucen & Gewürze (not Fleisch, Wurst & Fisch)
+    if any(k in lower for k in ['brühe', 'bouillon', 'rinderbrühe', 'hühnerbrühe', 'gemüsebrühe']):
+        return 'Öle, Saucen & Gewürze'
+
+    # *honig*: Honigmelone -> Obst & Gemüse (not Frühstück & Kaffee)
+    if any(k in lower for k in ['honigmelone', 'wassermelone', 'melone']):
+        return 'Obst & Gemüse'
+
+    # *kräuter* / *petersilie*:
+    if any(k in lower for k in ['kräuterseitling', 'petersilienwurzel']):
+        return 'Obst & Gemüse'
+    if any(k in lower for k in ['kräuterbutter', 'kräuterquark']):
+        return 'Kühlregal & Molkerei'
+    if any(k in lower for k in ['kräutermischung', 'salatkräuter', 'kräuter der provence']):
+        return 'Öle, Saucen & Gewürze'
+
+    # 2. Tierbedarf
+    if any(k in lower for k in ['hundefutter', 'katzenfutter', 'katzenstreu', 'vogelfutter', 'fischfutter', 'leckerli']):
+        return 'Tierbedarf'
+
+    # 3. Haushalt & Putzen
     if any(k in lower for k in [
-        'fleisch', 'hack', 'wurst', 'würst', 'wiener', 'hähnchen', 'huhn', 'pute',
-        'rind', 'schwein', 'kalb', 'lamm', 'wild', 'fisch', 'lachs', 'thunfisch',
-        'forelle', 'kabeljau', 'dorsch', 'garnele', 'scampi', 'shrimp', 'meeresfrüchte',
-        'rippchen', 'spareribs', 'ribs', 'schnitzel', 'steak', 'gulasch', 'braten', 'speck', 'bacon', 'schinken'
+        'spülmaschinensalz', 'regeneriersalz', 'geschirrspülsalz', 'spülmaschinentab', 'klarspüler',
+        'spülmittel', 'waschmittel', 'weichspüler', 'fleckentferner', 'reiniger', 'entkalker',
+        'scheuermilch', 'desinfektionsmittel', 'schwamm', 'allzwecktuch', 'allzwecktücher',
+        'mikrofasertuch', 'geschirrtuch', 'staubtuch', 'staubtücher', 'küchenrolle', 'toilettenpapier',
+        'klopapier', 'serviette', 'folie', 'alufolie', 'backpapier', 'frischhaltefolie',
+        'gefrierbeutel', 'müllbeutel', 'müllsack', 'staubsaugerbeutel', 'schraubglas', 'schraubgläser',
+        'batterie', 'glühbirne', 'teelicht', 'streichholz', 'streichhölzer', 'zahnstocher', 'strohhalm'
     ]):
-        return 'Fleisch & Fisch'
+        return 'Haushalt & Putzen'
 
-    # Brot & Backwaren
-    if any(k in lower for k in ['brot', 'brötchen', 'toast', 'baguette', 'croissant', 'bun', 'ciabatta', 'tortilla', 'wrap', 'pita', 'semmel']):
+    # 4. Drogerie & Pflege
+    if any(k in lower for k in [
+        'shampoo', 'duschgel', 'seife', 'flüssigseife', 'bodylotion', 'gesichtscreme', 'handcreme',
+        'lippenpflege', 'deo', 'deodorant', 'rasierer', 'rasierklinge', 'rasierschaum',
+        'zahnbürste', 'zahnpasta', 'zahnseide', 'haargel', 'haarspray', 'damenbinde', 'slipeinlage',
+        'tampon', 'taschentuch', 'taschentücher', 'kosmetiktuch', 'kosmetiktücher', 'feuchttuch',
+        'feuchttücher', 'wattepad', 'wattestäbchen', 'nagellack', 'make-up', 'windel', 'schnuller',
+        'wundschutzcreme', 'babyshampoo', 'pflaster', 'schmerzmittel', 'sonnencreme', 'insektenschutz',
+        'kondom', 'kontaktlinsen', 'vitamin', 'proteinpulver'
+    ]):
+        return 'Drogerie & Pflege'
+
+    # 5. Tiefkühlkost (word-boundary guarded for eis/tk so Reis/Fleisch never match)
+    if re.search(r'\b(tiefkühl|tk|speiseeis|wassereis|eiscreme|eiswürfel|eis|fischstäbchen|schlemmerfilet|kroketten|pommes|frühlingsrollen|nuggets)\b', lower) or 'tiefkühl' in lower or 'pizza' in lower:
+        return 'Tiefkühlkost'
+
+    # 6. Fleisch, Wurst & Fisch
+    if any(k in lower for k in [
+        'fleisch', 'hackfleisch', 'rinderhack', 'mett', 'wurst', 'würst', 'wiener', 'bockwurst',
+        'bratwurst', 'fleischwurst', 'leberwurst', 'mettwurst', 'salami', 'mortadella', 'leberkäse',
+        'frikadelle', 'schinken', 'speck', 'bacon', 'hähnchen', 'huhn', 'pute', 'ente',
+        'rind', 'schwein', 'kalb', 'lamm', 'wild', 'kasseler', 'rippchen', 'spareribs', 'ribs',
+        'schnitzel', 'steak', 'gulasch', 'braten', 'fisch', 'lachs', 'forelle', 'kabeljau',
+        'dorsch', 'seelachs', 'hering', 'makrele', 'garnele', 'scampi', 'shrimp', 'muschel',
+        'tintenfisch', 'krebsfleisch', 'meeresfrüchte'
+    ]):
+        return 'Fleisch, Wurst & Fisch'
+
+    # 7. Brot & Backwaren
+    if any(k in lower for k in [
+        'brot', 'brötchen', 'toast', 'baguette', 'croissant', 'bun', 'ciabatta',
+        'tortilla', 'wrap', 'pita', 'semmel', 'laugengebäck', 'zwieback', 'kuchen', 'muffin', 'waffel'
+    ]):
         return 'Brot & Backwaren'
 
-    # Milchprodukte & Tiefkühlkost
-    if any(k in lower for k in ['milch', 'käse', 'joghurt', 'sahne', 'quark', 'butter', 'schmand', 'creme', 'crème', 'frischkäse', 'mascarpone', 'mozzarella', 'parmesan', 'feta', 'gouda', 'ricotta', 'tiefkühl', 'tk', 'eis']):
-        return 'Milchprodukte & Tiefkühlkost'
-
-    # Obst & Gemüse (including fresh herbs)
+    # 8. Kühlregal & Molkerei
     if any(k in lower for k in [
-        'salat', 'kohl', 'pilz', 'champignon', 'beere', 'frucht', 'apfel', 'äpfel', 'birne', 'banane',
-        'tomate', 'gurke', 'paprika', 'zucchini', 'aubergine', 'karotte', 'möhre', 'kartoffel',
-        'zwiebel', 'knoblauch', 'lauch', 'porree', 'spinat', 'brokkoli', 'ingwer', 'kürbis',
-        'radieschen', 'spargel', 'zitrone', 'limette', 'orange', 'petersilie', 'basilikum', 'schnittlauch', 'dill', 'koriander', 'minze'
+        'milch', 'käse', 'joghurt', 'skyr', 'kefir', 'ayran', 'sahne', 'schmand',
+        'crème fraîche', 'creme fraiche', 'quark', 'butter', 'margarine', 'eier',
+        'mascarpone', 'mozzarella', 'parmesan', 'feta', 'gouda', 'ricotta', 'cheddar',
+        'camembert', 'emmental', 'edamer', 'burrata', 'gorgonzola', 'halloumi', 'hirtenkäse',
+        'frischkäse', 'hüttenkäse', 'pudding', 'grießbrei', 'blätterteig', 'pizzateig',
+        'hefeteig', 'gnocchi', 'maultaschen', 'schupfnudeln', 'spätzle', 'tortellini',
+        'hummus', 'guacamole', 'tsatsiki', 'antipasti', 'tofu', 'vegane wurst', 'veganes hack'
+    ]):
+        return 'Kühlregal & Molkerei'
+
+    # 9. Obst & Gemüse (including fresh herbs)
+    if any(k in lower for k in [
+        'salat', 'kohl', 'pilz', 'champignon', 'pfifferling', 'steinpilz', 'shiitake',
+        'beere', 'frucht', 'apfel', 'äpfel', 'birne', 'banane', 'tomate', 'gurke',
+        'paprika', 'zucchini', 'aubergine', 'karotte', 'möhre', 'kartoffel', 'süßkartoffel',
+        'zwiebel', 'knoblauch', 'lauch', 'porree', 'spinat', 'brokkoli', 'ingwer', 'kurkuma',
+        'kürbis', 'radieschen', 'spargel', 'zitrone', 'limette', 'orange', 'mandarine',
+        'kiwi', 'mango', 'ananas', 'avocado', 'traube', 'kirsche', 'pflaume', 'pfirsich',
+        'nektarine', 'aprikose', 'feige', 'dattel', 'granatapfel', 'grapefruit', 'pomelo',
+        'papaya', 'maracuja', 'physalis', 'rhabarber', 'fenchel', 'sellerie', 'pastinake',
+        'rote bete', 'rettich', 'chicorée', 'mangold', 'artischocke', 'meerrettich', 'kresse',
+        'petersilie', 'basilikum', 'schnittlauch', 'dill', 'koriander', 'minze', 'rosmarin', 'thymian', 'salbei'
     ]):
         return 'Obst & Gemüse'
 
-    # Getränke & Genussmittel
-    if any(k in lower for k in ['wasser', 'saft', 'cola', 'limonade', 'bier', 'wein', 'sekt', 'kaffee', 'espresso', 'tee', 'sirup', 'likör', 'rum', 'gin', 'vodka']):
-        return 'Getränke & Genussmittel'
-
-    # Drogerie & Haushalt (remaining container words like Glas/Gläser)
-    if any(k in lower for k in ['glas', 'gläser']):
-        return 'Drogerie, Haushalt & Tierbedarf'
-
-    # Vorratskammer (Standard cooking staples & pantry)
+    # 10. Backen
     if any(k in lower for k in [
-        'zucker', 'mehl', 'stärke', 'backpulver', 'hefe', 'vanille', 'kakao',
-        'öl', 'olivenöl', 'essig', 'balsamico', 'salz', 'pfeffer', 'gewürz', 'curry',
-        'oregano', 'thymian', 'rosmarin', 'brühe', 'bouillon', 'sauce', 'soße', 'senf',
-        'ketchup', 'mayo', 'tomatenmark', 'pesto', 'nudeln', 'pasta', 'spaghetti', 'reis',
-        'haferflocken', 'müsli', 'honig', 'marmelade', 'konfitüre', 'nuss', 'nüsse', 'mandel', 'chia', 'linse', 'kichererbse'
+        'mehl', 'zucker', 'puderzucker', 'vanillezucker', 'backpulver', 'natron', 'hefe',
+        'trockenbackhefe', 'speisestärke', 'stärke', 'gelatine', 'sahnesteif', 'tortenguss',
+        'kuvertüre', 'backaroma', 'vanilleschote', 'vanillesauce', 'grieß', 'paniermehl',
+        'mandel', 'haselnuss', 'haselnüsse', 'walnuss', 'walnüsse', 'pinienkern', 'rosine', 'kokosraspel'
     ]):
-        return 'Vorratskammer'
+        return 'Backen'
 
-    return 'Sonstiges'
+    # 11. Frühstück & Kaffee
+    if any(k in lower for k in [
+        'kaffee', 'espresso', 'kakao', 'trinkschokolade', 'matcha', 'tee',
+        'haferflocken', 'müsli', 'cornflakes', 'müsliriegel', 'chiasamen', 'leinsamen',
+        'marmelade', 'konfitüre', 'honig', 'nuss-nougat', 'erdnussbutter', 'mandelmus',
+        'cashewmus', 'agavendicksaft', 'ahornsirup', 'zuckerrübensirup', 'aufstrich'
+    ]):
+        return 'Frühstück & Kaffee'
+
+    # 12. Süßigkeiten & Snacks
+    if any(k in lower for k in [
+        'schokolade', 'schokoriegel', 'praline', 'keks', 'lebkuchen', 'plätzchen',
+        'fruchtgummi', 'gummibär', 'bonbon', 'lakritz', 'kaugummi', 'chips',
+        'tortillachips', 'erdnussflips', 'popcorn', 'salzstange', 'salzbrezel',
+        'reiswaffel', 'erdnuss', 'erdnüsse', 'cashew', 'pistazie', 'studentenfutter', 'apfelring'
+    ]):
+        return 'Süßigkeiten & Snacks'
+
+    # 13. Getränke
+    if any(k in lower for k in [
+        'wasser', 'mineralwasser', 'saft', 'schorle', 'cola', 'limonade', 'eistee',
+        'energy drink', 'mate', 'smoothie', 'sportgetränk', 'tonic', 'bier', 'wein',
+        'sekt', 'prosecco', 'hugo', 'glühwein', 'gin', 'rum', 'wodka', 'vodka', 'whisky', 'schnaps', 'likör'
+    ]):
+        return 'Getränke'
+
+    # 14. Öle, Saucen & Gewürze
+    if any(k in lower for k in [
+        'öl', 'olivenöl', 'rapsöl', 'sonnenblumenöl', 'kokosöl', 'essig', 'balsamico',
+        'pesto', 'ketchup', 'mayo', 'mayonnaise', 'senf', 'remoulade', 'tomatenmark',
+        'tomatensauce', 'dressing', 'bbq', 'sojasauce', 'asiasauce', 'fischsauce',
+        'austernsoße', 'sriracha', 'misopaste', 'tahini', 'salz', 'pfeffer', 'gewürz',
+        'curry', 'paprikapulver', 'zimt', 'oregano', 'majoran', 'bohnenkraut', 'lorbeer',
+        'muskat', 'kardamom', 'kreuzkümmel', 'kümmel', 'safran', 'sternanis', 'wacholder',
+        'piment', 'cayenne', 'chili-flocken', 'knoblauchpulver', 'zwiebelpulver',
+        'saucenbinder', 'sauce', 'soße'
+    ]):
+        return 'Öle, Saucen & Gewürze'
+
+    # 15. Trockenvorrat & Konserven
+    if any(k in lower for k in [
+        'nudel', 'pasta', 'spaghetti', 'penne', 'lasagne', 'glasnudel', 'reisnudel',
+        'udon', 'mie-nudel', 'reis', 'basmati', 'sushi-reis', 'milchreis', 'couscous',
+        'bulgur', 'quinoa', 'polenta', 'hirse', 'bohne', 'kidneybohne', 'linse',
+        'kichererbse', 'erbse', 'mais', 'dosentomaten', 'passierte tomaten', 'stückige tomaten',
+        'thunfisch', 'sardine', 'sardelle', 'olive', 'kapern', 'silberzwiebel', 'sauerkraut',
+        'apfelmus', 'preiselbeeren im glas', 'jalapeño', 'fertigsuppe', 'tütensuppe',
+        'fertiggericht', 'knödel', 'kartoffelpüree', 'croutons', 'sojagranulat', 'konserve'
+    ]):
+        return 'Trockenvorrat & Konserven'
+
+    return 'Sonstiges & Saison'
 
 # --- SMART PANTRY / STAPLE DETECTION ---
 STAPLES_KEYWORDS = [

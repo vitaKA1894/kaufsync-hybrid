@@ -55,7 +55,7 @@ export function buildTemplateItemsFromList(listItems = []) {
         name: it.name.trim(),
         quantity: Math.max(1, Number(it.quantity) || 1),
         unit: it.unit || resolved.defaultUnit || 'Stk',
-        category: it.category || resolved.category || 'Sonstiges',
+        category: it.category || resolved.category || 'Sonstiges & Saison',
         icon: it.icon || resolved.icon || null,
         taxonomy_id: it.taxonomy_id || resolved.taxonomyId || null,
         variants: variantPills,
@@ -76,13 +76,13 @@ export function buildTemplateItemsFromActivityBatch(itemNames = [], resolveFn = 
     if (counts.has(key)) {
       counts.get(key).quantity += 1;
     } else {
-      const resolved = resolveFn ? resolveFn(name) : { name, category: 'Sonstiges' };
+      const resolved = resolveFn ? resolveFn(name) : { name, category: 'Sonstiges & Saison' };
       counts.set(key, {
         id: genId('titem'),
         name: resolved.name || name,
         quantity: 1,
         unit: resolved.defaultUnit || 'Stk',
-        category: resolved.category || 'Sonstiges',
+        category: resolved.category || 'Sonstiges & Saison',
         icon: resolved.icon || null,
         taxonomy_id: resolved.taxonomyId || null,
         variants: [],
@@ -106,7 +106,7 @@ export function toBulkItemPayloads(selectedTemplateItems = []) {
       name: it.name,
       quantity: Math.max(1, Number(it.quantity) || 1),
       unit: it.unit || 'Stk',
-      category: it.category || 'Sonstiges',
+      category: it.category || 'Sonstiges & Saison',
       tags: JSON.stringify(allTags),
       note: '',
       taxonomy_id: it.taxonomy_id || null
@@ -373,7 +373,7 @@ export async function applyTemplateToTargetList({ listId, templateName, selected
                 id: it.id,
                 list_id: listId,
                 name: it.name,
-                category: it.category || 'Sonstiges',
+                category: it.category || 'Sonstiges & Saison',
                 quantity: it.quantity || 1,
                 unit: it.unit || 'Stk',
                 note: it.note || '',

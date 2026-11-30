@@ -3,6 +3,9 @@ import './style.css'
 import App from './App.vue'
 import router from './router'
 import { Capacitor } from '@capacitor/core'
+import { runClient15CategoryMigration } from './utils/clientMigration'
+
+runClient15CategoryMigration()
 
 const app = createApp(App)
 app.use(router)

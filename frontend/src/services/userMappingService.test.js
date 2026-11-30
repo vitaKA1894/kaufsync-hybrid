@@ -39,38 +39,38 @@ localStorage.clear();
 setUser('user-a');
 const defaultMilch = resolveArticleWithUserLayer('Milch');
 assert.strictEqual(defaultMilch.source, 'taxonomy');
-assert.strictEqual(defaultMilch.category, 'Milchprodukte & Tiefkühlkost');
+assert.strictEqual(defaultMilch.category, 'Kühlregal & Molkerei');
 
 // 2. Learn category override for User A
 await learnArticleMapping({
   name: 'Milch',
-  category: 'Getränke & Genussmittel',
+  category: 'Getränke',
   taxonomyId: defaultMilch.taxonomyId
 });
 
 const userAMilch = resolveArticleWithUserLayer('Milch');
 assert.strictEqual(userAMilch.source, 'user_mapping');
-assert.strictEqual(userAMilch.category, 'Getränke & Genussmittel');
+assert.strictEqual(userAMilch.category, 'Getränke');
 
 // 3. Strict Per-User Isolation: User B still gets global taxonomy default!
 setUser('user-b');
 const userBMilch = resolveArticleWithUserLayer('Milch');
 assert.strictEqual(userBMilch.source, 'taxonomy');
-assert.strictEqual(userBMilch.category, 'Milchprodukte & Tiefkühlkost');
+assert.strictEqual(userBMilch.category, 'Kühlregal & Molkerei');
 
 // 4. Offline Barcode Learning & Repeat Recognition for User A
 setUser('user-a');
 await learnBarcodeMapping({
   barcode: '4001234567899',
   name: 'Ja! Vollmilch 3,5%',
-  category: 'Milchprodukte & Tiefkühlkost',
+  category: 'Kühlregal & Molkerei',
   taxonomyId: defaultMilch.taxonomyId
 });
 
 const offlineBarcodeHit = resolveArticleWithUserLayer('', '4001234567899');
 assert.strictEqual(offlineBarcodeHit.source, 'user_mapping');
 assert.strictEqual(offlineBarcodeHit.name, 'Ja! Vollmilch 3,5%');
-assert.strictEqual(offlineBarcodeHit.category, 'Milchprodukte & Tiefkühlkost');
+assert.strictEqual(offlineBarcodeHit.category, 'Kühlregal & Molkerei');
 
 // User B does NOT see User A's scanned barcode
 setUser('user-b');
@@ -81,18 +81,18 @@ assert.strictEqual(userBBarcode.source, 'custom');
 setUser('user-a');
 await learnArticleMapping({
   name: 'Kaffeefilter Größe 4',
-  category: 'Drogerie, Haushalt & Tierbedarf'
+  category: 'Haushalt & Putzen'
 });
 const customSearch = searchWithUserOverrides('Kaffeefilter');
 assert(
-  customSearch.some(r => r.name === 'Kaffeefilter Größe 4' && r.category === 'Drogerie, Haushalt & Tierbedarf'),
+  customSearch.some(r => r.name === 'Kaffeefilter Größe 4' && r.category === 'Haushalt & Putzen'),
   'Custom learned item must appear in search results with learned category'
 );
 
 // 6. Reverting back to original global taxonomy default removes redundant override automatically
 await learnArticleMapping({
   name: 'Milch',
-  category: 'Milchprodukte & Tiefkühlkost',
+  category: 'Kühlregal & Molkerei',
   taxonomyId: defaultMilch.taxonomyId
 });
 const revertedMilch = resolveArticleWithUserLayer('Milch');
@@ -107,7 +107,7 @@ await resetAllUserMappings();
 assert.strictEqual(userMappings.value.length, 0);
 
 // 8. Clear on logout/account delete
-await learnArticleMapping({ name: 'Testartikel', category: 'Sonstiges' });
+await learnArticleMapping({ name: 'Testartikel', category: 'Sonstiges & Saison' });
 assert.strictEqual(userMappings.value.length, 1);
 clearLocalUserMappings();
 assert.strictEqual(userMappings.value.length, 0);

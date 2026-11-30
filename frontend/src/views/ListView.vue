@@ -16,6 +16,13 @@ import QrcodeVue from 'qrcode.vue';
 import LoyaltyCardModal from '../components/LoyaltyCardModal.vue';
 import { getCardForList, getCachedCardForListSync, syncCardForList } from '../services/loyaltyCardService';
 import { reorderCategories } from '../utils/categoryOrder';
+import {
+  CATEGORIES,
+  DEFAULT_CATEGORY_ORDER,
+  DEFAULT_FALLBACK_CATEGORY,
+  normalizeCategory
+} from '../utils/categories';
+import { isValid15CategoryOrder } from '../utils/clientMigration';
 import { useBottomSheetDrag } from '../utils/useBottomSheetDrag';
 import SyncStatusBadge from '../components/SyncStatusBadge.vue';
 import { App as CapApp } from '@capacitor/app';
@@ -512,16 +519,7 @@ const cancelPress = () => {
 };
 
 // --- KATEGORIE DEFINITIONEN ---
-const predefinedCategories = [
-  { name: 'Obst & Gemüse', color: '#86efac', bg: '#86efac' }, // Tailwind bg-green-300
-  { name: 'Brot & Backwaren', color: '#fef08a', bg: '#fef08a' }, // Tailwind bg-yellow-200
-  { name: 'Fleisch & Fisch', color: '#fca5a5', bg: '#fca5a5' }, // Tailwind bg-rose-300
-  { name: 'Milchprodukte & Tiefkühlkost', color: '#93c5fd', bg: '#93c5fd' }, // Tailwind bg-blue-300
-  { name: 'Vorratskammer', color: '#fdba74', bg: '#fdba74' }, // Tailwind bg-orange-300
-  { name: 'Getränke & Genussmittel', color: '#a5b4fc', bg: '#a5b4fc' }, // Tailwind bg-indigo-300
-  { name: 'Drogerie, Haushalt & Tierbedarf', color: '#5eead4', bg: '#5eead4' }, // Tailwind bg-teal-300
-  { name: 'Sonstiges', color: '#d8b4fe', bg: '#d8b4fe' } // Tailwind bg-fuchsia-300
-];
+const predefinedCategories = CATEGORIES.map(c => ({ name: c.name, color: c.color, bg: c.color }));
 
 const getTagStyle = (tag) => {
   const t = tag.toLowerCase();
@@ -682,29 +680,47 @@ watch(metaTagCounts, (newCounts) => {
 }, { deep: true });
 
 // --- MARKT SPEZIFISCHE DEFAULTS (JSON-Konfiguration) ---
+const DRUGSTORE_DEFAULT_ORDER = [
+  'Drogerie & Pflege',
+  'Haushalt & Putzen',
+  'Tierbedarf',
+  'Sonstiges & Saison',
+  'Getränke',
+  'Süßigkeiten & Snacks',
+  'Frühstück & Kaffee',
+  'Trockenvorrat & Konserven',
+  'Öle, Saucen & Gewürze',
+  'Backen',
+  'Kühlregal & Molkerei',
+  'Tiefkühlkost',
+  'Brot & Backwaren',
+  'Obst & Gemüse',
+  'Fleisch, Wurst & Fisch'
+];
+
 const chainsConfig = {
-  aldi: { marketType: "discounter", defaultOrder: ["Obst & Gemüse", "Brot & Backwaren", "Fleisch & Fisch", "Milchprodukte & Tiefkühlkost", "Vorratskammer", "Getränke & Genussmittel", "Drogerie, Haushalt & Tierbedarf", "Sonstiges"] },
-  lidl: { marketType: "discounter", defaultOrder: ["Obst & Gemüse", "Brot & Backwaren", "Fleisch & Fisch", "Milchprodukte & Tiefkühlkost", "Vorratskammer", "Getränke & Genussmittel", "Drogerie, Haushalt & Tierbedarf", "Sonstiges"] },
-  netto: { marketType: "discounter", defaultOrder: ["Obst & Gemüse", "Brot & Backwaren", "Fleisch & Fisch", "Milchprodukte & Tiefkühlkost", "Vorratskammer", "Getränke & Genussmittel", "Drogerie, Haushalt & Tierbedarf", "Sonstiges"] },
-  penny: { marketType: "discounter", defaultOrder: ["Obst & Gemüse", "Brot & Backwaren", "Fleisch & Fisch", "Milchprodukte & Tiefkühlkost", "Vorratskammer", "Getränke & Genussmittel", "Drogerie, Haushalt & Tierbedarf", "Sonstiges"] },
-  rewe: { marketType: "supermarket", defaultOrder: ["Obst & Gemüse", "Brot & Backwaren", "Fleisch & Fisch", "Milchprodukte & Tiefkühlkost", "Vorratskammer", "Getränke & Genussmittel", "Drogerie, Haushalt & Tierbedarf", "Sonstiges"] },
-  edeka: { marketType: "supermarket", defaultOrder: ["Obst & Gemüse", "Brot & Backwaren", "Fleisch & Fisch", "Milchprodukte & Tiefkühlkost", "Vorratskammer", "Getränke & Genussmittel", "Drogerie, Haushalt & Tierbedarf", "Sonstiges"] },
-  kaufland: { marketType: "supermarket", defaultOrder: ["Obst & Gemüse", "Brot & Backwaren", "Fleisch & Fisch", "Milchprodukte & Tiefkühlkost", "Vorratskammer", "Getränke & Genussmittel", "Drogerie, Haushalt & Tierbedarf", "Sonstiges"] },
-  dm: { 
-    marketType: "drugstore", 
-    defaultOrder: ["Drogerie, Haushalt & Tierbedarf", "Sonstiges", "Getränke & Genussmittel", "Vorratskammer", "Milchprodukte & Tiefkühlkost", "Brot & Backwaren", "Obst & Gemüse", "Fleisch & Fisch"],
-    categoryMeta: { "Obst & Gemüse": { deprioritized: true }, "Fleisch & Fisch": { deprioritized: true }, "Brot & Backwaren": { deprioritized: true }, "Milchprodukte & Tiefkühlkost": { deprioritized: true } }
+  aldi: { marketType: "discounter", defaultOrder: [...DEFAULT_CATEGORY_ORDER] },
+  lidl: { marketType: "discounter", defaultOrder: [...DEFAULT_CATEGORY_ORDER] },
+  netto: { marketType: "discounter", defaultOrder: [...DEFAULT_CATEGORY_ORDER] },
+  penny: { marketType: "discounter", defaultOrder: [...DEFAULT_CATEGORY_ORDER] },
+  rewe: { marketType: "supermarket", defaultOrder: [...DEFAULT_CATEGORY_ORDER] },
+  edeka: { marketType: "supermarket", defaultOrder: [...DEFAULT_CATEGORY_ORDER] },
+  kaufland: { marketType: "supermarket", defaultOrder: [...DEFAULT_CATEGORY_ORDER] },
+  dm: {
+    marketType: "drugstore",
+    defaultOrder: [...DRUGSTORE_DEFAULT_ORDER],
+    categoryMeta: { "Obst & Gemüse": { deprioritized: true }, "Fleisch, Wurst & Fisch": { deprioritized: true }, "Brot & Backwaren": { deprioritized: true }, "Kühlregal & Molkerei": { deprioritized: true }, "Tiefkühlkost": { deprioritized: true } }
   },
-  rossmann: { 
-    marketType: "drugstore", 
-    defaultOrder: ["Drogerie, Haushalt & Tierbedarf", "Sonstiges", "Getränke & Genussmittel", "Vorratskammer", "Milchprodukte & Tiefkühlkost", "Brot & Backwaren", "Obst & Gemüse", "Fleisch & Fisch"],
-    categoryMeta: { "Obst & Gemüse": { deprioritized: true }, "Fleisch & Fisch": { deprioritized: true }, "Brot & Backwaren": { deprioritized: true }, "Milchprodukte & Tiefkühlkost": { deprioritized: true } }
+  rossmann: {
+    marketType: "drugstore",
+    defaultOrder: [...DRUGSTORE_DEFAULT_ORDER],
+    categoryMeta: { "Obst & Gemüse": { deprioritized: true }, "Fleisch, Wurst & Fisch": { deprioritized: true }, "Brot & Backwaren": { deprioritized: true }, "Kühlregal & Molkerei": { deprioritized: true }, "Tiefkühlkost": { deprioritized: true } }
   },
-  metro: { marketType: "wholesale", defaultOrder: ["Obst & Gemüse", "Fleisch & Fisch", "Milchprodukte & Tiefkühlkost", "Brot & Backwaren", "Vorratskammer", "Getränke & Genussmittel", "Drogerie, Haushalt & Tierbedarf", "Sonstiges"] },
-  selgros: { marketType: "wholesale", defaultOrder: ["Obst & Gemüse", "Fleisch & Fisch", "Milchprodukte & Tiefkühlkost", "Brot & Backwaren", "Vorratskammer", "Getränke & Genussmittel", "Drogerie, Haushalt & Tierbedarf", "Sonstiges"] }
+  metro: { marketType: "wholesale", defaultOrder: [...DEFAULT_CATEGORY_ORDER] },
+  selgros: { marketType: "wholesale", defaultOrder: [...DEFAULT_CATEGORY_ORDER] }
 };
 
-const selectedCategory = ref(predefinedCategories[7]); // Default: Sonstiges
+const selectedCategory = ref(predefinedCategories[predefinedCategories.length - 1]); // Default: Sonstiges & Saison
 const categoryOrder = ref([]); 
 const isCustomOrder = ref(false); // Flag, um zu wissen ob der User überschrieben hat
 
@@ -720,9 +736,14 @@ const loadCategoryOrder = () => {
   const saved = localStorage.getItem(`ks_sort_${listId}`);
   if (saved) {
     try {
-      categoryOrder.value = JSON.parse(saved);
-      isCustomOrder.value = true;
-      return;
+      const parsed = JSON.parse(saved);
+      if (isValid15CategoryOrder(parsed)) {
+        categoryOrder.value = parsed;
+        isCustomOrder.value = true;
+        return;
+      }
+      // Stale legacy 8-category order: remove so market resets cleanly to 15-category default
+      localStorage.removeItem(`ks_sort_${listId}`);
     } catch (e) {}
   }
 
@@ -981,7 +1002,7 @@ const handleAddItem = async (itemPayload) => {
     name: itemPayload.name,
     quantity: itemPayload.quantity || 1,
     unit: itemPayload.unit || 'Stk',
-    category: itemPayload.category || 'Sonstiges',
+    category: normalizeCategory(itemPayload.category, itemPayload.name, itemPayload.taxonomy_id || null),
     tags: itemPayload.tags || '',
     note: itemPayload.note || '',
     status: 'active',
@@ -1932,7 +1953,7 @@ const getInitials = (name) => {
 };
 
 const getCategoryDef = (catName) => {
-  return predefinedCategories.find(c => c.name === catName) || predefinedCategories[7];
+  return predefinedCategories.find(c => c.name === catName) || predefinedCategories[predefinedCategories.length - 1];
 };
 
 // Sortiert die Auswahl-Chips für die Eingabezeile nach demselben Laufweg wie die Liste
@@ -1946,11 +1967,8 @@ const sortedCategoryChips = computed(() => {
   });
 });
 
-const mapLegacyCategory = (catName) => {
-  if (catName === 'Milch & Tiefkühl') return 'Milchprodukte & Tiefkühlkost';
-  if (catName === 'Getränke') return 'Getränke & Genussmittel';
-  if (catName === 'Drogerie & Haushalt') return 'Drogerie, Haushalt & Tierbedarf';
-  return catName;
+const mapLegacyCategory = (catName, itemName = '') => {
+  return normalizeCategory(catName, itemName);
 };
 
 // Berechnete Eigenschaften für Gruppierung der Listenansicht
@@ -1959,8 +1977,7 @@ const groupedActiveItems = computed(() => {
   const groups = {};
   
   activeItems.forEach(item => {
-    let catName = item.category || 'Sonstiges';
-    catName = mapLegacyCategory(catName);
+    const catName = mapLegacyCategory(item.category || DEFAULT_FALLBACK_CATEGORY, item.name);
 
     if (!groups[catName]) {
       groups[catName] = { 
@@ -2017,8 +2034,8 @@ const sortedActiveItems = computed(() => {
 
 const completedItems = computed(() => {
   const list = items.value.filter(i => isItemCompleted(i)).map(item => {
-    let catName = item.category || 'Sonstiges';
-    return { ...item, category: mapLegacyCategory(catName) };
+    const catName = item.category || DEFAULT_FALLBACK_CATEGORY;
+    return { ...item, category: mapLegacyCategory(catName, item.name) };
   });
   return list.sort((a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base' }));
 });

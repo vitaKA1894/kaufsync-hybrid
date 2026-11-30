@@ -93,21 +93,10 @@ onUnmounted(() => {
   if (pollInterval) clearInterval(pollInterval);
 });
 
-// Category ordering (matching KaufSync standard categories)
-const categoryOrder = [
-  'Obst & Gemüse',
-  'Backwaren',
-  'Kühlregal',
-  'Fleisch & Fisch',
-  'Tiefkühl',
-  'Getränke',
-  'Vorrat',
-  'Süßes & Snacks',
-  'Drogerie & Kosmetik',
-  'Haushalt',
-  'Haustier',
-  'Sonstiges'
-];
+import { DEFAULT_CATEGORY_ORDER, normalizeCategory } from '../utils/categories';
+
+// Category ordering (matching KaufSync standard 15 categories)
+const categoryOrder = DEFAULT_CATEGORY_ORDER;
 
 const normalizedItems = computed(() => {
   if (!list.value || !list.value.items) return [];
@@ -118,7 +107,7 @@ const normalizedItems = computed(() => {
     return {
       ...item,
       isCompleted,
-      category: item.category || 'Sonstiges'
+      category: normalizeCategory(item.category, item.name)
     };
   });
 });
@@ -147,7 +136,7 @@ const groupedCategories = computed(() => {
   const groups = {};
 
   filteredItems.value.forEach(item => {
-    const cat = item.category || 'Sonstiges';
+    const cat = item.category || 'Sonstiges & Saison';
     if (!groups[cat]) groups[cat] = [];
     groups[cat].push(item);
   });

@@ -188,7 +188,7 @@ class PurchaseEvent(Base):
     list_id = Column(String, ForeignKey("lists.id", ondelete="CASCADE"), index=True, nullable=False)
     article_key = Column(String, index=True, nullable=False)
     display_name = Column(String, nullable=False)
-    category = Column(String, default="Sonstiges")
+    category = Column(String, default="Sonstiges & Saison")
     icon = Column(String, nullable=True)
     purchased_date = Column(String, index=True, nullable=False)  # YYYY-MM-DD
     source_item_id = Column(String, nullable=True, index=True)
@@ -218,7 +218,7 @@ class UserItemMapping(Base):
     mapping_type = Column(String, nullable=False)  # "article" | "barcode"
     lookup_key = Column(String, index=True, nullable=False)
     preferred_name = Column(String, nullable=False)
-    preferred_category = Column(String, nullable=False, default="Sonstiges")
+    preferred_category = Column(String, nullable=False, default="Sonstiges & Saison")
     preferred_icon = Column(String, nullable=True)
     linked_taxonomy_id = Column(String, nullable=True)
     created_at = Column(DateTime, default=utc_now)
@@ -253,7 +253,7 @@ class TemplateItem(Base):
     name = Column(String, nullable=False)
     quantity = Column(Float, default=1.0, nullable=False)
     unit = Column(String, default="Stk", nullable=False)
-    category = Column(String, default="Sonstiges", nullable=False)
+    category = Column(String, default="Sonstiges & Saison", nullable=False)
     icon = Column(String, nullable=True)
     taxonomy_id = Column(String, nullable=True)
     variants_json = Column(String, nullable=True)

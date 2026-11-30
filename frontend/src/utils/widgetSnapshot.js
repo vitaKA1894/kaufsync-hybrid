@@ -1,37 +1,29 @@
 import { isItemVisibleActive, toWidgetStatus } from './itemTransfer.js';
 import { findTaxonomyItem } from './search.js';
+import {
+  CATEGORY_COLORS,
+  DEFAULT_CATEGORY_ORDER,
+  normalizeCategory
+} from './categories.js';
 
-const CATEGORY_COLORS = {
-  'Obst & Gemüse': '#86efac',
-  'Brot & Backwaren': '#fef08a',
-  'Fleisch & Fisch': '#fca5a5',
-  'Milchprodukte & Tiefkühlkost': '#93c5fd',
-  'Vorratskammer': '#fdba74',
-  'Getränke & Genussmittel': '#a5b4fc',
-  'Drogerie, Haushalt & Tierbedarf': '#5eead4',
-  'Sonstiges': '#d8b4fe'
-};
-
-const DEFAULT_ORDER = [
-  'Obst & Gemüse',
-  'Brot & Backwaren',
-  'Fleisch & Fisch',
-  'Milchprodukte & Tiefkühlkost',
-  'Vorratskammer',
-  'Getränke & Genussmittel',
-  'Drogerie, Haushalt & Tierbedarf',
-  'Sonstiges'
-];
+const DEFAULT_ORDER = [...DEFAULT_CATEGORY_ORDER];
 
 const DRUGSTORE_ORDER = [
-  'Drogerie, Haushalt & Tierbedarf',
-  'Sonstiges',
-  'Getränke & Genussmittel',
-  'Vorratskammer',
-  'Milchprodukte & Tiefkühlkost',
+  'Drogerie & Pflege',
+  'Haushalt & Putzen',
+  'Tierbedarf',
+  'Sonstiges & Saison',
+  'Getränke',
+  'Süßigkeiten & Snacks',
+  'Frühstück & Kaffee',
+  'Trockenvorrat & Konserven',
+  'Öle, Saucen & Gewürze',
+  'Backen',
+  'Kühlregal & Molkerei',
+  'Tiefkühlkost',
   'Brot & Backwaren',
   'Obst & Gemüse',
-  'Fleisch & Fisch'
+  'Fleisch, Wurst & Fisch'
 ];
 
 export function inferStoreKey(listName) {
@@ -50,11 +42,8 @@ export function getDefaultCategoryOrderForList(listName, customOrder = null) {
   return [...DEFAULT_ORDER];
 }
 
-function mapLegacyCategory(catName) {
-  if (catName === 'Milch & Tiefkühl') return 'Milchprodukte & Tiefkühlkost';
-  if (catName === 'Getränke') return 'Getränke & Genussmittel';
-  if (catName === 'Drogerie & Haushalt') return 'Drogerie, Haushalt & Tierbedarf';
-  return catName || 'Sonstiges';
+function mapLegacyCategory(catName, itemName = '') {
+  return normalizeCategory(catName, itemName);
 }
 
 function parseItemTags(rawTags) {
@@ -73,8 +62,8 @@ export function sortItemsByAisleOrder(items = [], categoryOrder = DEFAULT_ORDER)
   const active = (items || []).filter(it => it && !it.is_deleted && isItemVisibleActive(it));
 
   return [...active].sort((a, b) => {
-    const catA = mapLegacyCategory(a.category);
-    const catB = mapLegacyCategory(b.category);
+    const catA = mapLegacyCategory(a.category, a.name);
+    const catB = mapLegacyCategory(b.category, b.name);
     let idxA = categoryOrder.indexOf(catA);
     let idxB = categoryOrder.indexOf(catB);
     if (idxA === -1) idxA = 999;

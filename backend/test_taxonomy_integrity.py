@@ -1,17 +1,7 @@
 import json
 import os
 import recipe_service
-
-VALID_CATEGORIES = {
-    "Obst & Gemüse",
-    "Brot & Backwaren",
-    "Fleisch & Fisch",
-    "Milchprodukte & Tiefkühlkost",
-    "Vorratskammer",
-    "Getränke & Genussmittel",
-    "Drogerie, Haushalt & Tierbedarf",
-    "Sonstiges",
-}
+from categories import VALID_CATEGORIES
 
 VALID_STORAGE = {"ambient", "chilled", "frozen"}
 VALID_PANTRY_VALUES = {False, "always", "small_amounts"}
@@ -133,14 +123,36 @@ def test_taxonomy_integrity_and_sync():
         assert isinstance(cons_meta["typicalCycleDays"], int) and cons_meta["typicalCycleDays"] > 0
         assert isinstance(cons_meta["perishable"], bool)
 
-    # Spot-check misclassified categories & newly added staples
+    # Spot-check 15-category taxonomy assignments & units
     by_name = {item["name"]: item for item in taxonomy}
-    assert by_name["Spülmaschinensalz"]["category"] == "Drogerie, Haushalt & Tierbedarf"
-    assert by_name["Tütensuppe"]["category"] == "Vorratskammer"
-    assert by_name["Fertigsuppe"]["category"] == "Vorratskammer"
-    assert by_name["Kokosmilch"]["category"] == "Vorratskammer"
+    assert len(taxonomy) == 563
+    assert by_name["Spülmaschinensalz"]["category"] == "Haushalt & Putzen"
+    assert by_name["Tütensuppe"]["category"] == "Trockenvorrat & Konserven"
+    assert by_name["Fertigsuppe"]["category"] == "Trockenvorrat & Konserven"
+    assert by_name["Speiseeis"]["category"] == "Tiefkühlkost"
+    assert by_name["Fischstäbchen"]["category"] == "Tiefkühlkost"
+    assert by_name["Eiswürfel"]["category"] == "Tiefkühlkost"
+    assert by_name["Hummus"]["category"] == "Kühlregal & Molkerei"
+    assert by_name["Eier"]["category"] == "Kühlregal & Molkerei"
+    assert by_name["Milch"]["category"] == "Kühlregal & Molkerei"
+    assert by_name["Maultaschen"]["category"] == "Kühlregal & Molkerei"
+    assert by_name["Mandeln"]["category"] == "Backen"
+    assert by_name["Erdnüsse"]["category"] == "Süßigkeiten & Snacks"
+    assert by_name["Kartoffelchips"]["category"] == "Süßigkeiten & Snacks"
+    assert by_name["Bonbons"]["category"] == "Süßigkeiten & Snacks"
+    assert by_name["Kaffee"]["category"] == "Frühstück & Kaffee"
+    assert by_name["Müsli"]["category"] == "Frühstück & Kaffee"
+    assert by_name["Chiasamen"]["category"] == "Frühstück & Kaffee"
+    assert by_name["Haarspülung"]["category"] == "Drogerie & Pflege"
+    assert by_name["Milchpulver"]["category"] == "Drogerie & Pflege"
+    assert by_name["Taschentücher"]["category"] == "Drogerie & Pflege"
+    assert by_name["Toilettenpapier"]["category"] == "Haushalt & Putzen"
+    assert by_name["Waschmittel"]["category"] == "Haushalt & Putzen"
+    assert by_name["Honigmelone"]["category"] == "Obst & Gemüse"
+    assert by_name["Honigmelone"]["defaultUnit"] == "Stk"
+    assert by_name["Kokosmilch"]["category"] == "Trockenvorrat & Konserven"
     assert by_name["Kreuzkümmel"]["recipe"]["pantryStaple"] == "small_amounts"
     assert by_name["Kidneybohnen"]["defaultUnit"] == "Dose"
-    assert by_name["Schraubgläser"]["category"] == "Drogerie, Haushalt & Tierbedarf"
+    assert by_name["Schraubgläser"]["category"] == "Haushalt & Putzen"
     assert by_name["Pizza"]["storage"] == "frozen"
     assert by_name["Milch"]["storage"] == "chilled"

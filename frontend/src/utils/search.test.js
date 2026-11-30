@@ -94,8 +94,8 @@ function runTests() {
 
     // Direct O(1) lookup via findTaxonomyItem
     const directSpuel = findTaxonomyItem("Spülmaschinensalz");
-    if (!directSpuel || directSpuel.category !== "Drogerie, Haushalt & Tierbedarf") {
-         throw new Error("Expected Spülmaschinensalz in Drogerie, Haushalt & Tierbedarf");
+    if (!directSpuel || directSpuel.category !== "Haushalt & Putzen") {
+         throw new Error("Expected Spülmaschinensalz in Haushalt & Putzen");
     }
     const directAscii = findTaxonomyItem("Broetchen");
     if (!directAscii || directAscii.name !== "Brötchen") {
@@ -112,7 +112,7 @@ function runTests() {
     const keywordSearch = searchTaxonomy("Putzen");
     if (
       keywordSearch.length === 0 ||
-      keywordSearch[0].category !== "Drogerie, Haushalt & Tierbedarf" ||
+      keywordSearch[0].category !== "Haushalt & Putzen" ||
       !keywordSearch.slice(0, 5).every(r => r.matchedAlias === null)
     ) {
          throw new Error("Expected searchKeywords search 'Putzen' to rank cleaning items first without matchedAlias tag injection");
@@ -120,12 +120,12 @@ function runTests() {
 
     // Schema v2: Newly added staples & defaultUnit
     const cumin = findTaxonomyItem("Kreuzkümmel");
-    if (!cumin || cumin.category !== "Vorratskammer" || cumin.recipe?.pantryStaple !== "small_amounts") {
+    if (!cumin || cumin.category !== "Öle, Saucen & Gewürze" || cumin.recipe?.pantryStaple !== "small_amounts") {
          throw new Error("Expected newly added Kreuzkümmel with pantryStaple='small_amounts'");
     }
     const jars = findTaxonomyItem("Schraubgläser");
-    if (!jars || jars.category !== "Drogerie, Haushalt & Tierbedarf" || jars.defaultUnit !== "Stk") {
-         throw new Error("Expected newly added Schraubgläser in Drogerie, Haushalt & Tierbedarf");
+    if (!jars || jars.category !== "Haushalt & Putzen" || jars.defaultUnit !== "Stk") {
+         throw new Error("Expected newly added Schraubgläser in Haushalt & Putzen");
     }
 
     console.log("Search tests passed!");

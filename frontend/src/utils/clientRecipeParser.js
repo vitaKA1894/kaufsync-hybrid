@@ -606,51 +606,194 @@ export function matchIngredientToTaxonomy(name) {
 export function inferCategoryFallback(name) {
   const lower = (name || '').toLowerCase();
 
-  // Specific overrides before broad substring checks
-  if (['spülmaschinensalz', 'regeneriersalz', 'geschirrspülsalz', 'reiniger', 'spülmittel', 'seife', 'shampoo', 'zahnpasta', 'folie', 'alufolie', 'backpapier', 'müllbeutel', 'schraubglas', 'schraubgläser', 'bürste', 'tuch', 'tücher'].some(k => lower.includes(k))) {
-    return 'Drogerie, Haushalt & Tierbedarf';
+  // 1. Guarded specific overrides BEFORE broad substring checks (Section 2.3)
+  if (['haarspülung', 'mundspülung', 'conditioner', 'mundwasser'].some(k => lower.includes(k))) {
+    return 'Drogerie & Pflege';
+  }
+  if (['gewürzgurke', 'essiggurke', 'cornichon'].some(k => lower.includes(k))) {
+    return 'Trockenvorrat & Konserven';
+  }
+  if (lower.includes('eistee')) {
+    return 'Getränke';
+  }
+  if (lower.includes('teewurst')) {
+    return 'Fleisch, Wurst & Fisch';
+  }
+  if (['milchpulver', 'anfangsmilch', 'folgemilch', 'babynahrung'].some(k => lower.includes(k))) {
+    return 'Drogerie & Pflege';
+  }
+  if (lower.includes('kokosmilch')) {
+    return 'Trockenvorrat & Konserven';
+  }
+  if (['brühe', 'bouillon', 'rinderbrühe', 'hühnerbrühe', 'gemüsebrühe'].some(k => lower.includes(k))) {
+    return 'Öle, Saucen & Gewürze';
+  }
+  if (['honigmelone', 'wassermelone', 'melone'].some(k => lower.includes(k))) {
+    return 'Obst & Gemüse';
+  }
+  if (['kräuterseitling', 'petersilienwurzel'].some(k => lower.includes(k))) {
+    return 'Obst & Gemüse';
+  }
+  if (['kräuterbutter', 'kräuterquark'].some(k => lower.includes(k))) {
+    return 'Kühlregal & Molkerei';
+  }
+  if (['kräutermischung', 'salatkräuter', 'kräuter der provence'].some(k => lower.includes(k))) {
+    return 'Öle, Saucen & Gewürze';
   }
 
-  if (['kokosmilch', 'tütensuppe', 'fertigsuppe', 'knoblauchpulver', 'zwiebelpulver', 'agavendicksaft', 'ahornsirup', 'zuckerrübensirup', 'gelierzucker', 'vanillezucker'].some(k => lower.includes(k))) {
-    return 'Vorratskammer';
+  // 2. Tierbedarf
+  if (['hundefutter', 'katzenfutter', 'katzenstreu', 'vogelfutter', 'fischfutter', 'leckerli'].some(k => lower.includes(k))) {
+    return 'Tierbedarf';
   }
 
-  // Fleisch & Fisch
-  if (['fleisch', 'hack', 'wurst', 'würst', 'wiener', 'hähnchen', 'huhn', 'pute', 'rind', 'schwein', 'kalb', 'lamm', 'wild', 'fisch', 'lachs', 'thunfisch', 'forelle', 'kabeljau', 'dorsch', 'garnele', 'scampi', 'shrimp', 'meeresfrüchte', 'rippchen', 'spareribs', 'ribs', 'schnitzel', 'steak', 'gulasch', 'braten', 'speck', 'bacon', 'schinken'].some(k => lower.includes(k))) {
-    return 'Fleisch & Fisch';
+  // 3. Haushalt & Putzen
+  if ([
+    'spülmaschinensalz', 'regeneriersalz', 'geschirrspülsalz', 'spülmaschinentab', 'klarspüler',
+    'spülmittel', 'waschmittel', 'weichspüler', 'fleckentferner', 'reiniger', 'entkalker',
+    'scheuermilch', 'desinfektionsmittel', 'schwamm', 'allzwecktuch', 'allzwecktücher',
+    'mikrofasertuch', 'geschirrtuch', 'staubtuch', 'staubtücher', 'küchenrolle', 'toilettenpapier',
+    'klopapier', 'serviette', 'folie', 'alufolie', 'backpapier', 'frischhaltefolie',
+    'gefrierbeutel', 'müllbeutel', 'müllsack', 'staubsaugerbeutel', 'schraubglas', 'schraubgläser',
+    'batterie', 'glühbirne', 'teelicht', 'streichholz', 'streichhölzer', 'zahnstocher', 'strohhalm'
+  ].some(k => lower.includes(k))) {
+    return 'Haushalt & Putzen';
   }
 
-  // Brot & Backwaren
-  if (['brot', 'brötchen', 'toast', 'baguette', 'croissant', 'bun', 'ciabatta', 'tortilla', 'wrap', 'pita', 'semmel'].some(k => lower.includes(k))) {
+  // 4. Drogerie & Pflege
+  if ([
+    'shampoo', 'duschgel', 'seife', 'flüssigseife', 'bodylotion', 'gesichtscreme', 'handcreme',
+    'lippenpflege', 'deo', 'deodorant', 'rasierer', 'rasierklinge', 'rasierschaum',
+    'zahnbürste', 'zahnpasta', 'zahnseide', 'haargel', 'haarspray', 'damenbinde', 'slipeinlage',
+    'tampon', 'taschentuch', 'taschentücher', 'kosmetiktuch', 'kosmetiktücher', 'feuchttuch',
+    'feuchttücher', 'wattepad', 'wattestäbchen', 'nagellack', 'make-up', 'windel', 'schnuller',
+    'wundschutzcreme', 'babyshampoo', 'pflaster', 'schmerzmittel', 'sonnencreme', 'insektenschutz',
+    'kondom', 'kontaktlinsen', 'vitamin', 'proteinpulver'
+  ].some(k => lower.includes(k))) {
+    return 'Drogerie & Pflege';
+  }
+
+  // 5. Tiefkühlkost (word-boundary guarded for eis/tk)
+  if (/\b(tiefkühl|tk|speiseeis|wassereis|eiscreme|eiswürfel|eis|fischstäbchen|schlemmerfilet|kroketten|pommes|frühlingsrollen|nuggets)\b/i.test(lower) || lower.includes('tiefkühl') || lower.includes('pizza')) {
+    return 'Tiefkühlkost';
+  }
+
+  // 6. Fleisch, Wurst & Fisch
+  if ([
+    'fleisch', 'hackfleisch', 'rinderhack', 'mett', 'wurst', 'würst', 'wiener', 'bockwurst',
+    'bratwurst', 'fleischwurst', 'leberwurst', 'mettwurst', 'salami', 'mortadella', 'leberkäse',
+    'frikadelle', 'schinken', 'speck', 'bacon', 'hähnchen', 'huhn', 'pute', 'ente',
+    'rind', 'schwein', 'kalb', 'lamm', 'wild', 'kasseler', 'rippchen', 'spareribs', 'ribs',
+    'schnitzel', 'steak', 'gulasch', 'braten', 'fisch', 'lachs', 'forelle', 'kabeljau',
+    'dorsch', 'seelachs', 'hering', 'makrele', 'garnele', 'scampi', 'shrimp', 'muschel',
+    'tintenfisch', 'krebsfleisch', 'meeresfrüchte'
+  ].some(k => lower.includes(k))) {
+    return 'Fleisch, Wurst & Fisch';
+  }
+
+  // 7. Brot & Backwaren
+  if ([
+    'brot', 'brötchen', 'toast', 'baguette', 'croissant', 'bun', 'ciabatta',
+    'tortilla', 'wrap', 'pita', 'semmel', 'laugengebäck', 'zwieback', 'kuchen', 'muffin', 'waffel'
+  ].some(k => lower.includes(k))) {
     return 'Brot & Backwaren';
   }
 
-  // Milchprodukte & Tiefkühlkost
-  if (['milch', 'käse', 'joghurt', 'sahne', 'quark', 'butter', 'schmand', 'creme', 'crème', 'frischkäse', 'mascarpone', 'mozzarella', 'parmesan', 'feta', 'gouda', 'ricotta', 'tiefkühl', 'tk', 'eis'].some(k => lower.includes(k))) {
-    return 'Milchprodukte & Tiefkühlkost';
+  // 8. Kühlregal & Molkerei
+  if ([
+    'milch', 'käse', 'joghurt', 'skyr', 'kefir', 'ayran', 'sahne', 'schmand',
+    'crème fraîche', 'creme fraiche', 'quark', 'butter', 'margarine', 'eier',
+    'mascarpone', 'mozzarella', 'parmesan', 'feta', 'gouda', 'ricotta', 'cheddar',
+    'camembert', 'emmental', 'edamer', 'burrata', 'gorgonzola', 'halloumi', 'hirtenkäse',
+    'frischkäse', 'hüttenkäse', 'pudding', 'grießbrei', 'blätterteig', 'pizzateig',
+    'hefeteig', 'gnocchi', 'maultaschen', 'schupfnudeln', 'spätzle', 'tortellini',
+    'hummus', 'guacamole', 'tsatsiki', 'antipasti', 'tofu', 'vegane wurst', 'veganes hack'
+  ].some(k => lower.includes(k))) {
+    return 'Kühlregal & Molkerei';
   }
 
-  // Obst & Gemüse
-  if (['salat', 'kohl', 'pilz', 'champignon', 'beere', 'frucht', 'apfel', 'äpfel', 'birne', 'banane', 'tomate', 'gurke', 'paprika', 'zucchini', 'aubergine', 'karotte', 'möhre', 'kartoffel', 'zwiebel', 'knoblauch', 'lauch', 'porree', 'spinat', 'brokkoli', 'ingwer', 'kürbis', 'radieschen', 'spargel', 'zitrone', 'limette', 'orange', 'petersilie', 'basilikum', 'schnittlauch', 'dill', 'koriander', 'minze'].some(k => lower.includes(k))) {
+  // 9. Obst & Gemüse
+  if ([
+    'salat', 'kohl', 'pilz', 'champignon', 'pfifferling', 'steinpilz', 'shiitake',
+    'beere', 'frucht', 'apfel', 'äpfel', 'birne', 'banane', 'tomate', 'gurke',
+    'paprika', 'zucchini', 'aubergine', 'karotte', 'möhre', 'kartoffel', 'süßkartoffel',
+    'zwiebel', 'knoblauch', 'lauch', 'porree', 'spinat', 'brokkoli', 'ingwer', 'kurkuma',
+    'kürbis', 'radieschen', 'spargel', 'zitrone', 'limette', 'orange', 'mandarine',
+    'kiwi', 'mango', 'ananas', 'avocado', 'traube', 'kirsche', 'pflaume', 'pfirsich',
+    'nektarine', 'aprikose', 'feige', 'dattel', 'granatapfel', 'grapefruit', 'pomelo',
+    'papaya', 'maracuja', 'physalis', 'rhabarber', 'fenchel', 'sellerie', 'pastinake',
+    'rote bete', 'rettich', 'chicorée', 'mangold', 'artischocke', 'meerrettich', 'kresse',
+    'petersilie', 'basilikum', 'schnittlauch', 'dill', 'koriander', 'minze', 'rosmarin', 'thymian', 'salbei'
+  ].some(k => lower.includes(k))) {
     return 'Obst & Gemüse';
   }
 
-  // Getränke & Genussmittel
-  if (['wasser', 'saft', 'cola', 'limonade', 'bier', 'wein', 'sekt', 'kaffee', 'espresso', 'tee', 'sirup', 'likör', 'rum', 'gin', 'vodka'].some(k => lower.includes(k))) {
-    return 'Getränke & Genussmittel';
+  // 10. Backen
+  if ([
+    'mehl', 'zucker', 'puderzucker', 'vanillezucker', 'backpulver', 'natron', 'hefe',
+    'trockenbackhefe', 'speisestärke', 'stärke', 'gelatine', 'sahnesteif', 'tortenguss',
+    'kuvertüre', 'backaroma', 'vanilleschote', 'vanillesauce', 'grieß', 'paniermehl',
+    'mandel', 'haselnuss', 'haselnüsse', 'walnuss', 'walnüsse', 'pinienkern', 'rosine', 'kokosraspel'
+  ].some(k => lower.includes(k))) {
+    return 'Backen';
   }
 
-  // Drogerie & Haushalt (remaining container words like Glas/Gläser)
-  if (['glas', 'gläser'].some(k => lower.includes(k))) {
-    return 'Drogerie, Haushalt & Tierbedarf';
+  // 11. Frühstück & Kaffee
+  if ([
+    'kaffee', 'espresso', 'kakao', 'trinkschokolade', 'matcha', 'tee',
+    'haferflocken', 'müsli', 'cornflakes', 'müsliriegel', 'chiasamen', 'leinsamen',
+    'marmelade', 'konfitüre', 'honig', 'nuss-nougat', 'erdnussbutter', 'mandelmus',
+    'cashewmus', 'agavendicksaft', 'ahornsirup', 'zuckerrübensirup', 'aufstrich'
+  ].some(k => lower.includes(k))) {
+    return 'Frühstück & Kaffee';
   }
 
-  // Vorratskammer
-  if (['zucker', 'mehl', 'stärke', 'backpulver', 'hefe', 'vanille', 'kakao', 'öl', 'olivenöl', 'essig', 'balsamico', 'salz', 'pfeffer', 'gewürz', 'curry', 'oregano', 'thymian', 'rosmarin', 'brühe', 'bouillon', 'sauce', 'soße', 'senf', 'ketchup', 'mayo', 'tomatenmark', 'pesto', 'nudeln', 'pasta', 'spaghetti', 'reis', 'haferflocken', 'müsli', 'honig', 'marmelade', 'konfitüre', 'nuss', 'nüsse', 'mandel', 'chia', 'linse', 'kichererbse'].some(k => lower.includes(k))) {
-    return 'Vorratskammer';
+  // 12. Süßigkeiten & Snacks
+  if ([
+    'schokolade', 'schokoriegel', 'praline', 'keks', 'lebkuchen', 'plätzchen',
+    'fruchtgummi', 'gummibär', 'bonbon', 'lakritz', 'kaugummi', 'chips',
+    'tortillachips', 'erdnussflips', 'popcorn', 'salzstange', 'salzbrezel',
+    'reiswaffel', 'erdnuss', 'erdnüsse', 'cashew', 'pistazie', 'studentenfutter', 'apfelring'
+  ].some(k => lower.includes(k))) {
+    return 'Süßigkeiten & Snacks';
   }
 
-  return 'Sonstiges';
+  // 13. Getränke
+  if ([
+    'wasser', 'mineralwasser', 'saft', 'schorle', 'cola', 'limonade', 'eistee',
+    'energy drink', 'mate', 'smoothie', 'sportgetränk', 'tonic', 'bier', 'wein',
+    'sekt', 'prosecco', 'hugo', 'glühwein', 'gin', 'rum', 'wodka', 'vodka', 'whisky', 'schnaps', 'likör'
+  ].some(k => lower.includes(k))) {
+    return 'Getränke';
+  }
+
+  // 14. Öle, Saucen & Gewürze
+  if ([
+    'öl', 'olivenöl', 'rapsöl', 'sonnenblumenöl', 'kokosöl', 'essig', 'balsamico',
+    'pesto', 'ketchup', 'mayo', 'mayonnaise', 'senf', 'remoulade', 'tomatenmark',
+    'tomatensauce', 'dressing', 'bbq', 'sojasauce', 'asiasauce', 'fischsauce',
+    'austernsoße', 'sriracha', 'misopaste', 'tahini', 'salz', 'pfeffer', 'gewürz',
+    'curry', 'paprikapulver', 'zimt', 'oregano', 'majoran', 'bohnenkraut', 'lorbeer',
+    'muskat', 'kardamom', 'kreuzkümmel', 'kümmel', 'safran', 'sternanis', 'wacholder',
+    'piment', 'cayenne', 'chili-flocken', 'knoblauchpulver', 'zwiebelpulver',
+    'saucenbinder', 'sauce', 'soße'
+  ].some(k => lower.includes(k))) {
+    return 'Öle, Saucen & Gewürze';
+  }
+
+  // 15. Trockenvorrat & Konserven
+  if ([
+    'nudel', 'pasta', 'spaghetti', 'penne', 'lasagne', 'glasnudel', 'reisnudel',
+    'udon', 'mie-nudel', 'reis', 'basmati', 'sushi-reis', 'milchreis', 'couscous',
+    'bulgur', 'quinoa', 'polenta', 'hirse', 'bohne', 'kidneybohne', 'linse',
+    'kichererbse', 'erbse', 'mais', 'dosentomaten', 'passierte tomaten', 'stückige tomaten',
+    'thunfisch', 'sardine', 'sardelle', 'olive', 'kapern', 'silberzwiebel', 'sauerkraut',
+    'apfelmus', 'preiselbeeren im glas', 'jalapeño', 'fertigsuppe', 'tütensuppe',
+    'fertiggericht', 'knödel', 'kartoffelpüree', 'croutons', 'sojagranulat', 'konserve'
+  ].some(k => lower.includes(k))) {
+    return 'Trockenvorrat & Konserven';
+  }
+
+  return 'Sonstiges & Saison';
 }
 
 const STAPLES_KEYWORDS = [

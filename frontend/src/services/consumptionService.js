@@ -112,7 +112,7 @@ export function recordPurchase(listId, item) {
       list_id: listId,
       article_key: canon.articleKey,
       display_name: canon.displayName || item.name,
-      category: canon.category || item.category || 'Sonstiges',
+      category: canon.category || item.category || 'Sonstiges & Saison',
       icon: canon.icon || null,
       purchased_date: today,
       source_item_id: item.id || null,

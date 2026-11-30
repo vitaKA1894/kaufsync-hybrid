@@ -22,10 +22,10 @@ console.log('Testing templateService.js...');
 // 1. Build TemplateItems from open + unavailable items (excluding completed & deleted)
 {
   const listItems = [
-    { id: '1', name: 'Milch', quantity: 2, category: 'Milchprodukte & Tiefkühlkost', status: 'active', tags: JSON.stringify(['Bio', 'Dringend']) },
-    { id: '2', name: 'Butter', quantity: 1, category: 'Milchprodukte & Tiefkühlkost', status: 'unavailable', tags: '[]' },
+    { id: '1', name: 'Milch', quantity: 2, category: 'Kühlregal & Molkerei', status: 'active', tags: JSON.stringify(['Bio', 'Dringend']) },
+    { id: '2', name: 'Butter', quantity: 1, category: 'Kühlregal & Molkerei', status: 'unavailable', tags: '[]' },
     { id: '3', name: 'Brot', quantity: 1, category: 'Brot & Backwaren', status: 'completed', tags: '[]' },
-    { id: '4', name: 'Eier', quantity: 1, category: 'Milchprodukte & Tiefkühlkost', status: 'active', is_deleted: true }
+    { id: '4', name: 'Eier', quantity: 1, category: 'Kühlregal & Molkerei', status: 'active', is_deleted: true }
   ];
   const drafted = buildTemplateItemsFromList(listItems);
   assert.strictEqual(drafted.length, 2);
@@ -44,7 +44,7 @@ console.log('Testing templateService.js...');
   const apples = drafted.find(i => i.name.toLowerCase().includes('apfel') || i.name.toLowerCase().includes('äpfel'));
   assert.ok(apples && apples.quantity === 2, 'Repeated checked items coalesce quantity');
   const unknown = drafted.find(i => i.name === 'Spezialprodukt XYZ');
-  assert.ok(unknown && unknown.category === 'Sonstiges');
+  assert.ok(unknown && unknown.category === 'Sonstiges & Saison');
 }
 
 // 3. Bulk payload conversion merges variants + meta_tags cleanly

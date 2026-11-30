@@ -72,7 +72,7 @@ const addArticleFromSearch = (entry) => {
       name: entry.name,
       quantity: qty,
       unit: entry.defaultUnit || 'Stk',
-      category: entry.category || 'Sonstiges',
+      category: entry.category || 'Sonstiges & Saison',
       icon: entry.icon || null,
       taxonomy_id: entry.id || entry.taxonomyId || null,
       variants,
@@ -105,7 +105,7 @@ const addCustomFromInput = () => {
   addArticleFromSearch({
     id: resolved.taxonomyId,
     name: resolved.name || raw,
-    category: resolved.category || 'Sonstiges',
+    category: resolved.category || 'Sonstiges & Saison',
     icon: resolved.icon || null,
     defaultUnit: resolved.defaultUnit || 'Stk'
   });

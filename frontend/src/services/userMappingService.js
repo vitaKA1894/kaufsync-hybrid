@@ -150,7 +150,7 @@ export function resolveArticleWithUserLayer(name, barcode = null) {
       return {
         source: 'user_mapping',
         name: bMatch.preferred_name,
-        category: bMatch.preferred_category || 'Sonstiges',
+        category: bMatch.preferred_category || 'Sonstiges & Saison',
         icon: bMatch.preferred_icon || linkedTax?.icon || null,
         taxonomyId: bMatch.linked_taxonomy_id || linkedTax?.id || null,
         taxItem: linkedTax || null,
@@ -190,7 +190,7 @@ export function resolveArticleWithUserLayer(name, barcode = null) {
       return {
         source: 'user_mapping',
         name: aMatch.preferred_name || taxMatch?.name || cleanName,
-        category: aMatch.preferred_category || taxMatch?.category || 'Sonstiges',
+        category: aMatch.preferred_category || taxMatch?.category || 'Sonstiges & Saison',
         icon: aMatch.preferred_icon || linkedTax?.icon || null,
         taxonomyId: aMatch.linked_taxonomy_id || linkedTax?.id || null,
         taxItem: linkedTax || null,
@@ -206,7 +206,7 @@ export function resolveArticleWithUserLayer(name, barcode = null) {
     return {
       source: 'taxonomy',
       name: taxMatch.name,
-      category: taxMatch.category || 'Sonstiges',
+      category: taxMatch.category || 'Sonstiges & Saison',
       icon: taxMatch.icon || null,
       taxonomyId: taxMatch.id || null,
       taxItem: taxMatch,
@@ -251,7 +251,7 @@ async function persistUpsert(payload) {
     mapping_type: payload.mapping_type,
     lookup_key: lKey,
     preferred_name: payload.preferred_name.trim(),
-    preferred_category: payload.preferred_category || 'Sonstiges',
+    preferred_category: payload.preferred_category || 'Sonstiges & Saison',
     preferred_icon: payload.preferred_icon || null,
     linked_taxonomy_id: payload.linked_taxonomy_id || null,
     created_at: idx !== -1 ? list[idx].created_at : nowIso,
@@ -349,7 +349,7 @@ export async function learnArticleMapping({ name, category, icon = null, taxonom
     mapping_type: 'article',
     lookup_key: lookupKey,
     preferred_name: cleanName,
-    preferred_category: category || 'Sonstiges',
+    preferred_category: category || 'Sonstiges & Saison',
     preferred_icon: icon || taxMatch?.icon || null,
     linked_taxonomy_id: taxMatch?.id || null
   });
@@ -369,7 +369,7 @@ export async function learnBarcodeMapping({ barcode, name, category, icon = null
     mapping_type: 'barcode',
     lookup_key: cleanCode,
     preferred_name: cleanName,
-    preferred_category: category || taxMatch?.category || 'Sonstiges',
+    preferred_category: category || taxMatch?.category || 'Sonstiges & Saison',
     preferred_icon: icon || taxMatch?.icon || null,
     linked_taxonomy_id: taxMatch?.id || null
   });
@@ -525,7 +525,7 @@ export function searchWithUserOverrides(query, limit = 12) {
         ...(linkedTax || {}),
         id: linkedTax?.id || m.id,
         name: pName,
-        category: m.preferred_category || linkedTax?.category || 'Sonstiges',
+        category: m.preferred_category || linkedTax?.category || 'Sonstiges & Saison',
         icon: m.preferred_icon || linkedTax?.icon || null,
         defaultUnit: linkedTax?.defaultUnit || 'Stk',
         allowedUnits: linkedTax?.allowedUnits || ['Stk'],

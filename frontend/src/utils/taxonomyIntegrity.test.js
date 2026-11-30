@@ -1,18 +1,10 @@
 import assert from 'node:assert';
 import taxonomy from '../assets/taxonomy.json' with { type: 'json' };
+import { VALID_CATEGORIES } from './categories.js';
 
 console.log('Testing Schema v2 taxonomyIntegrity...');
 
-const validCategories = new Set([
-  'Obst & Gemüse',
-  'Brot & Backwaren',
-  'Fleisch & Fisch',
-  'Milchprodukte & Tiefkühlkost',
-  'Vorratskammer',
-  'Getränke & Genussmittel',
-  'Drogerie, Haushalt & Tierbedarf',
-  'Sonstiges'
-]);
+const validCategories = VALID_CATEGORIES;
 
 const validStorage = new Set(['ambient', 'chilled', 'frozen']);
 const seenIds = new Set();

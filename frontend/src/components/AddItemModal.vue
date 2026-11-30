@@ -60,29 +60,43 @@ import {
   resolveBaseEstimatePrice
 } from '../utils/priceEstimator';
 
+import {
+  CATEGORIES,
+  DEFAULT_FALLBACK_CATEGORY,
+  VALID_CATEGORIES,
+  normalizeCategory
+} from '../utils/categories';
+
 // --- KATEGORIE DEFINITIONEN ---
-const predefinedCategories = [
-  { name: 'Obst & Gemüse', color: '#86efac', bg: '#86efac' }, // Tailwind bg-green-300
-  { name: 'Brot & Backwaren', color: '#fef08a', bg: '#fef08a' }, // Tailwind bg-yellow-200
-  { name: 'Fleisch & Fisch', color: '#fca5a5', bg: '#fca5a5' }, // Tailwind bg-rose-300
-  { name: 'Milchprodukte & Tiefkühlkost', color: '#93c5fd', bg: '#93c5fd' }, // Tailwind bg-blue-300
-  { name: 'Vorratskammer', color: '#fdba74', bg: '#fdba74' }, // Tailwind bg-orange-300
-  { name: 'Getränke & Genussmittel', color: '#a5b4fc', bg: '#a5b4fc' }, // Tailwind bg-indigo-300
-  { name: 'Drogerie, Haushalt & Tierbedarf', color: '#5eead4', bg: '#5eead4' }, // Tailwind bg-teal-300
-  { name: 'Sonstiges', color: '#d8b4fe', bg: '#d8b4fe' } // Tailwind bg-fuchsia-300
-];
+const predefinedCategories = CATEGORIES.map(c => ({ name: c.name, color: c.color, bg: c.color }));
 
-const mapLegacyCategory = (catName) => {
-  if (catName === 'Milch & Tiefkühl') return 'Milchprodukte & Tiefkühlkost';
-  if (catName === 'Getränke') return 'Getränke & Genussmittel';
-  if (catName === 'Drogerie & Haushalt') return 'Drogerie, Haushalt & Tierbedarf';
-  return catName;
+const mapLegacyCategory = (catName, itemName = '') => {
+  return normalizeCategory(catName, itemName);
 };
 
-const getCategoryDef = (catName) => {
-  const mappedCatName = mapLegacyCategory(catName);
-  return predefinedCategories.find(c => c.name === mappedCatName) || predefinedCategories[7];
+const getCategoryDef = (catName, itemName = '') => {
+  const mappedCatName = mapLegacyCategory(catName, itemName);
+  return predefinedCategories.find(c => c.name === mappedCatName) || predefinedCategories[predefinedCategories.length - 1];
 };
+
+const orderedCategories = computed(() => {
+  try {
+    if (props.listId && typeof localStorage !== 'undefined') {
+      const saved = localStorage.getItem(`ks_sort_${props.listId}`);
+      if (saved) {
+        const order = JSON.parse(saved);
+        if (Array.isArray(order) && order.length > 0) {
+          return [...predefinedCategories].sort((a, b) => {
+            const ia = order.indexOf(a.name);
+            const ib = order.indexOf(b.name);
+            return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+          });
+        }
+      }
+    }
+  } catch {}
+  return predefinedCategories;
+});
 
 const props = defineProps({
   isOpen: Boolean,
@@ -258,7 +272,7 @@ const restockSuggestion = async (sug) => {
   const payload = {
     id: newId,
     name: resolved.name || sugName,
-    category: resolved.category || sug.category || 'Sonstiges',
+    category: resolved.category || sug.category || DEFAULT_FALLBACK_CATEGORY,
     quantity: 1,
     unit: defUnit,
     tags: JSON.stringify([]),
@@ -737,7 +751,7 @@ const selectCategory = (catName) => {
 const commitLearnedMappings = async () => {
   if (!selectedItem.value || !selectedItem.value.name) return;
   const itemName = selectedItem.value.name.trim();
-  const itemCat = selectedItem.value.category || 'Sonstiges';
+  const itemCat = selectedItem.value.category || DEFAULT_FALLBACK_CATEGORY;
   const itemIcon = selectedItem.value.icon || null;
   const taxId = selectedItem.value.taxonomyId || null;
 
@@ -857,7 +871,7 @@ const handleDismiss = async () => {
 };
 
 const setupEditItem = (item) => {
-  const mappedCategory = mapLegacyCategory(item.category || 'Sonstiges');
+  const mappedCategory = mapLegacyCategory(item.category || DEFAULT_FALLBACK_CATEGORY, item.name);
   const taxonomyMatch = findTaxonomyItem(item.name);
 
   selectedItem.value = {
@@ -1031,7 +1045,7 @@ const handleScan = async (barcode) => {
         const resolvedFallback = resolveArticleWithUserLayer(fallbackName);
         matchingItem = {
           name: resolvedFallback.name || fallbackName,
-          category: resolvedFallback.category || 'Sonstiges',
+          category: resolvedFallback.category || DEFAULT_FALLBACK_CATEGORY,
           icon: resolvedFallback.icon || null,
           _isCustomNew: true,
           tags: { constellations: [] }
@@ -2333,7 +2347,7 @@ watch(() => props.editItem, (newVal) => {
             <h3 class="sheet-heading">Kategorie auswählen</h3>
             <div class="category-list">
               <button
-                v-for="cat in predefinedCategories"
+                v-for="cat in orderedCategories"
                 :key="cat.name"
                 class="category-list-item"
                 @click="selectCategory(cat.name)"
@@ -2473,6 +2487,7 @@ watch(() => props.editItem, (newVal) => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
   background: rgba(30, 41, 59, 0.85);
   border: 1px solid rgba(51, 65, 85, 0.85);
   border-radius: 10px;
@@ -2480,6 +2495,8 @@ watch(() => props.editItem, (newVal) => {
   font-size: 13px;
   color: #e2e8f0;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   cursor: pointer;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
@@ -2489,6 +2506,8 @@ watch(() => props.editItem, (newVal) => {
   align-items: center;
   gap: 8px;
   overflow: hidden;
+  min-width: 0;
+  flex: 1;
 }
 
 .cat-dot {
@@ -2499,6 +2518,9 @@ watch(() => props.editItem, (newVal) => {
 }
 
 .cat-label {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2923,14 +2945,14 @@ watch(() => props.editItem, (newVal) => {
 
 /* Category Selector */
 .category-list {
-  display: flex; flex-direction: column; gap: 4px; max-height: 40vh; overflow-y: auto; margin-top: 12px;
+  display: flex; flex-direction: column; gap: 4px; max-height: 55vh; overflow-y: auto; -webkit-overflow-scrolling: touch; margin-top: 12px;
 }
 .category-list-item {
   display: flex; align-items: center; padding: 12px 16px;
   background: var(--ks-surface-2); border: none; border-radius: 12px;
   cursor: pointer; color: var(--ks-text); font-size: 16px; text-align: left;
 }
-.cat-color-dot { width: 12px; height: 12px; border-radius: 50%; margin-right: 12px; }
+.cat-color-dot { width: 12px; height: 12px; border-radius: 50%; margin-right: 12px; flex-shrink: 0; }
 .cat-name { flex: 1; }
 .check-icon { width: 20px; height: 20px; fill: var(--ks-primary); }
 

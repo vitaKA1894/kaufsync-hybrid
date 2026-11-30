@@ -13,24 +13,15 @@ const props = defineProps({
   isOpen: { type: Boolean, default: false }
 });
 
+import { getCategoryColor } from '../utils/categories';
+
 const emit = defineEmits(['close']);
 
 const searchQuery = ref('');
 const showResetAllConfirm = ref(false);
 const isBusy = ref(false);
 
-const categoryColors = {
-  'Obst & Gemüse': '#86efac',
-  'Brot & Backwaren': '#fef08a',
-  'Fleisch & Fisch': '#fca5a5',
-  'Milchprodukte & Tiefkühlkost': '#93c5fd',
-  'Vorratskammer': '#fdba74',
-  'Getränke & Genussmittel': '#a5b4fc',
-  'Drogerie, Haushalt & Tierbedarf': '#5eead4',
-  'Sonstiges': '#d8b4fe'
-};
-
-const getCatColor = (cat) => categoryColors[cat] || '#d8b4fe';
+const getCatColor = (cat) => getCategoryColor(cat);
 
 const filteredMappings = computed(() => {
   const q = searchQuery.value.trim().toLowerCase();
