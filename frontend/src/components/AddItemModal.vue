@@ -129,6 +129,7 @@ const isSliderExpanded = ref(false);
 const lastAddedItemId = ref(null);
 const isDetailsExpanded = ref(false);
 const seenLastAddedInList = ref(false);
+const isSearchFocused = ref(false);
 
 watch(
   () => props.activeItems,
@@ -204,10 +205,19 @@ const scrollElementIntoView = (evt) => {
   }, 150);
 };
 
+watch(showCategorySelector, (isOpen, wasOpen) => {
+  if (wasOpen && !isOpen) {
+    keepRapidSearchFocus();
+  }
+});
+
 const keepRapidSearchFocus = () => {
-  if (isLongPressEditMode.value || showInlineCustomNoteInput.value || showScanner.value) return;
+  if (isLongPressEditMode.value || showCategorySelector.value || showScanner.value) return;
   nextTick(() => {
-    inputRef.value?.focus({ preventScroll: true });
+    const el = inputRef.value;
+    if (el && document.activeElement !== el) {
+      el.focus({ preventScroll: true });
+    }
   });
 };
 
@@ -485,11 +495,14 @@ const recomputeChipRows = () => {
     const { visibleCount, hasOverflow } = computeVisibleChipCountForRows(chipEls, 2);
     hasChipOverflow.value = hasOverflow;
     if (hasOverflow && visibleCount > 0) {
-      const containerTop = container.offsetTop;
+      const containerRect = container.getBoundingClientRect();
       let maxBottom = 0;
       for (let i = 0; i < visibleCount; i++) {
         const el = chipEls[i];
-        const bottom = (el.offsetTop - containerTop) + el.offsetHeight;
+        const elRect = el.getBoundingClientRect();
+        const bottom = containerRect.height > 0 && elRect.height > 0
+          ? (elRect.bottom - containerRect.top)
+          : ((el.offsetParent === container ? el.offsetTop : (el.offsetTop - container.offsetTop)) + el.offsetHeight);
         if (bottom > maxBottom) maxBottom = bottom;
       }
       collapsedChipsMaxHeight.value = maxBottom > 0 ? `${Math.ceil(maxBottom + 2)}px` : '';
@@ -499,7 +512,7 @@ const recomputeChipRows = () => {
   });
 };
 
-watch([sortedDetailChips, () => props.isOpen, () => selectedItem.value?.id], () => {
+watch([sortedDetailChips, () => props.isOpen, () => selectedItem.value?.id, () => lastAddedItemId.value, () => query.value], () => {
   recomputeChipRows();
 });
 
@@ -686,12 +699,14 @@ const decrementQuantity = () => {
     triggerLightHaptic();
     liveAutoSave();
   }
+  keepRapidSearchFocus();
 };
 
 const incrementQuantity = () => {
   currentQuantity.value++;
   triggerLightHaptic();
   liveAutoSave();
+  keepRapidSearchFocus();
 };
 
 // Tag toggling (with mutual exclusion for Dringend <-> Wenn's passt)
@@ -705,6 +720,7 @@ const toggleTag = (tag) => {
   }
   triggerLightHaptic();
   liveAutoSave();
+  keepRapidSearchFocus();
 };
 
 // Custom Notes (supports both Edit mode and Add mode draft)
@@ -720,6 +736,7 @@ const handleAddCustomNote = () => {
   localNotesVersion.value++;
   triggerLightHaptic();
   liveAutoSave();
+  keepRapidSearchFocus();
 };
 
 const openInlineCustomNote = () => {
@@ -770,6 +787,7 @@ const selectCategory = (catName) => {
   showCategorySelector.value = false;
   triggerLightHaptic();
   liveAutoSave();
+  keepRapidSearchFocus();
 };
 
 const commitLearnedMappings = async () => {
@@ -1281,9 +1299,6 @@ const turboAddItem = async (item, overrideQty = null, overrideTags = null) => {
     activeTags.value = nextTags;
     isDetailsExpanded.value = false;
     isSliderExpanded.value = false;
-  lastAddedItemId.value = null;
-  isDetailsExpanded.value = false;
-  seenLastAddedInList.value = false;
     customNoteInput.value = '';
     query.value = '';
     results.value = [];
@@ -1292,6 +1307,7 @@ const turboAddItem = async (item, overrideQty = null, overrideTags = null) => {
     localNotesVersion.value++;
 
     await commitLearnedMappings();
+    recomputeChipRows();
     keepRapidSearchFocus();
   } finally {
     isSubmittingAction.value = false;
@@ -1958,16 +1974,17 @@ watch(() => props.editItem, (newVal) => {
 
             <!-- Permanently Pinned Search / Name Header Input -->
             <div class="add-search-header">
-              <div class="add-search-box">
-                <UiIcon name="ui-suche" :size="18" color="#94a3b8" class="add-search-icon" />
+              <div class="add-search-box" :class="{ 'is-focused': isSearchFocused }">
+                <UiIcon name="ui-suche" :size="18" :color="isSearchFocused ? '#38bdf8' : '#94a3b8'" class="add-search-icon" />
                 <input
                   ref="inputRef"
                   :value="query"
                   @input="handleInput($event); barcodeError = '';"
-                  @focus="isDetailsExpanded = false"
+                  @focus="isSearchFocused = true"
+                  @blur="isSearchFocused = false"
                   type="text"
                   class="add-search-input"
-                  placeholder="Artikel suchen oder hinzufügen..."
+                  :placeholder="lastAddedItemId ? 'Nächsten Artikel suchen...' : 'Artikel suchen oder hinzufügen...'"
                   @keyup.enter="confirmAddItem"
                 />
                 <button
@@ -1989,8 +2006,8 @@ watch(() => props.editItem, (newVal) => {
                 <span>{{ barcodeError }}</span>
               </div>
 
-              <!-- Search Suggestions (1-Tap Turbo-Add) -->
-              <div v-if="query.trim().length > 0" class="add-suggestions-wrap add-suggestions-wrap--bounded">
+              <!-- Search Suggestions: Style B (48 px Single-Column List) -->
+              <div v-if="query.trim().length > 0" class="add-suggestions-wrap add-suggestions-wrap--list">
                 <button
                   v-if="shouldShowQuickAddCard(parsedQuickInput)"
                   type="button"
@@ -2013,92 +2030,86 @@ watch(() => props.editItem, (newVal) => {
                   </div>
                 </button>
 
-                <div class="add-suggestions-strip">
+                <div class="search-results-list">
                   <button
                     v-if="!hasExactSearchMatch"
                     type="button"
-                    class="add-suggestion-pill add-suggestion-pill--custom"
+                    class="search-result-row search-result-row--custom"
                     @mousedown.prevent
                     @click="confirmAddItem"
                   >
-                    <UiIcon name="ui-plus" :size="14" color="#38bdf8" />
-                    <span class="add-suggestion-name">„{{ query.trim() }}“ hinzufügen</span>
+                    <div class="search-result-icon search-result-icon--custom">
+                      <UiIcon name="ui-plus" :size="18" color="#38bdf8" />
+                    </div>
+                    <div class="search-result-info">
+                      <span class="search-result-name">„{{ query.trim() }}“ neu hinzufügen</span>
+                      <span class="search-result-cat">Benutzerdefinierter Artikel</span>
+                    </div>
+                    <div class="search-result-right">
+                      <span class="search-result-plus">
+                        <UiIcon name="ui-plus" :size="16" color="#38bdf8" />
+                      </span>
+                    </div>
                   </button>
+
                   <button
-                    v-for="item in results.slice(0, 12)"
+                    v-for="item in results.slice(0, 15)"
                     :key="item.id || item.name"
                     type="button"
-                    class="add-suggestion-pill"
+                    class="search-result-row"
                     :class="{ 'is-already-open': getOpenItemQuantity(item) > 0 }"
                     @mousedown.prevent
                     @click="selectAddSuggestion(item)"
                   >
-                    <CategoryIcon :name="item.name" :category="item.category" size="22" />
-                    <span class="add-suggestion-name" v-html="highlightText(item.name, query)"></span>
-                    <span v-if="getOpenItemQuantity(item) > 0" class="add-suggestion-open">{{ getOpenItemQuantity(item) }}×</span>
+                    <div class="search-result-icon" :style="{ color: getCategoryDef(item.category).color }">
+                      <CategoryIcon :name="item.name" :category="item.category" size="28" />
+                    </div>
+                    <div class="search-result-info">
+                      <span class="search-result-name" v-html="highlightText(item.name, query)"></span>
+                      <span class="search-result-cat">{{ item.category }}</span>
+                    </div>
+                    <div class="search-result-right">
+                      <span v-if="getOpenItemQuantity(item) > 0" class="search-result-count">{{ getOpenItemQuantity(item) }}×</span>
+                      <span class="search-result-plus">
+                        <UiIcon name="ui-plus" :size="16" color="#38bdf8" />
+                      </span>
+                    </div>
                   </button>
                 </div>
               </div>
 
-              <!-- Idle State: Restock Suggestions ("Bald wieder leer") or Quiet Hint -->
-              <div v-else-if="!lastAddedItemId" class="rapid-idle-area">
-                <div v-if="visibleDueSuggestions.length > 0" class="restock-suggestions-section">
-                  <div class="restock-section-header">
-                    <div class="restock-title-wrapper">
-                      <span class="restock-title">Bald wieder leer</span>
-                      <span class="restock-count-badge">{{ visibleDueSuggestions.length }}</span>
+              <!-- Mode 2: Instant Mini-Editor (Immediately Available After Adding) -->
+              <div v-else-if="lastAddedItemId && selectedItem" class="instant-mini-editor">
+                <div class="mini-editor-header">
+                  <div class="mini-editor-header-left">
+                    <div class="just-added-icon" :style="{ color: getCategoryDef(selectedItem.category).color }">
+                      <CategoryIcon :name="selectedItem.name" :category="selectedItem.category" size="28" />
                     </div>
-                  </div>
-                  <div class="restock-chips-slider" @touchstart.stop @touchmove.stop>
-                    <div
-                      v-for="sug in visibleDueSuggestions"
-                      :key="sug.article_key || sug.articleKey"
-                      class="restock-card"
-                      :style="{ '--cat-accent': getCategoryDef(sug.category).color }"
-                      @mousedown.prevent
-                      @click="selectAddSuggestion({ name: sug.display_name || sug.name, category: sug.category })"
-                      role="button"
-                      tabindex="0"
-                    >
+                    <div class="mini-editor-title-block">
+                      <div class="mini-editor-name-row">
+                        <span class="mini-editor-kicker">Hinzugefügt</span>
+                        <span class="mini-editor-name">{{ selectedItem.name }}</span>
+                      </div>
                       <button
                         type="button"
-                        class="restock-dismiss-btn"
+                        class="category-select-btn category-select-btn--compact"
                         @mousedown.prevent
-                        @click.stop="dismissSuggestion(sug)"
-                        aria-label="Vorschlag verwerfen"
+                        @click="showCategorySelector = true"
+                        aria-label="Kategorie ändern"
                       >
-                        <UiIcon name="ui-schliessen" :size="12" color="#94a3b8" />
+                        <span
+                          class="cat-dot"
+                          :style="{
+                            backgroundColor: getCategoryDef(selectedItem.category).color,
+                            boxShadow: '0 0 8px ' + getCategoryDef(selectedItem.category).color
+                          }"
+                        ></span>
+                        <span class="cat-label">{{ selectedItem.category }}</span>
+                        <UiIcon name="ui-chevron-down" :size="13" color="#cbd5e1" class="cat-chevron" />
                       </button>
-                      <div class="restock-card-main">
-                        <div class="restock-icon-wrapper" :style="{ color: getCategoryDef(sug.category).color }">
-                          <CategoryIcon :name="sug.display_name || sug.name" :category="sug.category" size="26" />
-                        </div>
-                        <div class="restock-card-text">
-                          <span class="restock-item-name">{{ sug.display_name || sug.name }}</span>
-                          <span class="restock-cadence">{{ sug.cadence_text || sug.cadenceText }}</span>
-                        </div>
-                      </div>
                     </div>
                   </div>
-                </div>
-                <div v-else-if="!barcodeError" class="rapid-empty-hint">
-                  Artikel tippen – Kategorie, Menge, Ausprägungen &amp; Notizen erscheinen sofort.
-                </div>
-              </div>
 
-              <!-- Compact "Zuletzt hinzugefügt" Quick-Adjust Strip -->
-              <div v-if="lastAddedItemId && selectedItem" class="just-added-strip">
-                <div class="just-added-left">
-                  <div class="just-added-icon" :style="{ color: getCategoryDef(selectedItem.category).color }">
-                    <CategoryIcon :name="selectedItem.name" :category="selectedItem.category" size="26" />
-                  </div>
-                  <div class="just-added-meta">
-                    <span class="just-added-kicker">Zuletzt hinzugefügt</span>
-                    <span class="just-added-name">{{ selectedItem.name }}</span>
-                  </div>
-                </div>
-
-                <div class="just-added-actions">
                   <div class="compact-header-stepper just-added-stepper">
                     <button
                       type="button"
@@ -2122,43 +2133,6 @@ watch(() => props.editItem, (newVal) => {
                       <UiIcon name="ui-plus" :size="14" color="#ffffff" />
                     </button>
                   </div>
-
-                  <button
-                    type="button"
-                    class="just-added-details-btn"
-                    :class="{ 'is-open': isDetailsExpanded }"
-                    @mousedown.prevent
-                    @click="isDetailsExpanded = !isDetailsExpanded"
-                    :aria-expanded="isDetailsExpanded"
-                  >
-                    <span>Details</span>
-                    <UiIcon :name="isDetailsExpanded ? 'ui-chevron-up' : 'ui-chevron-down'" :size="13" color="#38bdf8" />
-                  </button>
-                </div>
-              </div>
-
-              <!-- On-Demand Expandable Details Panel for Just-Added Item -->
-              <template v-if="lastAddedItemId && selectedItem && isDetailsExpanded">
-                <div class="just-added-cat-row">
-                  <button
-                    type="button"
-                    class="category-select-btn"
-                    @mousedown.prevent
-                    @click="showCategorySelector = true"
-                    aria-label="Kategorie ändern"
-                  >
-                    <span class="cat-pill-content">
-                      <span
-                        class="cat-dot"
-                        :style="{
-                          backgroundColor: getCategoryDef(selectedItem.category).color,
-                          boxShadow: '0 0 8px ' + getCategoryDef(selectedItem.category).color
-                        }"
-                      ></span>
-                      <span class="cat-label">{{ selectedItem.category }}</span>
-                    </span>
-                    <UiIcon name="ui-chevron-down" :size="14" color="#cbd5e1" class="cat-chevron" />
-                  </button>
                 </div>
 
                 <!-- Seamless DETAILS & AUSPRÄGUNGEN Card -->
@@ -2170,7 +2144,7 @@ watch(() => props.editItem, (newVal) => {
                       type="button"
                       class="details-expand-link"
                       @mousedown.prevent
-                      @click="isSliderExpanded = !isSliderExpanded"
+                      @click="isSliderExpanded = !isSliderExpanded; keepRapidSearchFocus()"
                     >
                       <span>{{ isSliderExpanded ? 'Weniger' : `Alle ${sortedDetailChips.length} anzeigen` }}</span>
                       <UiIcon :name="isSliderExpanded ? 'ui-chevron-up' : 'ui-chevron-down'" :size="14" color="#38bdf8" />
@@ -2266,7 +2240,53 @@ watch(() => props.editItem, (newVal) => {
                     <span class="meta-tag-text">{{ tag }}</span>
                   </button>
                 </div>
-              </template>
+              </div>
+
+              <!-- Idle State: Restock Suggestions ("Bald wieder leer") or Quiet Hint -->
+              <div v-else class="rapid-idle-area">
+                <div v-if="visibleDueSuggestions.length > 0" class="restock-suggestions-section">
+                  <div class="restock-section-header">
+                    <div class="restock-title-wrapper">
+                      <span class="restock-title">Bald wieder leer</span>
+                      <span class="restock-count-badge">{{ visibleDueSuggestions.length }}</span>
+                    </div>
+                  </div>
+                  <div class="restock-chips-slider" @touchstart.stop @touchmove.stop>
+                    <div
+                      v-for="sug in visibleDueSuggestions"
+                      :key="sug.article_key || sug.articleKey"
+                      class="restock-card"
+                      :style="{ '--cat-accent': getCategoryDef(sug.category).color }"
+                      @mousedown.prevent
+                      @click="selectAddSuggestion({ name: sug.display_name || sug.name, category: sug.category })"
+                      role="button"
+                      tabindex="0"
+                    >
+                      <button
+                        type="button"
+                        class="restock-dismiss-btn"
+                        @mousedown.prevent
+                        @click.stop="dismissSuggestion(sug)"
+                        aria-label="Vorschlag verwerfen"
+                      >
+                        <UiIcon name="ui-schliessen" :size="12" color="#94a3b8" />
+                      </button>
+                      <div class="restock-card-main">
+                        <div class="restock-icon-wrapper" :style="{ color: getCategoryDef(sug.category).color }">
+                          <CategoryIcon :name="sug.display_name || sug.name" :category="sug.category" size="26" />
+                        </div>
+                        <div class="restock-card-text">
+                          <span class="restock-item-name">{{ sug.display_name || sug.name }}</span>
+                          <span class="restock-cadence">{{ sug.cadence_text || sug.cadenceText }}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div v-else-if="!barcodeError" class="rapid-empty-hint">
+                  Artikel tippen – Kategorie, Menge, Ausprägungen &amp; Notizen erscheinen sofort.
+                </div>
+              </div>
             </div>
 
             <!-- Single Full-Width Fertig Footer -->
@@ -2907,12 +2927,15 @@ watch(() => props.editItem, (newVal) => {
   white-space: normal;
 }
 
-.tag-chip {
-  padding: 8px 14px;
-  min-height: 44px;
-  border-radius: 9999px;
-  font-size: 14px;
+.ks-chip.tag-chip {
+  height: 34px;
+  min-height: 34px;
+  max-height: 34px;
+  padding: 0 11px;
+  border-radius: 9px;
+  font-size: 13px;
   font-weight: 500;
+  line-height: 1;
   border: 1px solid #334155;
   color: #e2e8f0;
   background: #1e293b;
@@ -2921,18 +2944,21 @@ watch(() => props.editItem, (newVal) => {
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
-.tag-chip.active {
+.ks-chip.tag-chip.active,
+.ks-chip.tag-chip.tag-custom-note {
+  padding: 0 5px 0 11px;
+  height: 34px;
+  min-height: 34px;
+  max-height: 34px;
+}
+
+.ks-chip.tag-chip.active {
   border-color: currentColor;
-}
-
-.tag-custom-note {
-  display: inline-flex;
-  align-items: center;
-  gap: 0;
-  padding: 0 2px 0 14px;
-  min-height: 44px;
 }
 
 .pill-main-btn {
@@ -2940,20 +2966,27 @@ watch(() => props.editItem, (newVal) => {
   border: none;
   color: inherit;
   font: inherit;
-  padding: 10px 4px 10px 0;
+  line-height: 1;
+  padding: 0;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
   cursor: pointer;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 240px;
 }
 
 .pill-remove-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
-  margin-right: -4px;
+  width: 22px;
+  height: 22px;
+  margin-right: 0;
   border: none;
-  border-radius: 50%;
+  border-radius: 6px;
   background: transparent;
   color: #cbd5e1;
   transition: background 0.15s, color 0.15s;
@@ -4030,9 +4063,10 @@ watch(() => props.editItem, (newVal) => {
 }
 
 .details-chips-wrap {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
 }
 
@@ -4101,6 +4135,12 @@ watch(() => props.editItem, (newVal) => {
   border: 1px solid rgba(148, 163, 184, 0.24);
   border-radius: 14px;
   padding: 10px 12px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.add-search-box.is-focused {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
 }
 
 .add-search-input {
@@ -4110,6 +4150,7 @@ watch(() => props.editItem, (newVal) => {
   border: none;
   outline: none;
   color: #f8fafc;
+  caret-color: #38bdf8;
   font-size: 16px;
   font-weight: 500;
 }
@@ -4181,36 +4222,186 @@ watch(() => props.editItem, (newVal) => {
   }
 }
 
-/* Concept B: Turbo-Add + Just-Added Strip + Single Fertig Footer */
-.add-suggestions-wrap--bounded {
-  max-height: 150px;
+/* Style B: 48 px Single-Column Search Results & Mode 2 Instant Mini-Editor */
+.add-suggestions-wrap--list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: min(44vh, 300px);
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
 }
 
-.add-suggestion-pill--custom {
-  border-color: rgba(56, 189, 248, 0.45);
+.search-results-list {
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  overflow: hidden;
+}
+
+.search-result-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.search-result-row:last-child {
+  border-bottom: none;
+}
+
+.search-result-row:active {
   background: rgba(56, 189, 248, 0.12);
 }
 
-.just-added-strip {
+.search-result-row--custom {
+  background: rgba(56, 189, 248, 0.08);
+}
+
+.search-result-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: rgba(30, 41, 59, 0.9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.search-result-icon--custom {
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+.search-result-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  gap: 1px;
+}
+
+.search-result-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.search-result-cat {
+  font-size: 11px;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.search-result-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.search-result-count {
+  font-size: 12px;
+  font-weight: 700;
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.16);
+  padding: 2px 7px;
+  border-radius: 9999px;
+}
+
+.search-result-plus {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background: rgba(56, 189, 248, 0.14);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.instant-mini-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mini-editor-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 8px 10px;
+  gap: 10px;
+  padding: 10px 12px;
   border-radius: 14px;
   background: rgba(30, 41, 59, 0.88);
   border: 1px solid rgba(56, 189, 248, 0.28);
-  margin-bottom: 10px;
 }
 
-.just-added-left {
+.mini-editor-header-left {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
   flex: 1;
+}
+
+.mini-editor-title-block {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  gap: 4px;
+}
+
+.mini-editor-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mini-editor-kicker {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.16);
+  padding: 2px 6px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.mini-editor-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.category-select-btn--compact {
+  align-self: flex-start;
+  min-height: 26px;
+  padding: 3px 9px;
+  font-size: 12px;
 }
 
 .just-added-icon {
