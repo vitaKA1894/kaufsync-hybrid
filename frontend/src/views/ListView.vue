@@ -91,6 +91,7 @@ import {
   priceSnapshotVersion
 } from '../services/priceService';
 import { computeListCheckoutSummary } from '../utils/priceEstimator';
+import { toastSuccess, toastInfo, toastError } from '../utils/toastService';
 
 const route = useRoute();
 const router = useRouter();
@@ -215,6 +216,25 @@ const confirmMessage = ref('');
 const confirmAction = ref(null);
 const successMessage = ref('');
 const infoToastMessage = ref('');
+
+watch(errorMessage, (msg) => {
+  if (msg) {
+    toastError(msg);
+    errorMessage.value = '';
+  }
+});
+watch(successMessage, (msg) => {
+  if (msg) {
+    toastSuccess(msg);
+    successMessage.value = '';
+  }
+});
+watch(infoToastMessage, (msg) => {
+  if (msg) {
+    toastInfo(msg);
+    infoToastMessage.value = '';
+  }
+});
 const isKeepAwakeSupported = ref(isWakeLockSupported());
 const keepAwakeActive = ref(false);
 
@@ -1896,9 +1916,9 @@ const toggleReadonlyLink = async (event) => {
     }
 
     if (data.readonly_enabled) {
-      successMessage.value = "Nur-Lesen Link aktiviert!";
+      successMessage.value = "Nur-Lesen Link aktiv";
     } else {
-      successMessage.value = "Nur-Lesen Link deaktiviert!";
+      successMessage.value = "Nur-Lesen Link deaktiviert";
     }
     setTimeout(() => successMessage.value = '', 2500);
   } catch (err) {
@@ -1935,7 +1955,7 @@ const shareOrCopyReadonlyLink = async () => {
   }
   try {
     await navigator.clipboard.writeText(publicLink);
-    successMessage.value = "Nur-Lesen Link kopiert!";
+    successMessage.value = "Link kopiert";
     setTimeout(() => successMessage.value = '', 2000);
   } catch (err) {
     console.error('Kopieren fehlgeschlagen', err);
@@ -2205,10 +2225,8 @@ onUnmounted(() => {
       </div>
       <div class="list-topbar-right">
         <SyncStatusBadge />
-        <button class="ks-icon-btn" @click.stop="showSettingsSheet = !showSettingsSheet" aria-label="Listen-Optionen">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
-            <path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>
-          </svg>
+        <button class="ks-icon-btn" @click.stop="openChangelog()" aria-label="Historie & Aktivitäten">
+          <UiIcon name="ui-historie" :size="22" color="#ffffff" />
         </button>
       </div>
     </header>
@@ -2620,18 +2638,13 @@ onUnmounted(() => {
       </div>
     </transition>
 
-    <div class="ks-snackbar-stack">
-      <transition-group name="toast">
-        <div v-if="errorMessage" key="err" class="ks-snackbar ks-snackbar--error">{{ errorMessage }}</div>
-        <div v-if="successMessage" key="succ" class="ks-snackbar ks-snackbar--success">{{ successMessage }}</div>
-        <div v-if="infoToastMessage" key="info" class="ks-snackbar ks-snackbar--info">{{ infoToastMessage }}</div>
-        <div v-if="filterNotice" key="filt" class="ks-snackbar ks-snackbar--filter">
-          <span>{{ filterNotice.message }}</span>
-          <button v-if="filterNotice.action" class="ks-filter-notice-btn" @click.stop="filterNotice.action">
-            {{ filterNotice.actionLabel || 'Alle anzeigen' }}
-          </button>
-        </div>
-      </transition-group>
+    <div v-if="filterNotice" class="ks-snackbar-stack">
+      <div class="ks-snackbar ks-snackbar--filter">
+        <span>{{ filterNotice.message }}</span>
+        <button v-if="filterNotice.action" class="ks-filter-notice-btn" @click.stop="filterNotice.action">
+          {{ filterNotice.actionLabel || 'Alle anzeigen' }}
+        </button>
+      </div>
     </div>
 
     <!-- GRUPPIERTE AKTIVE ARTIKEL -->
@@ -2645,7 +2658,8 @@ onUnmounted(() => {
           @click.stop="showCostBreakdown = true"
           aria-label="Geschätzten Warenwert und Aufschlüsselung öffnen"
         >
-          Geschätzt {{ checkoutSummary.pillLabel }}
+          <UiIcon name="ui-kassenbon" :size="15" color="#94a3b8" />
+          <span>Geschätzt {{ checkoutSummary.pillLabel }}</span>
         </button>
       </div>
       <template v-if="groupedActiveItems.length > 0">
@@ -3363,6 +3377,9 @@ onUnmounted(() => {
 }
 
 .list-summary-cost-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   background: transparent;
   border: none;
   padding: 2px 0;

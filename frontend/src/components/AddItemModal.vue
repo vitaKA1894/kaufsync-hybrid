@@ -3890,6 +3890,9 @@ watch(() => props.editItem, (newVal) => {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -4228,9 +4231,12 @@ watch(() => props.editItem, (newVal) => {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: min(48vh, 336px);
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
 }
 
 .search-results-list {
@@ -4239,7 +4245,6 @@ watch(() => props.editItem, (newVal) => {
   border-radius: 14px;
   background: rgba(15, 23, 42, 0.55);
   border: 1px solid rgba(148, 163, 184, 0.14);
-  overflow: hidden;
 }
 
 .search-result-row {
@@ -4255,6 +4260,7 @@ watch(() => props.editItem, (newVal) => {
   color: #f8fafc;
   text-align: left;
   cursor: pointer;
+  touch-action: pan-y;
   transition: background 0.12s ease;
 }
 

@@ -22,6 +22,26 @@ import {
   reconcileNativeWidgetCheckoffs,
   consumeNativePendingShortcut
 } from './services/widgetBridgeService';
+import { initDesignStyle } from './utils/designStyle';
+import { activeBottomToast, dismissBottomToast } from './utils/toastService';
+
+initDesignStyle();
+
+let pillTouchStartY = 0;
+const onPillTouchStart = (e) => {
+  pillTouchStartY = e.touches?.[0]?.clientY || 0;
+};
+const onPillTouchEnd = (e) => {
+  const endY = e.changedTouches?.[0]?.clientY || 0;
+  if (endY - pillTouchStartY > 24) {
+    dismissBottomToast();
+  }
+};
+const handleBottomPillAction = () => {
+  const fn = activeBottomToast.value?.onAction;
+  dismissBottomToast();
+  if (typeof fn === 'function') fn();
+};
 
 const router = useRouter();
 
@@ -394,6 +414,32 @@ onUnmounted(() => {
     </transition>
 
     <router-view />
+
+    <!-- UNIFIED BOTTOM-PILL TOAST (Style A) -->
+    <transition name="bottom-pill">
+      <div v-if="activeBottomToast" class="ks-bottom-pill-wrap">
+        <div
+          class="ks-bottom-pill-toast"
+          :class="`ks-bottom-pill-toast--${activeBottomToast.type}`"
+          role="status"
+          aria-live="polite"
+          @click="dismissBottomToast"
+          @touchstart.passive="onPillTouchStart"
+          @touchend.passive="onPillTouchEnd"
+        >
+          <span class="ks-bottom-pill-dot" aria-hidden="true"></span>
+          <span class="ks-bottom-pill-msg">{{ activeBottomToast.message }}</span>
+          <button
+            v-if="activeBottomToast.actionLabel"
+            type="button"
+            class="ks-bottom-pill-action"
+            @click.stop="handleBottomPillAction"
+          >
+            {{ activeBottomToast.actionLabel }}
+          </button>
+        </div>
+      </div>
+    </transition>
 
     <!-- GLOBAL SHARE TARGET: LOYALTY CARD IMPORT MODAL -->
     <ShareLoyaltyCardModal

@@ -4,8 +4,11 @@ import ConfirmModal from './ConfirmModal.vue';
 import TemplateApplyModal from './TemplateApplyModal.vue';
 import TemplateEditorModal from './TemplateEditorModal.vue';
 import { getLocalTemplates, syncTemplates, deleteTemplate, buildTemplateItemsFromList } from '../services/templateService';
+import { getLocalListItems } from '../services/syncService';
+import { countActiveItems } from '../utils/itemTransfer';
 import { useBottomSheetDrag } from '../utils/useBottomSheetDrag';
 import { triggerLightHaptic } from '../utils/hapticsService';
+import StoreLogo from './StoreLogo.vue';
 
 const props = defineProps({
   isOpen: Boolean,
@@ -28,6 +31,47 @@ const draftForEditor = ref(null);
 const showApply = ref(false);
 const applyTemplateObj = ref(null);
 const templateToDelete = ref(null);
+const showSourceListPicker = ref(false);
+const selectedSourceListId = ref('');
+
+const sourceListOptions = computed(() => {
+  return (props.availableLists || []).map(l => {
+    const openCount = countActiveItems(l);
+    return { ...l, openCount };
+  });
+});
+
+const openSourceListSave = async () => {
+  if (props.defaultListId) {
+    return openSaveCurrentList();
+  }
+  triggerLightHaptic();
+  if (sourceListOptions.value.length === 1) {
+    const only = sourceListOptions.value[0];
+    if (only.openCount === 0) return;
+    await saveFromListObj(only);
+    return;
+  }
+  selectedSourceListId.value = '';
+  showSourceListPicker.value = true;
+};
+
+const saveFromListObj = async (listObj) => {
+  if (!listObj) return;
+  let items = Array.isArray(listObj.items) ? listObj.items : [];
+  if (items.length === 0) {
+    items = await getLocalListItems(listObj.id);
+  }
+  const openItems = items.filter(it => it && !it.is_deleted && it.status !== 'completed');
+  if (openItems.length === 0) return;
+  showSourceListPicker.value = false;
+  editingTemplate.value = null;
+  draftForEditor.value = {
+    name: listObj.name || 'Einkaufsliste',
+    items: buildTemplateItemsFromList(openItems)
+  };
+  showEditor.value = true;
+};
 
 const { sheetStyle, onTouchStart, onTouchMove, onTouchEnd } = useBottomSheetDrag(() => {
   if (!showEditor.value && !showApply.value && !templateToDelete.value) {
@@ -167,6 +211,43 @@ const formatPreview = (tmpl) => {
             <p v-if="openItemsCount === 0" class="tmpl-save-disabled-note">
               Füge erst offene Artikel hinzu, um diese Liste als Vorlage zu sichern.
             </p>
+          </div>
+          <div v-else-if="sourceListOptions.length > 0" class="tmpl-save-current-wrap">
+            <button
+              type="button"
+              class="tmpl-save-current-btn"
+              :disabled="sourceListOptions.every(l => l.openCount === 0)"
+              @click="openSourceListSave"
+            >
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                <path d="M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z"/>
+              </svg>
+              <span>Aus einer Liste als Vorlage speichern</span>
+            </button>
+            <p v-if="sourceListOptions.every(l => l.openCount === 0)" class="tmpl-save-disabled-note">
+              Keine Liste mit offenen Artikeln vorhanden.
+            </p>
+          </div>
+
+          <div v-if="showSourceListPicker" class="tmpl-source-picker">
+            <div class="tmpl-source-picker-head">
+              <span>Quell-Liste wählen</span>
+              <button type="button" class="tmpl-source-cancel" @click="showSourceListPicker = false">Abbrechen</button>
+            </div>
+            <div class="tmpl-source-list">
+              <button
+                v-for="src in sourceListOptions"
+                :key="src.id"
+                type="button"
+                class="tmpl-source-row"
+                :disabled="src.openCount === 0"
+                @click="saveFromListObj(src)"
+              >
+                <StoreLogo :name="src.name" :size="26" />
+                <span class="tmpl-source-name">{{ src.name }}</span>
+                <span class="tmpl-source-count">{{ src.openCount === 0 ? 'Leer' : `${src.openCount} Artikel` }}</span>
+              </button>
+            </div>
           </div>
 
           <div class="tmpl-list-scroll" @touchstart.stop>
@@ -462,5 +543,61 @@ const formatPreview = (tmpl) => {
 
 .full-width {
   width: 100%;
+}
+.tmpl-source-picker {
+  margin: 0 0 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+}
+.tmpl-source-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 700;
+  color: #f8fafc;
+  margin-bottom: 8px;
+}
+.tmpl-source-cancel {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  font-size: 12px;
+  cursor: pointer;
+}
+.tmpl-source-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+.tmpl-source-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  background: rgba(15, 23, 42, 0.7);
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+}
+.tmpl-source-row:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.tmpl-source-name {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+}
+.tmpl-source-count {
+  font-size: 12px;
+  color: #94a3b8;
 }
 </style>

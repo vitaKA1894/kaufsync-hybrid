@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { apiUrl } from '../config/api';
 import { clearAllLocalData, db } from '../db/index';
@@ -10,11 +10,13 @@ import {
   triggerTestNotification
 } from '../utils/notificationService';
 import { isWakeLockSupported } from '../utils/wakeLockService';
-import { isHapticFeedbackEnabled, setHapticFeedbackEnabled } from '../utils/hapticsService';
+import { isHapticFeedbackEnabled, setHapticFeedbackEnabled, triggerLightHaptic } from '../utils/hapticsService';
 import { isRestockSuggestionsEnabled, setRestockSuggestionsEnabled } from '../services/consumptionService';
 import StoreLogo from '../components/StoreLogo.vue';
+import UiIcon from '../components/UiIcon.vue';
 import LoyaltyCardEditModal from '../components/LoyaltyCardEditModal.vue';
 import LearnedMappingsModal from '../components/LearnedMappingsModal.vue';
+import TemplatesModal from '../components/TemplatesModal.vue';
 import {
   getAllCards,
   deleteCard,
@@ -25,13 +27,16 @@ import {
   syncUserMappings,
   clearLocalUserMappings
 } from '../services/userMappingService';
-import { clearLocalTemplates } from '../services/templateService';
+import { clearLocalTemplates, getLocalTemplates, syncTemplates } from '../services/templateService';
 import { clearNativeWidgetOnLogout } from '../services/widgetBridgeService';
 import {
   isPriceEstimateEnabled,
   setPriceEstimateEnabled,
   clearLocalPrices
 } from '../services/priceService';
+import { currentDesignStyle, setDesignStyle } from '../utils/designStyle';
+import { toastSuccess, toastError } from '../utils/toastService';
+import { useBottomSheetDrag } from '../utils/useBottomSheetDrag';
 
 const router = useRouter();
 
@@ -71,6 +76,66 @@ const isPermissionLoading = ref(false);
 const successMessage = ref('');
 const errorMessage = ref('');
 const isLoading = ref(false);
+
+watch(errorMessage, (msg) => {
+  if (msg) {
+    toastError(msg);
+    errorMessage.value = '';
+  }
+});
+watch(successMessage, (msg) => {
+  if (msg) {
+    toastSuccess(msg);
+    successMessage.value = '';
+  }
+});
+
+// Concept A: Inline Display Name Edit, Global View Mode, Design Style, Templates & Bonuskarten Sheet
+const isEditingDisplayName = ref(false);
+const displayNameDraft = ref('');
+const startEditDisplayName = () => {
+  displayNameDraft.value = user.value.display_name || '';
+  isEditingDisplayName.value = true;
+};
+const cancelEditDisplayName = () => {
+  isEditingDisplayName.value = false;
+  displayNameDraft.value = '';
+};
+const saveDisplayName = async () => {
+  const trimmed = displayNameDraft.value.trim();
+  if (!trimmed) return;
+  user.value.display_name = trimmed;
+  isEditingDisplayName.value = false;
+  await updateProfile(false);
+};
+
+const globalViewMode = ref(localStorage.getItem('ks_view_mode') || 'tiles');
+const selectGlobalViewMode = (mode) => {
+  globalViewMode.value = mode;
+  localStorage.setItem('ks_view_mode', mode);
+  triggerLightHaptic();
+  toastSuccess('Ansicht gespeichert');
+};
+
+const selectDesignStyle = (style) => {
+  setDesignStyle(style);
+  triggerLightHaptic();
+  toastSuccess(style === 'glass' ? 'Design: Glass' : 'Design: Klassisch');
+};
+
+const showTemplatesModal = ref(false);
+const templatesCount = ref(getLocalTemplates().length);
+const handleTemplateApplied = (info) => {
+  toastSuccess(`${info.count} Artikel zu ${info.listName} hinzugefügt`);
+};
+const handleTemplateSaved = (saved) => {
+  templatesCount.value = getLocalTemplates().length;
+  toastSuccess(`Vorlage „${saved.name}“ gespeichert`);
+};
+
+const showBonusCardsSheet = ref(false);
+const bonusCardsDrag = useBottomSheetDrag(() => { showBonusCardsSheet.value = false; });
+const bonusCardsCount = computed(() => Object.keys(loyaltyCardsMap.value).length);
 
 const checkPermissions = async () => {
   permissionStatus.value = await getNotificationPermissionStatus();
@@ -443,6 +508,10 @@ onMounted(async () => {
   await syncUserMappings();
   await checkPermissions();
   await loadShoppingListsAndCards();
+  try {
+    const synced = await syncTemplates();
+    templatesCount.value = synced.length;
+  } catch {}
 });
 </script>
 
@@ -460,31 +529,57 @@ onMounted(async () => {
       </button>
     </header>
 
-    <div class="ks-snackbar-stack">
-      <transition-group name="toast">
-        <div v-if="errorMessage" key="err" class="ks-snackbar ks-snackbar--error">{{ errorMessage }}</div>
-        <div v-if="successMessage" key="succ" class="ks-snackbar ks-snackbar--success">{{ successMessage }}</div>
-      </transition-group>
-    </div>
-
     <div class="profile-container">
-      <!-- HERO CARD -->
+      <!-- HERO CARD (Concept A: Compact Inline-Editable) -->
       <div class="profile-hero-card">
         <div class="hero-top-row">
           <div class="hero-avatar">
             {{ userInitial }}
           </div>
           <div class="hero-details">
-            <h2 class="hero-name">{{ user.display_name || 'Benutzer' }}</h2>
+            <div class="hero-name-row">
+              <h2 class="hero-name">{{ user.display_name || 'Benutzer' }}</h2>
+              <button
+                v-if="!isEditingDisplayName"
+                type="button"
+                class="hero-edit-btn"
+                @click="startEditDisplayName"
+                aria-label="Anzeigenamen bearbeiten"
+              >
+                <UiIcon name="ui-bearbeiten" :size="14" color="#94a3b8" />
+              </button>
+            </div>
             <span class="hero-email">{{ user.email }}</span>
           </div>
           <div
             class="hero-badge"
             :class="{ 'hero-badge--admin': user.is_admin }"
           >
-            <span v-if="user.is_admin">⚡ Admin</span>
-            <span v-else>👤 Mitglied</span>
+            <span v-if="user.is_admin">Admin</span>
+            <span v-else>Mitglied</span>
           </div>
+        </div>
+
+        <div v-if="isEditingDisplayName" class="hero-inline-edit">
+          <input
+            v-model="displayNameDraft"
+            type="text"
+            class="hero-inline-input"
+            placeholder="Anzeigename"
+            :disabled="!isOnline || isLoading"
+            @keyup.enter="saveDisplayName"
+          />
+          <button
+            type="button"
+            class="hero-inline-save"
+            :disabled="!isOnline || isLoading || !displayNameDraft.trim()"
+            @click="saveDisplayName"
+          >
+            Speichern
+          </button>
+          <button type="button" class="hero-inline-cancel" @click="cancelEditDisplayName">
+            Abbrechen
+          </button>
         </div>
       </div>
 
@@ -516,186 +611,202 @@ onMounted(async () => {
         </div>
       </div>
 
-      <!-- TAB 1: PROFIL -->
-      <div v-if="activeTab === 'profile'" class="tab-content">
-        <section class="page-panel settings-card">
-          <div class="card-head">
-            <h3>Persönliche Daten</h3>
-            <p class="settings-subtext">Verwalte deinen Anzeigenamen und deine Kontoinformationen.</p>
-          </div>
+      <!-- TAB 1: PROFIL (Concept A: Grouped Nordic Settings) -->
+      <div v-if="activeTab === 'profile'" class="tab-content profile-groups-stack">
+        <!-- GROUP 1: DARSTELLUNG & ANSICHT -->
+        <section class="profile-group">
+          <div class="profile-group-label">DARSTELLUNG &amp; ANSICHT</div>
+          <div class="profile-group-card">
+            <div class="profile-control-block">
+              <div class="profile-control-head">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="#38bdf8">
+                  <path d="M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm10 0h8v8h-8v-8z"/>
+                </svg>
+                <span>Ansicht</span>
+              </div>
+              <div class="profile-seg-control profile-seg-control--three" role="group" aria-label="Listenansicht wählen">
+                <button
+                  type="button"
+                  class="profile-seg-btn"
+                  :class="{ active: globalViewMode === 'tiles' }"
+                  @click="selectGlobalViewMode('tiles')"
+                >
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm10 0h8v8h-8v-8z"/></svg>
+                  <span>Kacheln</span>
+                </button>
+                <button
+                  type="button"
+                  class="profile-seg-btn"
+                  :class="{ active: globalViewMode === 'compact' }"
+                  @click="selectGlobalViewMode('compact')"
+                >
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M3 3h5v5H3V3zm6.5 0h5v5h-5V3zM16 3h5v5h-5V3zM3 9.5h5v5H3v-5zm6.5 0h5v5h-5v-5zm6.5 0h5v5h-5v-5z"/></svg>
+                  <span>Kompakt</span>
+                </button>
+                <button
+                  type="button"
+                  class="profile-seg-btn"
+                  :class="{ active: globalViewMode === 'rows' }"
+                  @click="selectGlobalViewMode('rows')"
+                >
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h16v2H4v-2z"/></svg>
+                  <span>Liste</span>
+                </button>
+              </div>
+            </div>
 
-          <div v-if="!isOnline" class="ks-offline-notice">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
-              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
-            </svg>
-            <span>Du bist offline. Profiländerungen können derzeit nicht gespeichert werden.</span>
-          </div>
+            <div class="profile-row-divider"></div>
 
-          <div class="ks-field" style="margin-bottom: 20px;">
-            <input type="email" v-model="user.email" disabled placeholder=" " />
-            <label>E-Mail-Adresse (nicht änderbar)</label>
+            <div class="profile-control-block">
+              <div class="profile-control-head">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="#a855f7">
+                  <path d="M12 3a9 9 0 1 0 0 18c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8z"/>
+                </svg>
+                <span>Design-Stil</span>
+              </div>
+              <div class="profile-seg-control" role="group" aria-label="Design-Stil wählen">
+                <button
+                  type="button"
+                  class="profile-seg-btn"
+                  :class="{ active: currentDesignStyle === 'classic' }"
+                  @click="selectDesignStyle('classic')"
+                >
+                  Klassisch
+                </button>
+                <button
+                  type="button"
+                  class="profile-seg-btn"
+                  :class="{ active: currentDesignStyle === 'glass' }"
+                  @click="selectDesignStyle('glass')"
+                >
+                  Glass
+                </button>
+              </div>
+            </div>
           </div>
-
-          <div class="ks-field" style="margin-bottom: 24px;">
-            <input type="text" v-model="user.display_name" placeholder=" " :disabled="!isOnline" />
-            <label>Anzeigename</label>
-          </div>
-
-          <button
-            @click="() => updateProfile(false)"
-            :disabled="!isOnline || isLoading"
-            class="ks-btn-pill-primary full-width"
-          >
-            Profil speichern
-          </button>
         </section>
 
-        <!-- EINKAUFS-EINSTELLUNGEN -->
-        <section class="page-panel settings-card" style="margin-top: 16px;">
-          <div class="card-head">
-            <h3>Einkaufs-Einstellungen</h3>
-            <p class="settings-subtext">Passe dein Verhalten während des Einkaufs im Supermarkt an.</p>
-          </div>
+        <!-- GROUP 2: LISTEN & DATEN -->
+        <section class="profile-group">
+          <div class="profile-group-label">LISTEN &amp; DATEN</div>
+          <div class="profile-group-card">
+            <button type="button" class="profile-nav-row" @click="showTemplatesModal = true">
+              <div class="profile-row-leading">
+                <span class="profile-row-icon" style="color: #38bdf8;">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+                </span>
+                <span class="profile-row-title">Vorlagen</span>
+              </div>
+              <div class="profile-row-trailing">
+                <span class="profile-count-badge">{{ templatesCount === 1 ? '1 Vorlage' : `${templatesCount} Vorlagen` }}</span>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="#64748b"><path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z"/></svg>
+              </div>
+            </button>
 
-          <div class="master-toggle-card">
-            <div class="master-toggle-info">
-              <span class="master-toggle-title">Bildschirm beim Einkaufen wachhalten</span>
-              <span class="master-toggle-desc">
-                Verhindert die automatische Bildschirmsperre, solange eine Einkaufsliste geöffnet ist.
-              </span>
-              <span v-if="!isWakeLockAvail" class="wake-lock-unsupported-note" style="display: block; margin-top: 4px; font-size: 12px; color: #f59e0b;">
-                ⚠️ Auf diesem Gerät oder Browser wird die Screen Wake Lock API nicht unterstützt.
-              </span>
-            </div>
-            <label class="ks-switch">
-              <input type="checkbox" v-model="user.keep_screen_awake" @change="handleToggleKeepScreenAwake" />
-              <span class="ks-switch-slider"></span>
-            </label>
-          </div>
+            <div class="profile-row-divider"></div>
 
-          <div class="master-toggle-card" style="margin-top: 10px;">
-            <div class="master-toggle-info">
-              <span class="master-toggle-title">Haptisches Feedback</span>
-              <span class="master-toggle-desc">
-                Dezente Vibration beim Abhaken und Anpassen von Mengen.
-              </span>
-            </div>
-            <label class="ks-switch">
-              <input type="checkbox" v-model="user.haptic_feedback_enabled" @change="handleToggleHapticFeedback" />
-              <span class="ks-switch-slider"></span>
-            </label>
-          </div>
+            <button type="button" class="profile-nav-row" @click="showBonusCardsSheet = true">
+              <div class="profile-row-leading">
+                <span class="profile-row-icon" style="color: #22c55e;">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M20 4H4c-1.11 0-1.99.89-1.99 2L2 18c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V6c0-1.11-.89-2-2-2zm0 14H4v-6h16v6zm0-10H4V6h16v2z"/></svg>
+                </span>
+                <span class="profile-row-title">Bonuskarten</span>
+              </div>
+              <div class="profile-row-trailing">
+                <span class="profile-count-badge">{{ bonusCardsCount }} von {{ shoppingLists.length }} hinterlegt</span>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="#64748b"><path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z"/></svg>
+              </div>
+            </button>
 
-          <div class="master-toggle-card" style="margin-top: 10px;">
-            <div class="master-toggle-info">
-              <span class="master-toggle-title">Nachkauf-Vorschläge anzeigen</span>
-              <span class="master-toggle-desc">
-                Zeigt im Suchfenster Artikel an, die bald wieder leer sein könnten („Bald wieder leer“).
-              </span>
-            </div>
-            <label class="ks-switch">
-              <input type="checkbox" v-model="user.show_restock_suggestions" @change="handleToggleRestockSuggestions" />
-              <span class="ks-switch-slider"></span>
-            </label>
-          </div>
+            <div class="profile-row-divider"></div>
 
-          <div class="master-toggle-card" style="margin-top: 10px;">
-            <div class="master-toggle-info">
-              <span class="master-toggle-title">Geschätzten Warenwert anzeigen</span>
-              <span class="master-toggle-desc">
-                Zeigt den ungefähren Kassenbetrag in geöffneten Listen an.
-              </span>
-            </div>
-            <label class="ks-switch">
-              <input type="checkbox" v-model="user.show_price_estimate" @change="handleTogglePriceEstimate" />
-              <span class="ks-switch-slider"></span>
-            </label>
+            <button type="button" class="profile-nav-row" @click="showLearnedMappingsModal = true">
+              <div class="profile-row-leading">
+                <span class="profile-row-icon" style="color: #f59e0b;">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 2.38 1.19 4.47 3 5.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26c1.81-1.27 3-3.36 3-5.74a7 7 0 0 0-7-7zm2 17h-4v1a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-1z"/></svg>
+                </span>
+                <span class="profile-row-title">Gelernte Zuordnungen</span>
+              </div>
+              <div class="profile-row-trailing">
+                <span class="profile-count-badge">{{ mappingsCount === 0 ? 'Keine' : (mappingsCount === 1 ? '1 Eintrag' : `${mappingsCount} Einträge`) }}</span>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="#64748b"><path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z"/></svg>
+              </div>
+            </button>
           </div>
-
-          <button
-            type="button"
-            class="master-toggle-card learned-entry-btn"
-            style="margin-top: 10px; width: 100%; text-align: left; cursor: pointer;"
-            @click="showLearnedMappingsModal = true"
-          >
-            <div class="master-toggle-info">
-              <span class="master-toggle-title">Gelernte Zuordnungen</span>
-              <span class="master-toggle-desc">
-                Persönliche Kategorie-Korrekturen, eigene Artikel und gemerkte Barcodes verwalten.
-              </span>
-            </div>
-            <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
-              <span class="learned-count-pill">
-                {{ mappingsCount === 0 ? 'Keine' : (mappingsCount === 1 ? '1 Eintrag' : `${mappingsCount} Einträge`) }}
-              </span>
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="#94a3b8">
-                <path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z"/>
-              </svg>
-            </div>
-          </button>
         </section>
 
-        <!-- BONUSKARTEN -->
-        <section class="page-panel settings-card" style="margin-top: 16px;">
-          <div class="card-head">
-            <h3 style="margin: 0;">Bonuskarten</h3>
-            <p class="settings-subtext">Hinterlege für deine Listen persönliche Kundenkarten. An der Kasse mit 1 Tap abrufbar – 100% offline.</p>
-          </div>
-
-          <div v-if="shoppingLists.length === 0" class="ks-empty-card-state" style="text-align: center; padding: 24px 12px; color: #94a3b8;">
-            <p style="margin: 0 0 4px; font-weight: 600;">Noch keine Einkaufslisten vorhanden</p>
-            <p style="margin: 0; font-size: 13px;">Erstelle zuerst eine Einkaufsliste auf dem Dashboard.</p>
-          </div>
-
-          <div v-else class="loyalty-lists-container" style="display: flex; flex-direction: column; gap: 10px; margin-top: 12px;">
-            <div
-              v-for="list in shoppingLists"
-              :key="list.id"
-              class="loyalty-list-row"
-            >
-              <div class="loyalty-list-info">
-                <StoreLogo :name="list.name" :size="36" />
-                <div class="loyalty-list-text">
-                  <div class="loyalty-list-name">{{ list.name }}</div>
-                  <div class="loyalty-list-status">
-                    <span v-if="loyaltyCardsMap[list.id]" class="loyalty-status-badge has-card">
-                      <span class="status-check">✓</span>
-                      <span class="card-digits">{{ maskCardCode(loyaltyCardsMap[list.id].code_value) }}</span>
-                    </span>
-                    <span v-else class="loyalty-status-badge no-card">
-                      Keine Karte hinterlegt
-                    </span>
-                  </div>
+        <!-- GROUP 3: EINKAUFS-VERHALTEN -->
+        <section class="profile-group">
+          <div class="profile-group-label">EINKAUFS-VERHALTEN</div>
+          <div class="profile-group-card">
+            <div class="profile-toggle-row">
+              <div class="profile-row-leading">
+                <span class="profile-row-icon" style="color: #38bdf8;">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2a1 1 0 0 0 0-2H2a1 1 0 0 0 0 2zm18 0h2a1 1 0 0 0 0-2h-2a1 1 0 0 0 0 2zM11 2v2a1 1 0 0 0 2 0V2a1 1 0 0 0-2 0zm0 18v2a1 1 0 0 0 2 0v-2a1 1 0 0 0-2 0z"/></svg>
+                </span>
+                <div class="profile-row-text">
+                  <span class="profile-row-title">Bildschirm wachhalten</span>
+                  <span class="profile-row-sub">Display bleibt beim Einkaufen an</span>
                 </div>
               </div>
+              <label class="ks-switch">
+                <input type="checkbox" v-model="user.keep_screen_awake" @change="handleToggleKeepScreenAwake" />
+                <span class="ks-switch-slider"></span>
+              </label>
+            </div>
 
-              <div class="loyalty-list-actions">
-                <button
-                  v-if="!loyaltyCardsMap[list.id]"
-                  class="ks-btn-action-primary"
-                  @click="openCardModal(list)"
-                >
-                  <span>+ Code</span>
-                </button>
-                <template v-else>
-                  <button
-                    class="ks-btn-action-edit"
-                    @click="openCardModal(list)"
-                    title="Code ändern"
-                  >
-                    Ändern
-                  </button>
-                  <button
-                    class="ks-btn-action-delete"
-                    @click="confirmDeleteCard(list)"
-                    title="Karte entfernen"
-                  >
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-                      <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
-                    </svg>
-                  </button>
-                </template>
+            <div class="profile-row-divider"></div>
+
+            <div class="profile-toggle-row">
+              <div class="profile-row-leading">
+                <span class="profile-row-icon" style="color: #ec4899;">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M15 4H9c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h6c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H9V6h6v12zM4 8H2v8h2V8zm18 0h-2v8h2V8z"/></svg>
+                </span>
+                <div class="profile-row-text">
+                  <span class="profile-row-title">Haptisches Feedback</span>
+                  <span class="profile-row-sub">Kurze Vibration beim Abhaken</span>
+                </div>
               </div>
+              <label class="ks-switch">
+                <input type="checkbox" v-model="user.haptic_feedback_enabled" @change="handleToggleHapticFeedback" />
+                <span class="ks-switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="profile-row-divider"></div>
+
+            <div class="profile-toggle-row">
+              <div class="profile-row-leading">
+                <span class="profile-row-icon" style="color: #22c55e;">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+                </span>
+                <div class="profile-row-text">
+                  <span class="profile-row-title">Nachkauf-Vorschläge</span>
+                  <span class="profile-row-sub">Hinweise für bald leere Artikel</span>
+                </div>
+              </div>
+              <label class="ks-switch">
+                <input type="checkbox" v-model="user.show_restock_suggestions" @change="handleToggleRestockSuggestions" />
+                <span class="ks-switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="profile-row-divider"></div>
+
+            <div class="profile-toggle-row">
+              <div class="profile-row-leading">
+                <span class="profile-row-icon" style="color: #fbbf24;">
+                  <UiIcon name="ui-kassenbon" :size="18" color="#fbbf24" />
+                </span>
+                <div class="profile-row-text">
+                  <span class="profile-row-title">Geschätzten Warenwert anzeigen</span>
+                  <span class="profile-row-sub">Summe oben in offenen Listen</span>
+                </div>
+              </div>
+              <label class="ks-switch">
+                <input type="checkbox" v-model="user.show_price_estimate" @change="handleTogglePriceEstimate" />
+                <span class="ks-switch-slider"></span>
+              </label>
             </div>
           </div>
         </section>
@@ -1079,6 +1190,68 @@ onMounted(async () => {
         </div>
       </div>
     </teleport>
+
+    <!-- DEDICATED BONUSKARTEN SHEET -->
+    <transition name="scrim-fade">
+      <div v-if="showBonusCardsSheet" class="ks-sheet-scrim" @click="showBonusCardsSheet = false"></div>
+    </transition>
+    <transition name="sheet-slide">
+      <div v-if="showBonusCardsSheet" class="ks-sheet ks-sheet--bonus" :style="bonusCardsDrag.sheetStyle" @click.stop>
+        <div class="ks-sheet-drag-header" @touchstart="bonusCardsDrag.onTouchStart" @touchmove="bonusCardsDrag.onTouchMove" @touchend="bonusCardsDrag.onTouchEnd" style="touch-action: none; cursor: grab;">
+          <div class="ks-sheet__handle"></div>
+          <div class="ks-sheet-header-row">
+            <div class="ks-sheet-header-titles">
+              <h3 class="ks-sheet-title">Bonuskarten</h3>
+              <p class="ks-sheet-subtitle">{{ bonusCardsCount }} von {{ shoppingLists.length }} hinterlegt</p>
+            </div>
+            <button type="button" class="ks-sheet-close-btn" @click="showBonusCardsSheet = false" aria-label="Schließen">
+              <UiIcon name="ui-schliessen" :size="18" color="#cbd5e1" />
+            </button>
+          </div>
+        </div>
+
+        <div class="bonus-sheet-scroll">
+          <div v-if="shoppingLists.length === 0" class="ks-empty-card-state" style="text-align: center; padding: 24px 12px; color: #94a3b8;">
+            <p style="margin: 0 0 4px; font-weight: 600;">Noch keine Einkaufslisten vorhanden</p>
+          </div>
+          <div v-else class="loyalty-lists-container" style="display: flex; flex-direction: column; gap: 10px;">
+            <div v-for="list in shoppingLists" :key="list.id" class="loyalty-list-row">
+              <div class="loyalty-list-info">
+                <StoreLogo :name="list.name" :size="36" />
+                <div class="loyalty-list-text">
+                  <div class="loyalty-list-name">{{ list.name }}</div>
+                  <div class="loyalty-list-status">
+                    <span v-if="loyaltyCardsMap[list.id]" class="loyalty-status-badge has-card">
+                      <span class="status-check">✓</span>
+                      <span class="card-digits">{{ maskCardCode(loyaltyCardsMap[list.id].code_value) }}</span>
+                    </span>
+                    <span v-else class="loyalty-status-badge no-card">Keine Karte</span>
+                  </div>
+                </div>
+              </div>
+              <div class="loyalty-list-actions">
+                <button v-if="!loyaltyCardsMap[list.id]" class="ks-btn-action-primary" @click="openCardModal(list)">+ Code</button>
+                <template v-else>
+                  <button class="ks-btn-action-edit" @click="openCardModal(list)">Ändern</button>
+                  <button class="ks-btn-action-delete" @click="confirmDeleteCard(list)" aria-label="Karte entfernen">
+                    <UiIcon name="ui-loeschen" :size="16" color="currentColor" />
+                  </button>
+                </template>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </transition>
+
+    <!-- GLOBAL TEMPLATES MODAL -->
+    <TemplatesModal
+      :is-open="showTemplatesModal"
+      :available-lists="shoppingLists"
+      @close="showTemplatesModal = false"
+      @applied="handleTemplateApplied"
+      @saved="handleTemplateSaved"
+    />
   </div>
 </template>
 
@@ -1752,5 +1925,276 @@ onMounted(async () => {
   background: rgba(56, 189, 248, 0.14);
   padding: 3px 9px;
   border-radius: 9999px;
+}
+
+/* Concept A: Grouped Nordic Settings */
+.hero-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hero-edit-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: rgba(255, 255, 255, 0.04);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.hero-inline-edit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+
+.hero-inline-input {
+  flex: 1;
+  min-width: 140px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(15, 23, 42, 0.85);
+  color: #f8fafc;
+  font-size: 14px;
+  outline: none;
+}
+
+.hero-inline-save {
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: none;
+  background: #38bdf8;
+  color: #0a0f1a;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hero-inline-save:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.hero-inline-cancel {
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.profile-groups-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.profile-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.profile-group-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #94a3b8;
+  padding-left: 6px;
+}
+
+.profile-group-card {
+  background: rgba(20, 27, 41, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+.profile-row-divider {
+  height: 1px;
+  background: rgba(148, 163, 184, 0.1);
+  margin: 0 14px;
+}
+
+.profile-control-block {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.profile-control-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.profile-seg-control {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.profile-seg-control--three {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.profile-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 6px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.profile-seg-btn.active {
+  background: rgba(56, 189, 248, 0.2);
+  color: #f8fafc;
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.4);
+}
+
+.profile-nav-row,
+.profile-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 13px 14px;
+  background: transparent;
+  border: none;
+  color: #f8fafc;
+  text-align: left;
+}
+
+.profile-nav-row {
+  cursor: pointer;
+}
+
+.profile-nav-row:active {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.profile-row-leading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+.profile-row-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.profile-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.profile-row-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.profile-row-sub {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.profile-row-trailing {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.profile-count-badge {
+  font-size: 12px;
+  font-weight: 600;
+  color: #94a3b8;
+}
+
+.ks-sheet--bonus {
+  max-height: 82vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.bonus-sheet-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-top: 4px;
+}
+
+.ks-sheet-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.ks-sheet-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.ks-sheet-subtitle {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: #94a3b8;
+}
+
+.ks-sheet-close-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  background: rgba(30, 41, 59, 0.8);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
 }
 </style>

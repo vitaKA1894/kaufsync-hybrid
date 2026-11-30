@@ -1,10 +1,19 @@
 <script setup>
-import { ref, onMounted, onUnmounted, watch, computed } from 'vue';
+import { ref, onMounted, onUnmounted, watch, computed, nextTick } from 'vue';
 import { useRouter } from 'vue-router';
+import Sortable from 'sortablejs';
 import { apiUrl, wsUrl } from '../config/api';
+
+const getShareBaseUrl = () => (
+  typeof window !== 'undefined' && window.location?.origin?.startsWith('http')
+    ? window.location.origin
+    : 'https://kaufsync.de'
+);
 import RecipeImportModal from '../components/RecipeImportModal.vue';
 import SyncStatusBadge from '../components/SyncStatusBadge.vue';
 import StoreLogo from '../components/StoreLogo.vue';
+import UiIcon from '../components/UiIcon.vue';
+import ConfirmModal from '../components/ConfirmModal.vue';
 import { useBottomSheetDrag } from '../utils/useBottomSheetDrag';
 import { getLocalLists, saveLocalLists, isOnline } from '../services/syncService';
 import { syncTemplates } from '../services/templateService';
@@ -13,6 +22,11 @@ import { clearListNoteHistory } from '../utils/articleNoteHistory';
 import { clearListConsumptionData } from '../services/consumptionService';
 import { countActiveItems } from '../utils/itemTransfer';
 import { getAllCards } from '../services/loyaltyCardService';
+import { CATEGORIES, DEFAULT_CATEGORY_ORDER, normalizeCategory } from '../utils/categories';
+import { reorderCategories } from '../utils/categoryOrder';
+import { computeFloatingMenuPosition } from '../utils/itemModalHelpers';
+import { triggerLightHaptic } from '../utils/hapticsService';
+import { toastSuccess, toastError, toastInfo } from '../utils/toastService';
 
 const router = useRouter();
 
@@ -41,6 +55,19 @@ const invitations = ref([]);
 const errorMessage = ref('');
 const currentUser = ref(initCachedUser());
 const successMessage = ref('');
+
+watch(errorMessage, (msg) => {
+  if (msg) {
+    toastError(msg);
+    errorMessage.value = '';
+  }
+});
+watch(successMessage, (msg) => {
+  if (msg) {
+    toastSuccess(msg);
+    successMessage.value = '';
+  }
+});
 
 const showActionSheet = ref(false);
 const activeModal = ref(null);
@@ -134,9 +161,296 @@ const closeActionSheet = () => { showActionSheet.value = false; showOptionsSheet
 const openModal = (mode) => { activeModal.value = mode; showActionSheet.value = false; };
 const closeModal = () => { activeModal.value = null; newListName.value = ''; selectedIcon.value = fallbackCartIcon; };
 
-const openOptions = (list) => {
-  selectedListForOptions.value = list;
-  showOptionsSheet.value = true;
+const openOptions = (list, evt = null) => {
+  openMarketContextMenu(list, evt);
+};
+
+// --- 4-ACTION MARKET LONG-PRESS MENU ---
+const marketContextMenu = ref({
+  open: false,
+  list: null,
+  top: 0,
+  left: 0
+});
+const pendingDeleteMarket = ref(null);
+const showDeleteMarketConfirm = ref(false);
+const showMarketShareSheet = ref(false);
+const shareTargetMarket = ref(null);
+const isTogglingMarketReadonly = ref(false);
+const showMarketSortSheet = ref(false);
+const sortTargetMarket = ref(null);
+const marketCategoryOrder = ref([...DEFAULT_CATEGORY_ORDER]);
+const marketSortListRef = ref(null);
+let marketSortable = null;
+
+const marketShareDrag = useBottomSheetDrag(() => { showMarketShareSheet.value = false; });
+const marketSortDrag = useBottomSheetDrag(() => { showMarketSortSheet.value = false; });
+
+let marketPressTimer = null;
+let marketPressStartX = 0;
+let marketPressStartY = 0;
+let suppressNextMarketClick = false;
+
+const startMarketPress = (list, evt) => {
+  cancelMarketPress();
+  const touch = evt?.touches?.[0];
+  marketPressStartX = touch ? touch.clientX : (evt?.clientX || 0);
+  marketPressStartY = touch ? touch.clientY : (evt?.clientY || 0);
+  const targetEl = evt?.currentTarget || null;
+  marketPressTimer = setTimeout(() => {
+    marketPressTimer = null;
+    suppressNextMarketClick = true;
+    triggerLightHaptic();
+    openMarketContextMenu(list, { currentTarget: targetEl });
+    setTimeout(() => { suppressNextMarketClick = false; }, 350);
+  }, 440);
+};
+
+const handleMarketPressMove = (evt) => {
+  if (!marketPressTimer) return;
+  const touch = evt?.touches?.[0];
+  const x = touch ? touch.clientX : (evt?.clientX || 0);
+  const y = touch ? touch.clientY : (evt?.clientY || 0);
+  if (Math.hypot(x - marketPressStartX, y - marketPressStartY) > 9) {
+    cancelMarketPress();
+  }
+};
+
+const cancelMarketPress = () => {
+  if (marketPressTimer) {
+    clearTimeout(marketPressTimer);
+    marketPressTimer = null;
+  }
+};
+
+const handleMarketCardClick = (list) => {
+  if (suppressNextMarketClick || marketContextMenu.value.open) return;
+  router.push(`/list/${list.id}`);
+};
+
+const openMarketContextMenu = (list, evt = null) => {
+  const rect = evt?.currentTarget?.getBoundingClientRect?.() || {
+    top: window.innerHeight * 0.35,
+    bottom: window.innerHeight * 0.48,
+    left: 24,
+    right: window.innerWidth - 24,
+    width: window.innerWidth - 48
+  };
+  const pos = computeFloatingMenuPosition(
+    rect,
+    { width: 256, height: 224 },
+    { width: window.innerWidth, height: window.innerHeight },
+    14
+  );
+  marketContextMenu.value = {
+    open: true,
+    list,
+    top: pos.top,
+    left: pos.left
+  };
+};
+
+const closeMarketContextMenu = () => {
+  marketContextMenu.value = { open: false, list: null, top: 0, left: 0 };
+};
+
+const notifyShoppingStartedForMarket = async (list) => {
+  closeMarketContextMenu();
+  if (!list) return;
+  if (!isOnline.value) {
+    toastError('Offline – Push nicht gesendet');
+    return;
+  }
+  try {
+    const token = localStorage.getItem('token');
+    const response = await fetch(apiUrl(`/api/lists/${list.id}/start-shopping`), {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${token}` }
+    });
+    if (!response.ok) throw new Error();
+    toastSuccess('Push an Gruppe gesendet');
+  } catch {
+    toastError('Push nicht gesendet');
+  }
+};
+
+const openMarketShareSheet = (list) => {
+  closeMarketContextMenu();
+  if (!list) return;
+  shareTargetMarket.value = list;
+  showMarketShareSheet.value = true;
+};
+
+const copyMarketJoinLink = async () => {
+  const list = shareTargetMarket.value;
+  if (!list) return;
+  if (!isOnline.value) {
+    toastError('Offline – Teilen nicht möglich');
+    return;
+  }
+  const joinLink = `${getShareBaseUrl()}/join?code=${list.share_code}`;
+  if (navigator.share) {
+    try {
+      await navigator.share({
+        title: `KaufSync - ${list.name}`,
+        text: `Tritt meiner Einkaufsliste „${list.name}“ auf KaufSync bei!`,
+        url: joinLink
+      });
+      return;
+    } catch {}
+  }
+  try {
+    await navigator.clipboard.writeText(joinLink);
+    toastSuccess('Einladungs-Link kopiert');
+  } catch {
+    toastError('Kopieren fehlgeschlagen');
+  }
+};
+
+const toggleMarketReadonly = async (event) => {
+  const list = shareTargetMarket.value;
+  if (!list || isTogglingMarketReadonly.value) return;
+  if (!isOnline.value) {
+    if (event?.target) event.target.checked = !!list.readonly_enabled;
+    toastError('Offline – Änderung nicht möglich');
+    return;
+  }
+  isTogglingMarketReadonly.value = true;
+  const prev = !!list.readonly_enabled;
+  try {
+    const token = localStorage.getItem('token');
+    const res = await fetch(apiUrl(`/api/lists/${list.id}/readonly-link`), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify({ enabled: !prev })
+    });
+    if (!res.ok) throw new Error();
+    const data = await res.json();
+    list.readonly_enabled = data.readonly_enabled;
+    list.readonly_token = data.readonly_token;
+    try { localStorage.setItem('cachedLists', JSON.stringify(shoppingLists.value)); } catch {}
+    toastSuccess(data.readonly_enabled ? 'Nur-Lesen Link aktiv' : 'Nur-Lesen Link deaktiviert');
+  } catch {
+    if (event?.target) event.target.checked = prev;
+    toastError('Nur-Lesen Link fehlgeschlagen');
+  } finally {
+    isTogglingMarketReadonly.value = false;
+  }
+};
+
+const copyMarketReadonlyLink = async () => {
+  const list = shareTargetMarket.value;
+  if (!list?.readonly_token) return;
+  const url = `${getShareBaseUrl()}/s/${list.readonly_token}`;
+  try {
+    await navigator.clipboard.writeText(url);
+    toastSuccess('Link kopiert');
+  } catch {
+    toastError('Kopieren fehlgeschlagen');
+  }
+};
+
+const getMarketCategoryDef = (catName) => {
+  return CATEGORIES.find(c => c.name === catName) || CATEGORIES[CATEGORIES.length - 1];
+};
+
+const openMarketSortSheet = (list) => {
+  closeMarketContextMenu();
+  if (!list) return;
+  sortTargetMarket.value = list;
+  try {
+    const saved = localStorage.getItem(`ks_sort_${list.id}`);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const seen = new Set();
+        const merged = [];
+        for (const c of parsed) {
+          const norm = normalizeCategory(c);
+          if (!seen.has(norm)) {
+            seen.add(norm);
+            merged.push(norm);
+          }
+        }
+        for (const def of DEFAULT_CATEGORY_ORDER) {
+          if (!seen.has(def)) {
+            seen.add(def);
+            merged.push(def);
+          }
+        }
+        marketCategoryOrder.value = merged;
+      } else {
+        marketCategoryOrder.value = [...DEFAULT_CATEGORY_ORDER];
+      }
+    } else {
+      marketCategoryOrder.value = [...DEFAULT_CATEGORY_ORDER];
+    }
+  } catch {
+    marketCategoryOrder.value = [...DEFAULT_CATEGORY_ORDER];
+  }
+  showMarketSortSheet.value = true;
+};
+
+const saveMarketCategoryOrder = () => {
+  if (!sortTargetMarket.value) return;
+  localStorage.setItem(`ks_sort_${sortTargetMarket.value.id}`, JSON.stringify(marketCategoryOrder.value));
+};
+
+const moveMarketCategory = (index, delta) => {
+  const targetIdx = index + delta;
+  if (targetIdx < 0 || targetIdx >= marketCategoryOrder.value.length) return;
+  marketCategoryOrder.value = reorderCategories(marketCategoryOrder.value, index, delta);
+  saveMarketCategoryOrder();
+  triggerLightHaptic();
+};
+
+const resetMarketCategoryOrder = () => {
+  if (!sortTargetMarket.value) return;
+  localStorage.removeItem(`ks_sort_${sortTargetMarket.value.id}`);
+  marketCategoryOrder.value = [...DEFAULT_CATEGORY_ORDER];
+  showMarketSortSheet.value = false;
+  toastSuccess('Sortierung zurückgesetzt');
+};
+
+watch(showMarketSortSheet, async (isOpen) => {
+  if (isOpen) {
+    await nextTick();
+    if (marketSortListRef.value && !marketSortable) {
+      marketSortable = new Sortable(marketSortListRef.value, {
+        handle: '.drag-handle',
+        animation: 150,
+        onEnd: (evt) => {
+          const arr = [...marketCategoryOrder.value];
+          const [moved] = arr.splice(evt.oldIndex, 1);
+          arr.splice(evt.newIndex, 0, moved);
+          marketCategoryOrder.value = arr;
+          saveMarketCategoryOrder();
+          triggerLightHaptic();
+        }
+      });
+    }
+  } else if (marketSortable) {
+    marketSortable.destroy();
+    marketSortable = null;
+  }
+});
+
+const requestDeleteMarket = (list) => {
+  closeMarketContextMenu();
+  if (!list) return;
+  pendingDeleteMarket.value = list;
+  showDeleteMarketConfirm.value = true;
+};
+
+const confirmDeleteMarket = async () => {
+  if (!pendingDeleteMarket.value) return;
+  selectedListForOptions.value = pendingDeleteMarket.value;
+  showDeleteMarketConfirm.value = false;
+  pendingDeleteMarket.value = null;
+  await deleteList();
 };
 
 const goToProfile = () => router.push('/profile');
@@ -524,13 +838,6 @@ onUnmounted(() => {
       </div>
     </header>
 
-    <div class="ks-snackbar-stack">
-      <transition-group name="toast">
-        <div v-if="errorMessage" key="err" class="ks-snackbar ks-snackbar--error">{{ errorMessage }}</div>
-        <div v-if="successMessage" key="succ" class="ks-snackbar ks-snackbar--success">{{ successMessage }}</div>
-      </transition-group>
-    </div>
-
     <!-- Einladungen anzeigen -->
     <div v-if="invitations.length > 0" class="invitations-section">
       <h3 class="section-title">Einladungen</h3>
@@ -563,8 +870,15 @@ onUnmounted(() => {
       <button 
         v-for="list in sortedShoppingLists" :key="list.id"
         class="page-panel banner-card"
-        @click="router.push(`/list/${list.id}`)"
-        @contextmenu.prevent="openOptions(list)"
+        :class="{ 'is-context-elevated': marketContextMenu.open && marketContextMenu.list?.id === list.id }"
+        @click="handleMarketCardClick(list)"
+        @mousedown="startMarketPress(list, $event)"
+        @touchstart="startMarketPress(list, $event)"
+        @mouseup="cancelMarketPress"
+        @mouseleave="cancelMarketPress"
+        @touchend="cancelMarketPress"
+        @touchmove="handleMarketPressMove($event)"
+        @contextmenu.prevent="openOptions(list, $event)"
       >
         <img :src="getBannerUrl(list.name)" class="banner-img" @error="handleImageError" alt="Banner Background" loading="lazy" decoding="async" />
         <div class="banner-overlay"></div>
@@ -585,7 +899,7 @@ onUnmounted(() => {
               </div>
             </div>
           </div>
-          <div class="options-trigger banner-options" @click.stop="openOptions(list)">
+          <div class="options-trigger banner-options" @click.stop="openOptions(list, $event)">
             <svg viewBox="0 0 24 24" style="width:24px;height:24px;fill:#ffffff;"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
           </div>
         </div>
@@ -711,6 +1025,163 @@ onUnmounted(() => {
       @list-created="handleNewListCreatedFromRecipe"
     />
 
+    <!-- 4-ACTION FLOATING MARKET CONTEXT MENU -->
+    <transition name="scrim-fade">
+      <div
+        v-if="marketContextMenu.open"
+        class="floating-context-scrim"
+        @click="closeMarketContextMenu"
+      ></div>
+    </transition>
+
+    <transition name="menu-pop">
+      <div
+        v-if="marketContextMenu.open && marketContextMenu.list"
+        class="market-floating-menu"
+        :style="{ top: marketContextMenu.top + 'px', left: marketContextMenu.left + 'px' }"
+        @click.stop
+      >
+        <div class="market-menu-header">
+          <StoreLogo :name="marketContextMenu.list.name" :size="22" />
+          <span class="market-menu-title">{{ marketContextMenu.list.name }}</span>
+        </div>
+
+        <button type="button" class="market-menu-item" @click="notifyShoppingStartedForMarket(marketContextMenu.list)">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+            <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/>
+          </svg>
+          <span>„Ich gehe einkaufen!“</span>
+        </button>
+
+        <button type="button" class="market-menu-item" @click="openMarketShareSheet(marketContextMenu.list)">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+            <path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z"/>
+          </svg>
+          <span>Liste teilen</span>
+        </button>
+
+        <button type="button" class="market-menu-item" @click="openMarketSortSheet(marketContextMenu.list)">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+            <path d="M3 18h6v-2H3v2zM3 6v2h18V6H3zm0 7h12v-2H3v2z"/>
+          </svg>
+          <span>Marktsortierung ändern</span>
+        </button>
+
+        <div class="market-menu-divider"></div>
+
+        <button type="button" class="market-menu-item market-menu-item--danger" @click="requestDeleteMarket(marketContextMenu.list)">
+          <UiIcon name="ui-loeschen" :size="18" color="#f87171" />
+          <span>Liste löschen</span>
+        </button>
+      </div>
+    </transition>
+
+    <!-- MANDATORY DELETE CONFIRMATION DIALOG -->
+    <ConfirmModal
+      :is-open="showDeleteMarketConfirm"
+      :title="`„${pendingDeleteMarket?.name || ''}“ wirklich löschen?`"
+      message="Die Liste und alle darin enthaltenen offenen Artikel werden unwiderruflich entfernt."
+      confirm-text="Endgültig löschen"
+      cancel-text="Abbrechen"
+      :is-destructive="true"
+      @confirm="confirmDeleteMarket"
+      @cancel="showDeleteMarketConfirm = false; pendingDeleteMarket = null;"
+    />
+
+    <!-- MARKET SHARE SHEET -->
+    <transition name="scrim-fade">
+      <div v-if="showMarketShareSheet || showMarketSortSheet" class="ks-sheet-scrim" @click="showMarketShareSheet = false; showMarketSortSheet = false;"></div>
+    </transition>
+
+    <transition name="sheet-slide">
+      <div v-if="showMarketShareSheet && shareTargetMarket" class="ks-sheet" :style="marketShareDrag.sheetStyle" @click.stop>
+        <div class="ks-sheet-drag-header" @touchstart="marketShareDrag.onTouchStart" @touchmove="marketShareDrag.onTouchMove" @touchend="marketShareDrag.onTouchEnd" style="touch-action: none; cursor: grab;">
+          <div class="ks-sheet__handle"></div>
+          <div class="ks-sheet-header-row">
+            <div class="ks-sheet-header-titles">
+              <h3 class="ks-sheet-title">Liste teilen</h3>
+              <p class="ks-sheet-subtitle">{{ shareTargetMarket.name }}</p>
+            </div>
+            <button type="button" class="ks-sheet-close-btn" @click="showMarketShareSheet = false" aria-label="Schließen">
+              <UiIcon name="ui-schliessen" :size="18" color="#cbd5e1" />
+            </button>
+          </div>
+        </div>
+
+        <div class="market-share-body">
+          <button type="button" class="ks-btn-pill-primary full-width" @click="copyMarketJoinLink">
+            Einladungs-Link teilen / kopieren
+          </button>
+
+          <div class="market-readonly-card">
+            <div class="market-readonly-row">
+              <div>
+                <div class="market-readonly-title">Nur-Lesen Link</div>
+                <div class="market-readonly-sub">Ohne Login im Browser abhaken</div>
+              </div>
+              <label class="ks-switch">
+                <input
+                  type="checkbox"
+                  :checked="!!shareTargetMarket.readonly_enabled"
+                  :disabled="isTogglingMarketReadonly || !isOnline"
+                  @change="toggleMarketReadonly"
+                />
+                <span class="ks-switch-slider"></span>
+              </label>
+            </div>
+            <button
+              v-if="shareTargetMarket.readonly_enabled && shareTargetMarket.readonly_token"
+              type="button"
+              class="ks-btn-pill-secondary full-width"
+              style="margin-top: 10px;"
+              @click="copyMarketReadonlyLink"
+            >
+              Nur-Lesen Link kopieren
+            </button>
+          </div>
+        </div>
+      </div>
+    </transition>
+
+    <!-- MARKET AISLE-ORDER SORT SHEET -->
+    <transition name="sheet-slide">
+      <div v-if="showMarketSortSheet && sortTargetMarket" class="ks-sheet ks-sheet--sort" :style="marketSortDrag.sheetStyle" @click.stop>
+        <div class="ks-sheet-drag-header ks-sheet--sort-header" @touchstart="marketSortDrag.onTouchStart" @touchmove="marketSortDrag.onTouchMove" @touchend="marketSortDrag.onTouchEnd" style="touch-action: none; cursor: grab;">
+          <div class="ks-sheet__handle"></div>
+          <div class="ks-sheet-header-row">
+            <div class="ks-sheet-header-titles">
+              <h3 class="ks-sheet-title">Markt-Laufweg</h3>
+              <p class="ks-sheet-subtitle">{{ sortTargetMarket.name }}</p>
+            </div>
+            <button type="button" class="ks-sheet-close-btn" @click="showMarketSortSheet = false" aria-label="Schließen">
+              <UiIcon name="ui-schliessen" :size="18" color="#cbd5e1" />
+            </button>
+          </div>
+        </div>
+
+        <div ref="marketSortListRef" class="market-sort-list">
+          <div v-for="(catName, idx) in marketCategoryOrder" :key="catName" class="market-sort-item">
+            <div class="market-sort-left">
+              <span class="market-sort-dot" :style="{ backgroundColor: getMarketCategoryDef(catName).color }"></span>
+              <span class="market-sort-name">{{ catName }}</span>
+            </div>
+            <div class="market-sort-right">
+              <button type="button" class="market-sort-arrow" :disabled="idx === 0" @click="moveMarketCategory(idx, -1)" aria-label="Nach oben">▲</button>
+              <button type="button" class="market-sort-arrow" :disabled="idx === marketCategoryOrder.length - 1" @click="moveMarketCategory(idx, 1)" aria-label="Nach unten">▼</button>
+              <span class="drag-handle" aria-hidden="true">⋮⋮</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="market-sort-footer">
+          <button type="button" class="ks-btn-pill-primary full-width" @click="showMarketSortSheet = false">Fertig</button>
+          <button type="button" class="ks-btn-pill-secondary full-width" style="margin-top: 8px; color: #fca5a5;" @click="resetMarketCategoryOrder">
+            Auf Standard zurücksetzen
+          </button>
+        </div>
+      </div>
+    </transition>
+
   </div>
 </template>
 
@@ -736,6 +1207,16 @@ onUnmounted(() => {
   margin: 0 -8px; /* Slightly wider */
   box-shadow: 0 4px 12px rgba(0,0,0,0.1);
   display: flex;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.banner-card.is-context-elevated {
+  position: relative;
+  z-index: 65;
+  transform: scale(1.015);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
 }
 .banner-card:hover .banner-img { transform: scale(1.05); }
 
@@ -1063,5 +1544,198 @@ onUnmounted(() => {
   background: rgba(56, 189, 248, 0.08);
   border-color: rgba(56, 189, 248, 0.4);
   transform: translateY(-1px);
+}
+.floating-context-scrim {
+  position: fixed;
+  inset: 0;
+  background: rgba(6, 10, 19, 0.62);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  z-index: 60;
+}
+
+.market-floating-menu {
+  position: fixed;
+  z-index: 70;
+  width: 256px;
+  background: #0f172a;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 18px;
+  padding: 6px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.market-menu-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px 6px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+  margin-bottom: 4px;
+}
+
+.market-menu-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.market-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: none;
+  background: transparent;
+  color: #e2e8f0;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.market-menu-item:active {
+  background: rgba(56, 189, 248, 0.14);
+}
+
+.market-menu-item--danger {
+  color: #f87171;
+}
+
+.market-menu-divider {
+  height: 1px;
+  background: rgba(148, 163, 184, 0.14);
+  margin: 4px 6px;
+}
+
+.market-share-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.market-readonly-card {
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(30, 41, 59, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.market-readonly-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.market-readonly-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.market-readonly-sub {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.ks-sheet--sort {
+  max-height: calc(100dvh - max(16px, env(safe-area-inset-top)) - 12px);
+  display: flex;
+  flex-direction: column;
+}
+
+.ks-sheet--sort-header {
+  flex-shrink: 0;
+}
+
+.market-sort-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 0 8px;
+}
+
+.market-sort-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(30, 41, 59, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  touch-action: pan-y;
+}
+
+.market-sort-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.market-sort-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.market-sort-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.market-sort-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.market-sort-arrow {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  background: rgba(15, 23, 42, 0.6);
+  color: #cbd5e1;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.market-sort-arrow:disabled {
+  opacity: 0.3;
+}
+
+.drag-handle {
+  padding: 4px 6px;
+  color: #94a3b8;
+  cursor: grab;
+  touch-action: none;
+}
+
+.market-sort-footer {
+  flex-shrink: 0;
+  padding-top: 8px;
 }
 </style>

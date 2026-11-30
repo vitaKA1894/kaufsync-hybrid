@@ -32,10 +32,12 @@ const expectedUiIcons = [
   'ui-chevron-up',
   'ui-markt',
   'ui-notiz',
-  'ui-suche'
+  'ui-suche',
+  'ui-kassenbon',
+  'ui-historie'
 ];
 
-assert.strictEqual(Object.keys(UI_ICONS).length, 16, 'Must have exactly 16 UI icons');
+assert.strictEqual(Object.keys(UI_ICONS).length, 18, 'Must have exactly 18 UI icons');
 for (const name of expectedUiIcons) {
   const markup = UI_ICONS[name];
   assert.ok(markup, `Missing UI_ICONS entry: ${name}`);
