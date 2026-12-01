@@ -1,16 +1,16 @@
 <template>
   <transition name="fade">
-    <div v-if="show" class="modal-backdrop" @click="cancel">
+    <div v-if="isVisible" class="modal-backdrop" @click="cancel">
       <transition name="slide-up">
-        <div v-if="show" class="confirm-modal" @click.stop>
+        <div v-if="isVisible" class="confirm-modal" @click.stop>
           <div class="modal-content">
             <h3 class="modal-title">{{ title }}</h3>
             <p class="modal-message">{{ message }}</p>
           </div>
           <div class="modal-actions">
-            <button class="ks-btn-pill-secondary cancel-btn" @click="cancel">Abbrechen</button>
+            <button class="ks-btn-pill-secondary cancel-btn" @click="cancel">{{ cancelText }}</button>
             <button
-              :class="confirmText.toLowerCase().includes('lösch') ? 'ks-btn-pill-danger' : 'ks-btn-pill-primary'"
+              :class="isDestructive || confirmText.toLowerCase().includes('lösch') ? 'ks-btn-pill-danger' : 'ks-btn-pill-primary'"
               class="confirm-btn"
               @click="confirm"
             >
@@ -24,10 +24,11 @@
 </template>
 
 <script setup>
-import { defineProps, defineEmits } from 'vue';
+import { computed, defineProps, defineEmits } from 'vue';
 
 const props = defineProps({
   show: Boolean,
+  isOpen: Boolean,
   title: {
     type: String,
     default: 'Bestätigen'
@@ -36,8 +37,18 @@ const props = defineProps({
   confirmText: {
     type: String,
     default: 'Löschen'
+  },
+  cancelText: {
+    type: String,
+    default: 'Abbrechen'
+  },
+  isDestructive: {
+    type: Boolean,
+    default: false
   }
 });
+
+const isVisible = computed(() => Boolean(props.show || props.isOpen));
 
 const emit = defineEmits(['confirm', 'cancel']);
 

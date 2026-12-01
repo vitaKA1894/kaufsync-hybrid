@@ -5,7 +5,57 @@ import { isOnline } from '../services/syncService';
 export const incomingJoinRequests = ref([]);
 export const pendingInvitations = ref([]);
 export const notifications = ref([]);
+export const knownContacts = ref([]);
 export const isLoadingInbox = ref(false);
+
+export const requestsByListId = computed(() => {
+  const map = {};
+  for (const req of incomingJoinRequests.value) {
+    if (!req?.list_id) continue;
+    if (!map[req.list_id]) map[req.list_id] = [];
+    map[req.list_id].push(req);
+  }
+  return map;
+});
+
+export function parseUtcTimestamp(iso) {
+  if (!iso) return null;
+  const str = String(iso).trim();
+  if (!str) return null;
+  const hasTz = /([zZ]|[+-]\d{2}:?\d{2})$/.test(str);
+  const normalized = hasTz ? str : `${str}Z`;
+  const ms = Date.parse(normalized);
+  return Number.isNaN(ms) ? null : ms;
+}
+
+export function formatRelativeTime(iso) {
+  const ms = parseUtcTimestamp(iso);
+  if (ms === null) return '';
+  const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+  if (diffSec < 60) return 'Gerade eben';
+  const mins = Math.floor(diffSec / 60);
+  if (mins < 60) return `vor ${mins} Min.`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `vor ${hrs} Std.`;
+  const days = Math.floor(hrs / 24);
+  return `vor ${days} T.`;
+}
+
+export async function refreshKnownContacts() {
+  const token = localStorage.getItem('token');
+  if (!token || token === 'undefined' || !isOnline.value) return;
+  try {
+    const res = await fetch(apiUrl('/api/users/me/known-contacts'), {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (res.ok) {
+      const data = await res.json();
+      knownContacts.value = Array.isArray(data) ? data : [];
+    }
+  } catch (err) {
+    console.warn('Error refreshing known contacts:', err);
+  }
+}
 
 export const unreadNotificationsCount = computed(() =>
   notifications.value.filter(n => !n.is_read).length

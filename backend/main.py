@@ -1704,15 +1704,15 @@ def get_incoming_join_requests(
         {
             "id": r.id,
             "list_id": r.list_id,
-            "list_name": r.shopping_list.name,
-            "list_icon_name": r.shopping_list.icon_name,
+            "list_name": r.list.name,
+            "list_icon_name": r.list.icon_name,
             "user_id": r.user_id,
             "display_name": r.user.display_name or "Unbekannt",
             "email": r.user.email,
             "created_at": r.created_at
         }
         for r in requests
-        if r.shopping_list is not None and r.user is not None
+        if r.list is not None and r.user is not None
     ]
 
 @app.get("/api/lists/{list_id}/join-requests")
@@ -1853,6 +1853,140 @@ async def reject_join_request(
     })
 
     return {"status": "ok", "message": "Anfrage abgelehnt"}
+
+@app.get("/api/users/me/known-contacts", response_model=List[schemas.KnownContactResponse])
+def get_known_contacts(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.get_current_user)
+):
+    """Gibt alle aktiven Benutzer zurück, mit denen der aktuelle Benutzer bereits mindestens eine Liste teilt."""
+    user_lists = db.query(models.List).filter(
+        (models.List.created_by == current_user.id) |
+        (models.List.members.any(models.User.id == current_user.id))
+    ).all()
+
+    contacts_map = {}
+    for lst in user_lists:
+        participants = {}
+        if lst.creator and lst.creator.id != current_user.id and lst.creator.status == "active":
+            participants[lst.creator.id] = lst.creator
+        for m in (lst.members or []):
+            if m and m.id != current_user.id and m.status == "active":
+                participants[m.id] = m
+        for uid, u in participants.items():
+            if uid not in contacts_map:
+                contacts_map[uid] = {
+                    "id": u.id,
+                    "display_name": u.display_name or "Mitglied",
+                    "shared_list_count": 0
+                }
+            contacts_map[uid]["shared_list_count"] += 1
+
+    return sorted(
+        contacts_map.values(),
+        key=lambda c: (-c["shared_list_count"], c["display_name"].lower())
+    )
+
+@app.post("/api/lists/{list_id}/members/direct")
+async def direct_grant_member(
+    list_id: str,
+    grant_data: schemas.DirectGrantMemberRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.get_current_user)
+):
+    """Schaltet einen bekannten Haushaltskontakt direkt für eine Liste frei (1-Tap ohne Einladungslink)."""
+    db_list = db.query(models.List).filter(models.List.id == list_id).first()
+    if not db_list:
+        raise HTTPException(status_code=404, detail="Liste nicht gefunden")
+    if db_list.created_by != current_user.id and not current_user.is_admin:
+        raise HTTPException(status_code=403, detail="Nur der Besitzer kann Kontakte direkt freischalten")
+
+    target_user = db.query(models.User).filter(models.User.id == grant_data.user_id).first()
+    if not target_user or target_user.status != "active":
+        raise HTTPException(status_code=404, detail="Benutzer nicht gefunden")
+
+    if target_user.id == db_list.created_by or any(m.id == target_user.id for m in db_list.members):
+        return {"status": "ok", "already_member": True, "message": f"{target_user.display_name} ist bereits Mitglied"}
+
+    # Prüfen, ob bekannter Kontakt (mind. 1 gemeinsame Liste) oder offene Beitrittsanfrage für diese Liste existiert
+    has_shared_list = db.query(models.List).filter(
+        ((models.List.created_by == current_user.id) | (models.List.members.any(models.User.id == current_user.id))),
+        ((models.List.created_by == target_user.id) | (models.List.members.any(models.User.id == target_user.id)))
+    ).first() is not None
+    has_pending_req = db.query(models.ListJoinRequest).filter(
+        models.ListJoinRequest.list_id == list_id,
+        models.ListJoinRequest.user_id == target_user.id,
+        models.ListJoinRequest.status == "pending"
+    ).first() is not None
+
+    if not has_shared_list and not has_pending_req and not current_user.is_admin:
+        raise HTTPException(status_code=403, detail="Benutzer gehört nicht zu deinen bekannten Kontakten")
+
+    db_list.members.append(target_user)
+
+    db.query(models.ListJoinRequest).filter(
+        models.ListJoinRequest.list_id == list_id,
+        models.ListJoinRequest.user_id == target_user.id,
+        models.ListJoinRequest.status == "pending"
+    ).update({"status": "approved"}, synchronize_session=False)
+
+    db.query(models.ListInvitation).filter(
+        models.ListInvitation.list_id == list_id,
+        models.ListInvitation.invitee_id == target_user.id,
+        models.ListInvitation.status == "pending"
+    ).update({"status": "accepted"}, synchronize_session=False)
+
+    db.query(models.Notification).filter(
+        models.Notification.user_id == db_list.created_by,
+        models.Notification.title == "Neue Beitrittsanfrage",
+        models.Notification.body.contains(db_list.name),
+        models.Notification.is_read == False
+    ).update({"is_read": True}, synchronize_session=False)
+
+    notif = models.Notification(
+        user_id=target_user.id,
+        title="Liste freigegeben",
+        body=f"{current_user.display_name} hat „{db_list.name}“ für dich freigegeben.",
+        action_url=f"/list/{db_list.id}"
+    )
+    db.add(notif)
+    db.commit()
+
+    if is_user_push_enabled(target_user, 'settings_push_members'):
+        subs = db.query(models.PushSubscription).filter(models.PushSubscription.user_id == target_user.id).all()
+        for sub in subs:
+            background_tasks.add_task(
+                send_push_notification,
+                {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
+                {"title": notif.title, "body": notif.body, "url": notif.action_url}
+            )
+
+    await manager.broadcast_user(str(target_user.id), {
+        "event": "NEW_NOTIFICATION",
+        "payload": {
+            "title": notif.title,
+            "body": notif.body,
+            "url": notif.action_url,
+            "list_id": db_list.id
+        }
+    })
+    await manager.broadcast_user(str(target_user.id), {"event": "LIST_UPDATED"})
+    await manager.broadcast_user(str(db_list.created_by), {
+        "event": "LIST_UPDATED",
+        "payload": {"list_id": db_list.id, "type": "member_granted"}
+    })
+    await manager.broadcast(str(db_list.id), {
+        "event": "MEMBER_JOINED",
+        "payload": {"user_id": target_user.id, "display_name": target_user.display_name}
+    })
+
+    return {
+        "status": "ok",
+        "already_member": False,
+        "member": {"id": target_user.id, "display_name": target_user.display_name},
+        "message": f"{target_user.display_name} freigegeben"
+    }
 
 @app.post("/api/lists/{list_id}/invite", response_model=schemas.ListInvitationResponse)
 async def invite_user(

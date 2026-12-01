@@ -1,6 +1,13 @@
-from pydantic import BaseModel
-from typing import Optional, List
-from datetime import datetime
+from pydantic import BaseModel, PlainSerializer
+from typing import Optional, List, Annotated
+from datetime import datetime, timezone
+
+def _serialize_utc_datetime(dt: datetime) -> str:
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc).isoformat().replace("+00:00", "Z")
+    return dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+UtcDatetime = Annotated[datetime, PlainSerializer(_serialize_utc_datetime, return_type=str)]
 
 # --- USER SCHEMAS ---
 class UserCreate(BaseModel):
@@ -77,7 +84,7 @@ class NotificationResponse(BaseModel):
     body: str
     action_url: Optional[str] = None
     is_read: bool
-    created_at: datetime
+    created_at: UtcDatetime
     
     class Config:
         from_attributes = True
@@ -211,10 +218,18 @@ class IncomingJoinRequestResponse(BaseModel):
     user_id: str
     display_name: str
     email: Optional[str] = None
-    created_at: datetime
+    created_at: UtcDatetime
 
     class Config:
         from_attributes = True
+
+class KnownContactResponse(BaseModel):
+    id: str
+    display_name: str
+    shared_list_count: int
+
+class DirectGrantMemberRequest(BaseModel):
+    user_id: str
 
 # --- ACTIVITY LOG SCHEMAS ---
 class ActivityLogResponse(BaseModel):
@@ -223,7 +238,7 @@ class ActivityLogResponse(BaseModel):
     user_id: Optional[str] = None
     action_type: str
     item_name: str
-    created_at: datetime
+    created_at: UtcDatetime
 
     # Optional field for frontend display
     user_name: Optional[str] = None
@@ -241,7 +256,7 @@ class ListInvitationResponse(BaseModel):
     inviter_id: str
     invitee_id: str
     status: str
-    created_at: datetime
+    created_at: UtcDatetime
 
     # Optional fields for frontend display
     list_name: Optional[str] = None

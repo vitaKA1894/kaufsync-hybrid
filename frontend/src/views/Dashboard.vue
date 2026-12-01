@@ -9,7 +9,11 @@ import {
   openRequestsCount,
   formattedBadgeCount,
   incomingJoinRequests,
-  refreshInbox
+  requestsByListId,
+  knownContacts,
+  refreshInbox,
+  refreshKnownContacts,
+  formatRelativeTime
 } from '../utils/inboxService';
 
 const getShareBaseUrl = () => (
@@ -287,6 +291,106 @@ const openMarketShareSheet = (list) => {
   if (!list) return;
   shareTargetMarket.value = list;
   showMarketShareSheet.value = true;
+  refreshInbox({ includeNotifications: false });
+  refreshKnownContacts();
+};
+
+const processingShareActionIds = ref(new Set());
+const isShareActionBusy = (id) => processingShareActionIds.value.has(id);
+
+const isShareTargetOwner = computed(() => {
+  const list = shareTargetMarket.value;
+  if (!list || !currentUser.value) return false;
+  return list.created_by === currentUser.value.id || Boolean(currentUser.value.is_admin);
+});
+
+const isContactMemberOfShareTarget = (userId) => {
+  const list = shareTargetMarket.value;
+  if (!list || !userId) return false;
+  if (list.created_by === userId) return true;
+  return Array.isArray(list.members) && list.members.some(m => m.id === userId);
+};
+
+const handleShareJoinRequest = async (req, action) => {
+  if (!req || isShareActionBusy(req.id)) return;
+  if (!isOnline.value) {
+    toastError('Offline – Aktion nicht möglich');
+    return;
+  }
+  const next = new Set(processingShareActionIds.value);
+  next.add(req.id);
+  processingShareActionIds.value = next;
+  try {
+    const token = localStorage.getItem('token');
+    const res = await fetch(apiUrl(`/api/lists/${req.list_id}/join-requests/${req.id}/${action}`), {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (res.status === 400 || res.status === 404) {
+      toastInfo('Anfrage bereits bearbeitet');
+      await refreshInbox();
+      return;
+    }
+    if (!res.ok) throw new Error();
+    if (action === 'approve') {
+      if (shareTargetMarket.value && shareTargetMarket.value.id === req.list_id) {
+        const members = Array.isArray(shareTargetMarket.value.members) ? [...shareTargetMarket.value.members] : [];
+        if (!members.some(m => m.id === req.user_id)) {
+          members.push({ id: req.user_id, display_name: req.display_name });
+          shareTargetMarket.value.members = members;
+        }
+      }
+      toastSuccess(`${req.display_name} freigegeben`);
+    } else {
+      toastInfo('Anfrage abgelehnt');
+    }
+    await refreshInbox();
+  } catch {
+    toastError('Aktion fehlgeschlagen');
+  } finally {
+    const done = new Set(processingShareActionIds.value);
+    done.delete(req.id);
+    processingShareActionIds.value = done;
+  }
+};
+
+const grantKnownContact = async (contact) => {
+  const list = shareTargetMarket.value;
+  if (!list || !contact || isShareActionBusy(contact.id)) return;
+  if (!isOnline.value) {
+    toastError('Offline – Aktion nicht möglich');
+    return;
+  }
+  const next = new Set(processingShareActionIds.value);
+  next.add(contact.id);
+  processingShareActionIds.value = next;
+  try {
+    const token = localStorage.getItem('token');
+    const res = await fetch(apiUrl(`/api/lists/${list.id}/members/direct`), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ user_id: contact.id })
+    });
+    if (!res.ok) throw new Error();
+    const data = await res.json();
+    const members = Array.isArray(list.members) ? [...list.members] : [];
+    if (!members.some(m => m.id === contact.id)) {
+      members.push({ id: contact.id, display_name: contact.display_name });
+      list.members = members;
+    }
+    try { localStorage.setItem('cachedLists', JSON.stringify(shoppingLists.value)); } catch {}
+    toastSuccess(data.already_member ? `${contact.display_name} ist bereits Mitglied` : `${contact.display_name} freigegeben`);
+    await refreshInbox();
+  } catch {
+    toastError('Freigabe fehlgeschlagen');
+  } finally {
+    const done = new Set(processingShareActionIds.value);
+    done.delete(contact.id);
+    processingShareActionIds.value = done;
+  }
 };
 
 const shareMarketJoinLink = async () => {
@@ -936,6 +1040,18 @@ onUnmounted(() => {
               <div class="item-count-badge">
                 {{ getActiveCount(list) }} Artikel
               </div>
+              <span
+                v-if="(requestsByListId[list.id]?.length || 0) > 0"
+                class="banner-request-badge"
+                role="button"
+                tabindex="0"
+                @click.stop="openMarketShareSheet(list)"
+                @mousedown.stop
+                @touchstart.stop
+              >
+                <span class="banner-request-dot"></span>
+                <span>{{ requestsByListId[list.id].length }} {{ requestsByListId[list.id].length === 1 ? 'Anfrage' : 'Anfragen' }}</span>
+              </span>
               <div class="member-indicators" v-if="list.creator || (list.members && list.members.length > 0)">
                 <div class="member-avatar creator" v-if="list.creator" :title="list.creator.display_name">
                   {{ getInitial(list.creator.display_name) }}
@@ -1125,6 +1241,7 @@ onUnmounted(() => {
 
     <!-- MANDATORY DELETE CONFIRMATION DIALOG -->
     <ConfirmModal
+      :show="showDeleteMarketConfirm"
       :is-open="showDeleteMarketConfirm"
       :title="`„${pendingDeleteMarket?.name || ''}“ wirklich löschen?`"
       message="Die Liste und alle darin enthaltenen offenen Artikel werden unwiderruflich entfernt."
@@ -1156,6 +1273,70 @@ onUnmounted(() => {
         </div>
 
         <div class="market-share-body">
+          <!-- 1. OFFENE ANFRAGEN (In-Context Concept C) -->
+          <div v-if="isShareTargetOwner && pendingRequestsForShareMarket.length > 0" class="share-requests-box">
+            <div class="share-section-kicker">OFFENE ANFRAGEN</div>
+            <div
+              v-for="req in pendingRequestsForShareMarket"
+              :key="req.id"
+              class="share-request-row"
+            >
+              <div class="share-contact-left">
+                <span class="share-contact-avatar">{{ getInitial(req.display_name) }}</span>
+                <div class="share-contact-meta">
+                  <span class="share-contact-name">{{ req.display_name }}</span>
+                  <span v-if="req.created_at" class="share-contact-sub">{{ formatRelativeTime(req.created_at) }}</span>
+                </div>
+              </div>
+              <div class="share-request-btns">
+                <button
+                  type="button"
+                  class="share-btn-approve"
+                  :disabled="!isOnline || isShareActionBusy(req.id)"
+                  @click="handleShareJoinRequest(req, 'approve')"
+                >
+                  Freigeben
+                </button>
+                <button
+                  type="button"
+                  class="share-btn-reject"
+                  :disabled="!isOnline || isShareActionBusy(req.id)"
+                  @click="handleShareJoinRequest(req, 'reject')"
+                >
+                  Ablehnen
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. BEKANNTE KONTAKTE (1-Tap Household Sharing) -->
+          <div v-if="isShareTargetOwner && knownContacts.length > 0" class="share-contacts-box">
+            <div class="share-section-kicker">BEKANNTE KONTAKTE</div>
+            <div
+              v-for="contact in knownContacts"
+              :key="contact.id"
+              class="share-contact-row"
+            >
+              <div class="share-contact-left">
+                <span class="share-contact-avatar">{{ getInitial(contact.display_name) }}</span>
+                <span class="share-contact-name">{{ contact.display_name }}</span>
+              </div>
+              <span v-if="isContactMemberOfShareTarget(contact.id)" class="share-member-done-badge">
+                Mitglied ✓
+              </span>
+              <button
+                v-else
+                type="button"
+                class="share-btn-grant"
+                :disabled="!isOnline || isShareActionBusy(contact.id)"
+                @click="grantKnownContact(contact)"
+              >
+                + Freigeben
+              </button>
+            </div>
+          </div>
+
+          <!-- 3. LINK-SHARING CONTROLS -->
           <div class="market-share-row">
             <button type="button" class="ks-btn-pill-primary market-share-main-btn" @click="shareMarketJoinLink">
               Einladungs-Link teilen
@@ -1165,7 +1346,7 @@ onUnmounted(() => {
             </button>
           </div>
 
-          <div class="market-readonly-card">
+          <div v-if="isShareTargetOwner" class="market-readonly-card">
             <div class="market-readonly-row">
               <div>
                 <div class="market-readonly-title">Nur-Lesen Link</div>
@@ -1191,9 +1372,9 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <!-- Compact Members Overview & Pending Requests Pill -->
+          <!-- 4. MITGLIEDER -->
           <div v-if="shareTargetMarket.creator || (shareTargetMarket.members && shareTargetMarket.members.length > 0)" class="market-members-card">
-            <div class="market-members-title">Mitglieder</div>
+            <div class="market-members-title">MITGLIEDER</div>
             <div class="market-members-chips">
               <span v-if="shareTargetMarket.creator" class="market-member-chip is-owner">
                 {{ shareTargetMarket.creator.display_name }} (Besitzer)
@@ -1203,16 +1384,6 @@ onUnmounted(() => {
               </span>
             </div>
           </div>
-
-          <button
-            v-if="pendingRequestsForShareMarket.length > 0"
-            type="button"
-            class="market-pending-req-pill"
-            @click="openMessageCenterFromShare"
-          >
-            <span>{{ pendingRequestsForShareMarket.length }} offene Anfrage(n) im Profil</span>
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z"/></svg>
-          </button>
         </div>
       </div>
     </transition>
@@ -1895,6 +2066,190 @@ onUnmounted(() => {
 .market-member-chip.is-owner {
   border-color: rgba(56, 189, 248, 0.35);
   color: #bae6fd;
+}
+
+.ks-sheet-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.ks-sheet-header-titles {
+  min-width: 0;
+  flex: 1;
+}
+
+.ks-sheet-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.ks-sheet-subtitle {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: #94a3b8;
+}
+
+.ks-sheet-close-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  background: rgba(30, 41, 59, 0.8);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.banner-request-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 0 9px;
+  border-radius: 9999px;
+  background: rgba(239, 68, 68, 0.22);
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  color: #fecaca;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.banner-request-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: #ef4444;
+  box-shadow: 0 0 6px rgba(239, 68, 68, 0.8);
+}
+
+.share-section-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #94a3b8;
+  margin-bottom: 8px;
+}
+
+.share-requests-box {
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.share-request-row,
+.share-contact-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.share-contacts-box {
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(30, 41, 59, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.share-contact-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1;
+}
+
+.share-contact-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background: rgba(56, 189, 248, 0.2);
+  color: #38bdf8;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.share-contact-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.share-contact-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.share-contact-sub {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.share-request-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.share-btn-approve,
+.share-btn-grant {
+  padding: 6px 11px;
+  border-radius: 9px;
+  border: none;
+  background: #22c55e;
+  color: #052e16;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.share-btn-grant {
+  background: rgba(56, 189, 248, 0.2);
+  color: #bae6fd;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+}
+
+.share-btn-reject {
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.7);
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.share-member-done-badge {
+  font-size: 12px;
+  font-weight: 600;
+  color: #4ade80;
+  flex-shrink: 0;
 }
 
 .market-pending-req-pill {

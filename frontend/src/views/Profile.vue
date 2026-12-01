@@ -46,7 +46,8 @@ import {
   formattedBadgeCount,
   refreshInbox,
   markNotificationRead,
-  markAllNotificationsRead
+  markAllNotificationsRead,
+  formatRelativeTime
 } from '../utils/inboxService';
 
 const router = useRouter();
@@ -54,33 +55,33 @@ const route = useRoute();
 
 const activeTab = ref(route.query.tab === 'notifications' ? 'notifications' : 'profile'); // 'profile' | 'notifications' | 'security'
 
+const scrollToTop = () => {
+  if (typeof window !== 'undefined') {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+};
+
 watch(
   () => route.query.tab,
   (tab) => {
     if (tab === 'notifications' || tab === 'security' || tab === 'profile') {
       activeTab.value = tab;
+      if (tab === 'notifications') {
+        scrollToTop();
+        refreshInbox();
+      }
     }
   }
 );
 
+watch(activeTab, (tab) => {
+  if (tab === 'notifications') {
+    scrollToTop();
+  }
+});
+
 const processingRequestIds = ref(new Set());
 const isProcessingReq = (id) => processingRequestIds.value.has(id);
-
-const formatRelativeTime = (iso) => {
-  if (!iso) return '';
-  try {
-    const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
-    if (diffSec < 60) return 'Gerade eben';
-    const mins = Math.floor(diffSec / 60);
-    if (mins < 60) return `vor ${mins} Min.`;
-    const hrs = Math.floor(mins / 60);
-    if (hrs < 24) return `vor ${hrs} Std.`;
-    const days = Math.floor(hrs / 24);
-    return `vor ${days} T.`;
-  } catch {
-    return '';
-  }
-};
 
 const handleJoinRequestAction = async (req, action) => {
   if (!req || isProcessingReq(req.id)) return;
@@ -166,10 +167,19 @@ const openNotificationItem = async (notif) => {
   }
 };
 
+const readCachedUserSync = () => {
+  try {
+    const raw = localStorage.getItem('user') || localStorage.getItem('cachedUser');
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  return {};
+};
+const _cachedUserInit = readCachedUserSync();
+
 const user = ref({
-  email: '',
-  display_name: '',
-  is_admin: false,
+  email: _cachedUserInit.email || '',
+  display_name: _cachedUserInit.display_name || '',
+  is_admin: Boolean(_cachedUserInit.is_admin),
   keep_screen_awake: localStorage.getItem('ks_keep_screen_awake') === 'true',
   haptic_feedback_enabled: isHapticFeedbackEnabled(),
   show_restock_suggestions: isRestockSuggestionsEnabled(),
@@ -285,6 +295,10 @@ const loadUserProfile = async () => {
     user.value.email = data.email;
     user.value.display_name = data.display_name;
     user.value.is_admin = data.is_admin || false;
+    try {
+      localStorage.setItem('user', JSON.stringify(data));
+      localStorage.setItem('cachedUser', JSON.stringify(data));
+    } catch {}
     user.value.settings_push_async_events = data.settings_push_async_events ?? true;
     user.value.settings_push_new_items = data.settings_push_new_items ?? true;
     user.value.settings_push_completed_items = data.settings_push_completed_items ?? true;
@@ -628,11 +642,16 @@ const executeDeleteCard = async () => {
 };
 
 onMounted(async () => {
-  await loadUserProfile();
-  await syncUserMappings();
-  await checkPermissions();
-  await loadShoppingListsAndCards();
-  await refreshInbox();
+  if (activeTab.value === 'notifications') {
+    scrollToTop();
+  }
+  await Promise.all([
+    loadUserProfile(),
+    syncUserMappings(),
+    checkPermissions(),
+    loadShoppingListsAndCards(),
+    refreshInbox()
+  ]);
   try {
     const synced = await syncTemplates();
     templatesCount.value = synced.length;
