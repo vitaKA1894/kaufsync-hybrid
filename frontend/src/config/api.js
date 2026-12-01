@@ -71,3 +71,36 @@ export function wsUrl(endpoint) {
   const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   return `${base}${cleanEndpoint}`;
 }
+
+/**
+ * Returns the public production web origin for shareable links (invite & read-only).
+ * Never returns localhost, 127.0.0.1, capacitor://, or ionic:// on native Android.
+ */
+export function getPublicAppUrl() {
+  if (import.meta.env.VITE_PUBLIC_URL) {
+    return import.meta.env.VITE_PUBLIC_URL.replace(/\/$/, '');
+  }
+
+  const isLocalOrScheme = (u) =>
+    !u ||
+    /^(capacitor|ionic|file):/i.test(u) ||
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(u);
+
+  const apiBase = getApiBaseUrl();
+  if (Capacitor.isNativePlatform()) {
+    return !isLocalOrScheme(apiBase) ? apiBase : 'https://einkaufsliste.kotrini.de';
+  }
+
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    const origin = window.location.origin.replace(/\/$/, '');
+    if (!isLocalOrScheme(origin)) {
+      return origin;
+    }
+  }
+
+  if (!isLocalOrScheme(apiBase)) {
+    return apiBase;
+  }
+
+  return 'https://einkaufsliste.kotrini.de';
+}

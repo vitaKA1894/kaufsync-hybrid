@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRouter, useRoute } from 'vue-router';
 import { apiUrl } from '../config/api';
 import { clearAllLocalData, db } from '../db/index';
 import { isOnline } from '../services/syncService';
@@ -35,12 +35,136 @@ import {
   clearLocalPrices
 } from '../services/priceService';
 import { currentDesignStyle, setDesignStyle } from '../utils/designStyle';
-import { toastSuccess, toastError } from '../utils/toastService';
+import { toastSuccess, toastError, toastInfo } from '../utils/toastService';
 import { useBottomSheetDrag } from '../utils/useBottomSheetDrag';
+import {
+  incomingJoinRequests,
+  pendingInvitations,
+  notifications,
+  unreadNotificationsCount,
+  totalBadgeCount,
+  formattedBadgeCount,
+  refreshInbox,
+  markNotificationRead,
+  markAllNotificationsRead
+} from '../utils/inboxService';
 
 const router = useRouter();
+const route = useRoute();
 
-const activeTab = ref('profile'); // 'profile' | 'notifications' | 'security'
+const activeTab = ref(route.query.tab === 'notifications' ? 'notifications' : 'profile'); // 'profile' | 'notifications' | 'security'
+
+watch(
+  () => route.query.tab,
+  (tab) => {
+    if (tab === 'notifications' || tab === 'security' || tab === 'profile') {
+      activeTab.value = tab;
+    }
+  }
+);
+
+const processingRequestIds = ref(new Set());
+const isProcessingReq = (id) => processingRequestIds.value.has(id);
+
+const formatRelativeTime = (iso) => {
+  if (!iso) return '';
+  try {
+    const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+    if (diffSec < 60) return 'Gerade eben';
+    const mins = Math.floor(diffSec / 60);
+    if (mins < 60) return `vor ${mins} Min.`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `vor ${hrs} Std.`;
+    const days = Math.floor(hrs / 24);
+    return `vor ${days} T.`;
+  } catch {
+    return '';
+  }
+};
+
+const handleJoinRequestAction = async (req, action) => {
+  if (!req || isProcessingReq(req.id)) return;
+  if (!isOnline.value) {
+    toastError('Offline – Aktion nicht möglich');
+    return;
+  }
+  const nextSet = new Set(processingRequestIds.value);
+  nextSet.add(req.id);
+  processingRequestIds.value = nextSet;
+  try {
+    const token = localStorage.getItem('token');
+    const res = await fetch(apiUrl(`/api/lists/${req.list_id}/join-requests/${req.id}/${action}`), {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (res.status === 400 || res.status === 404) {
+      toastInfo('Anfrage bereits bearbeitet');
+      await refreshInbox();
+      return;
+    }
+    if (!res.ok) throw new Error();
+    if (action === 'approve') {
+      toastSuccess(`${req.display_name} freigegeben`);
+    } else {
+      toastInfo('Anfrage abgelehnt');
+    }
+    await refreshInbox();
+  } catch {
+    toastError('Aktion fehlgeschlagen');
+  } finally {
+    const doneSet = new Set(processingRequestIds.value);
+    doneSet.delete(req.id);
+    processingRequestIds.value = doneSet;
+  }
+};
+
+const handleInvitationAction = async (inv, action) => {
+  if (!inv || isProcessingReq(inv.id)) return;
+  if (!isOnline.value) {
+    toastError('Offline – Aktion nicht möglich');
+    return;
+  }
+  const nextSet = new Set(processingRequestIds.value);
+  nextSet.add(inv.id);
+  processingRequestIds.value = nextSet;
+  try {
+    const token = localStorage.getItem('token');
+    const res = await fetch(apiUrl(`/api/invitations/${inv.id}/respond?action=${action}`), {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (res.status === 400 || res.status === 404) {
+      toastInfo('Einladung bereits bearbeitet');
+      await refreshInbox();
+      return;
+    }
+    if (!res.ok) throw new Error();
+    if (action === 'accept') {
+      toastSuccess('Einladung angenommen');
+    } else {
+      toastInfo('Einladung abgelehnt');
+    }
+    await refreshInbox();
+    await loadShoppingListsAndCards();
+  } catch {
+    toastError('Aktion fehlgeschlagen');
+  } finally {
+    const doneSet = new Set(processingRequestIds.value);
+    doneSet.delete(inv.id);
+    processingRequestIds.value = doneSet;
+  }
+};
+
+const openNotificationItem = async (notif) => {
+  if (!notif) return;
+  if (!notif.is_read) {
+    await markNotificationRead(notif.id);
+  }
+  const target = notif.action_url;
+  if (target && !target.startsWith('/profile')) {
+    router.push(target);
+  }
+};
 
 const user = ref({
   email: '',
@@ -508,6 +632,7 @@ onMounted(async () => {
   await syncUserMappings();
   await checkPermissions();
   await loadShoppingListsAndCards();
+  await refreshInbox();
   try {
     const synced = await syncTemplates();
     templatesCount.value = synced.length;
@@ -596,10 +721,11 @@ onMounted(async () => {
           <button
             class="seg-tab-btn"
             :class="{ 'is-active': activeTab === 'notifications' }"
-            @click="activeTab = 'notifications'"
+            @click="activeTab = 'notifications'; refreshInbox()"
           >
             <span>🔔 Mitteilungen</span>
-            <span v-if="permissionStatus === 'granted' && user.settings_push_async_events" class="seg-dot"></span>
+            <span v-if="totalBadgeCount > 0" class="seg-count-badge">{{ formattedBadgeCount }}</span>
+            <span v-else-if="permissionStatus === 'granted' && user.settings_push_async_events" class="seg-dot"></span>
           </button>
           <button
             class="seg-tab-btn"
@@ -812,8 +938,132 @@ onMounted(async () => {
         </section>
       </div>
 
-      <!-- TAB 2: MITTEILUNGEN -->
-      <div v-if="activeTab === 'notifications'" class="tab-content">
+      <!-- TAB 2: MITTEILUNGEN (Nachrichtencenter + Push-Einstellungen) -->
+      <div v-if="activeTab === 'notifications'" class="tab-content profile-groups-stack">
+        <!-- SECTION 1: OFFENE ANFRAGEN & EINLADUNGEN -->
+        <section class="profile-group">
+          <div class="profile-group-label">OFFENE ANFRAGEN</div>
+          <div class="profile-group-card">
+            <div
+              v-if="incomingJoinRequests.length === 0 && pendingInvitations.length === 0"
+              class="inbox-empty-row"
+            >
+              Keine offenen Anfragen
+            </div>
+
+            <template v-else>
+              <div
+                v-for="(req, idx) in incomingJoinRequests"
+                :key="'req-' + req.id"
+                class="inbox-request-card"
+                :class="{ 'has-border-top': idx > 0 }"
+              >
+                <div class="inbox-req-top">
+                  <StoreLogo :name="req.list_name" :size="34" />
+                  <div class="inbox-req-info">
+                    <div class="inbox-req-title">{{ req.display_name }}</div>
+                    <div class="inbox-req-sub">
+                      <span>möchte <strong>{{ req.list_name }}</strong> beitreten</span>
+                      <span v-if="req.created_at"> · {{ formatRelativeTime(req.created_at) }}</span>
+                    </div>
+                    <div v-if="req.email" class="inbox-req-email">{{ req.email }}</div>
+                  </div>
+                </div>
+                <div class="inbox-req-actions">
+                  <button
+                    type="button"
+                    class="inbox-btn-approve"
+                    :disabled="!isOnline || isProcessingReq(req.id)"
+                    @click="handleJoinRequestAction(req, 'approve')"
+                  >
+                    Freigeben
+                  </button>
+                  <button
+                    type="button"
+                    class="inbox-btn-reject"
+                    :disabled="!isOnline || isProcessingReq(req.id)"
+                    @click="handleJoinRequestAction(req, 'reject')"
+                  >
+                    Ablehnen
+                  </button>
+                </div>
+              </div>
+
+              <div
+                v-for="(inv, idx) in pendingInvitations"
+                :key="'inv-' + inv.id"
+                class="inbox-request-card"
+                :class="{ 'has-border-top': incomingJoinRequests.length > 0 || idx > 0 }"
+              >
+                <div class="inbox-req-top">
+                  <StoreLogo :name="inv.list_name" :size="34" />
+                  <div class="inbox-req-info">
+                    <div class="inbox-req-title">{{ inv.list_name }}</div>
+                    <div class="inbox-req-sub">Einladung von {{ inv.inviter_name }}</div>
+                  </div>
+                </div>
+                <div class="inbox-req-actions">
+                  <button
+                    type="button"
+                    class="inbox-btn-approve"
+                    :disabled="!isOnline || isProcessingReq(inv.id)"
+                    @click="handleInvitationAction(inv, 'accept')"
+                  >
+                    Annehmen
+                  </button>
+                  <button
+                    type="button"
+                    class="inbox-btn-reject"
+                    :disabled="!isOnline || isProcessingReq(inv.id)"
+                    @click="handleInvitationAction(inv, 'decline')"
+                  >
+                    Ablehnen
+                  </button>
+                </div>
+              </div>
+            </template>
+          </div>
+        </section>
+
+        <!-- SECTION 2: AKTUELLE MITTEILUNGEN -->
+        <section class="profile-group">
+          <div class="profile-group-head-row">
+            <span class="profile-group-label">MITTEILUNGEN</span>
+            <button
+              v-if="unreadNotificationsCount > 0"
+              type="button"
+              class="inbox-mark-all-btn"
+              @click="markAllNotificationsRead"
+            >
+              Alle gelesen
+            </button>
+          </div>
+          <div class="profile-group-card">
+            <div v-if="notifications.length === 0" class="inbox-empty-row">
+              Keine aktuellen Mitteilungen
+            </div>
+            <button
+              v-for="(notif, idx) in notifications"
+              :key="notif.id"
+              type="button"
+              class="inbox-notif-row"
+              :class="{ 'is-unread': !notif.is_read, 'has-border-top': idx > 0 }"
+              @click="openNotificationItem(notif)"
+            >
+              <span class="inbox-unread-dot" :class="{ active: !notif.is_read }"></span>
+              <div class="inbox-notif-body">
+                <div class="inbox-notif-top">
+                  <span class="inbox-notif-title">{{ notif.title }}</span>
+                  <span class="inbox-notif-time">{{ formatRelativeTime(notif.created_at) }}</span>
+                </div>
+                <div class="inbox-notif-text">{{ notif.body }}</div>
+              </div>
+            </button>
+          </div>
+        </section>
+
+        <!-- SECTION 3: PUSH-EINSTELLUNGEN -->
+        <div class="profile-group-label" style="margin-bottom: -10px;">PUSH-EINSTELLUNGEN</div>
         <section class="page-panel settings-card notif-card">
           <div class="card-header-with-badge">
             <div>
@@ -2196,5 +2446,183 @@ onMounted(async () => {
   align-items: center;
   justify-content: center;
   cursor: pointer;
+}
+
+/* Message Center */
+.seg-count-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9999px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+}
+
+.profile-group-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: 4px;
+}
+
+.inbox-mark-all-btn {
+  background: transparent;
+  border: none;
+  color: #38bdf8;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.inbox-empty-row {
+  padding: 16px 14px;
+  font-size: 13px;
+  color: #64748b;
+  text-align: center;
+}
+
+.inbox-request-card {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.inbox-request-card.has-border-top,
+.inbox-notif-row.has-border-top {
+  border-top: 1px solid rgba(148, 163, 184, 0.1);
+}
+
+.inbox-req-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.inbox-req-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.inbox-req-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.inbox-req-sub {
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.inbox-req-email {
+  font-size: 11px;
+  color: #94a3b8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inbox-req-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.inbox-btn-approve {
+  flex: 1;
+  min-height: 36px;
+  border-radius: 10px;
+  border: none;
+  background: #22c55e;
+  color: #052e16;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.inbox-btn-approve:disabled,
+.inbox-btn-reject:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.inbox-btn-reject {
+  flex: 1;
+  min-height: 36px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(30, 41, 59, 0.85);
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.inbox-notif-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+  background: transparent;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.inbox-notif-row.is-unread {
+  background: rgba(56, 189, 248, 0.06);
+}
+
+.inbox-unread-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  margin-top: 5px;
+  flex-shrink: 0;
+  background: transparent;
+}
+
+.inbox-unread-dot.active {
+  background: #38bdf8;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.65);
+}
+
+.inbox-notif-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.inbox-notif-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.inbox-notif-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.inbox-notif-time {
+  font-size: 11px;
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.inbox-notif-text {
+  font-size: 12px;
+  color: #94a3b8;
+  line-height: 1.35;
 }
 </style>

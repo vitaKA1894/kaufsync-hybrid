@@ -12,9 +12,9 @@ self.addEventListener('push', function(event) {
         const options = {
             body: data.body,
             icon: '/android-chrome-192x192.png',
-            badge: '/badge.png',
+            badge: '/android-chrome-192x192.png',
             data: {
-                url: data.url
+                url: data.url || '/'
             }
         };
 

@@ -1650,11 +1650,11 @@ async def join_list(
             user_id=owner.id,
             title="Neue Beitrittsanfrage",
             body=f"{current_user.display_name} möchte der Liste '{db_list.name}' beitreten.",
-            action_url=f"/list/{db_list.id}"
+            action_url="/profile?tab=notifications"
         )
         db.add(notif)
         db.commit()
-        if owner.settings_push_async_events:
+        if is_user_push_enabled(owner, 'settings_push_members'):
             subs = db.query(models.PushSubscription).filter(models.PushSubscription.user_id == owner.id).all()
             for sub in subs:
                 background_tasks.add_task(
@@ -1666,8 +1666,12 @@ async def join_list(
             "event": "JOIN_REQUEST_RECEIVED",
             "payload": {
                 "list_id": db_list.id,
+                "list_name": db_list.name,
                 "request_id": new_req.id,
-                "user_name": current_user.display_name
+                "user_name": current_user.display_name,
+                "title": notif.title,
+                "body": notif.body,
+                "url": notif.action_url
             }
         })
 
@@ -1677,6 +1681,39 @@ async def join_list(
         "list_name": db_list.name,
         "message": "Beitrittsanfrage gesendet. Der Besitzer der Liste muss dich freischalten."
     }
+
+@app.get("/api/join-requests/incoming", response_model=List[schemas.IncomingJoinRequestResponse])
+def get_incoming_join_requests(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.get_current_user)
+):
+    """Aggregierte offene Beitrittsanfragen für alle eigenen Listen des aktuellen Benutzers."""
+    requests = (
+        db.query(models.ListJoinRequest)
+        .join(models.List, models.ListJoinRequest.list_id == models.List.id)
+        .join(models.User, models.ListJoinRequest.user_id == models.User.id)
+        .filter(
+            models.ListJoinRequest.status == "pending",
+            models.List.created_by == current_user.id
+        )
+        .order_by(models.ListJoinRequest.created_at.desc())
+        .all()
+    )
+
+    return [
+        {
+            "id": r.id,
+            "list_id": r.list_id,
+            "list_name": r.shopping_list.name,
+            "list_icon_name": r.shopping_list.icon_name,
+            "user_id": r.user_id,
+            "display_name": r.user.display_name or "Unbekannt",
+            "email": r.user.email,
+            "created_at": r.created_at
+        }
+        for r in requests
+        if r.shopping_list is not None and r.user is not None
+    ]
 
 @app.get("/api/lists/{list_id}/join-requests")
 def get_join_requests(
@@ -1726,6 +1763,8 @@ async def approve_join_request(
     ).first()
     if not join_req:
         raise HTTPException(status_code=404, detail="Anfrage nicht gefunden")
+    if join_req.status != "pending":
+        raise HTTPException(status_code=400, detail="Anfrage wurde bereits bearbeitet")
 
     target_user = db.query(models.User).filter(models.User.id == join_req.user_id).first()
     if not target_user:
@@ -1735,6 +1774,13 @@ async def approve_join_request(
         db_list.members.append(target_user)
 
     join_req.status = "approved"
+    # Zugehörige Beitrittsanfrage-Benachrichtigung beim Besitzer als gelesen markieren
+    db.query(models.Notification).filter(
+        models.Notification.user_id == db_list.created_by,
+        models.Notification.title == "Neue Beitrittsanfrage",
+        models.Notification.body.contains(db_list.name),
+        models.Notification.is_read == False
+    ).update({"is_read": True}, synchronize_session=False)
     db.commit()
 
     # Benachrichtigung an den freigeschalteten Nutzer
@@ -1747,7 +1793,7 @@ async def approve_join_request(
     db.add(notif)
     db.commit()
 
-    if getattr(target_user, "settings_push_members", True) or getattr(target_user, "settings_push_async_events", True):
+    if is_user_push_enabled(target_user, 'settings_push_members'):
         subs = db.query(models.PushSubscription).filter(models.PushSubscription.user_id == target_user.id).all()
         for sub in subs:
             background_tasks.add_task(
@@ -1756,6 +1802,10 @@ async def approve_join_request(
                 {"title": notif.title, "body": notif.body, "url": notif.action_url}
             )
 
+    await manager.broadcast_user(str(db_list.created_by), {
+        "event": "LIST_UPDATED",
+        "payload": {"list_id": db_list.id, "type": "join_request_processed"}
+    })
     await manager.broadcast_user(str(target_user.id), {
         "event": "LIST_UPDATED"
     })
@@ -1785,16 +1835,30 @@ async def reject_join_request(
     ).first()
     if not join_req:
         raise HTTPException(status_code=404, detail="Anfrage nicht gefunden")
+    if join_req.status != "pending":
+        raise HTTPException(status_code=400, detail="Anfrage wurde bereits bearbeitet")
 
     join_req.status = "rejected"
+    db.query(models.Notification).filter(
+        models.Notification.user_id == db_list.created_by,
+        models.Notification.title == "Neue Beitrittsanfrage",
+        models.Notification.body.contains(db_list.name),
+        models.Notification.is_read == False
+    ).update({"is_read": True}, synchronize_session=False)
     db.commit()
+
+    await manager.broadcast_user(str(db_list.created_by), {
+        "event": "LIST_UPDATED",
+        "payload": {"list_id": db_list.id, "type": "join_request_processed"}
+    })
 
     return {"status": "ok", "message": "Anfrage abgelehnt"}
 
 @app.post("/api/lists/{list_id}/invite", response_model=schemas.ListInvitationResponse)
-def invite_user(
+async def invite_user(
     list_id: str,
     invite_data: schemas.InviteUserRequest,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(auth.get_current_user)
 ):
@@ -1834,6 +1898,36 @@ def invite_user(
     db.add(new_invite)
     db.commit()
     db.refresh(new_invite)
+
+    notif = models.Notification(
+        user_id=invitee.id,
+        title="Neue Listeneinladung",
+        body=f"{current_user.display_name} hat dich zur Liste '{db_list.name}' eingeladen.",
+        action_url="/profile?tab=notifications"
+    )
+    db.add(notif)
+    db.commit()
+
+    if is_user_push_enabled(invitee, 'settings_push_members'):
+        subs = db.query(models.PushSubscription).filter(models.PushSubscription.user_id == invitee.id).all()
+        for sub in subs:
+            background_tasks.add_task(
+                send_push_notification,
+                {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
+                {"title": notif.title, "body": notif.body, "url": notif.action_url}
+            )
+
+    await manager.broadcast_user(str(invitee.id), {
+        "event": "INVITATION_RECEIVED",
+        "payload": {
+            "list_id": db_list.id,
+            "list_name": db_list.name,
+            "inviter_name": current_user.display_name,
+            "title": notif.title,
+            "body": notif.body,
+            "url": notif.action_url
+        }
+    })
 
     new_invite.list_name = db_list.name
     new_invite.inviter_name = current_user.display_name
@@ -1941,6 +2035,7 @@ async def create_item(
     # Deduplicate members to prevent sending duplicate notifications to the creator
     members_list = db_list.members + ([db_list.creator] if db_list.creator else [])
     members = {member.id: member for member in members_list}.values()
+    item_ws_notifications = []
     for member in members:
         if member.id != current_user.id:
             notif = models.Notification(
@@ -1958,7 +2053,19 @@ async def create_item(
                         {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
                         {"title": notif.title, "body": notif.body, "url": notif.action_url}
                     )
+                item_ws_notifications.append((str(member.id), {
+                    "title": notif.title,
+                    "body": notif.body,
+                    "url": notif.action_url,
+                    "list_id": db_list.id
+                }))
     db.commit()
+
+    for target_uid, ws_payload in item_ws_notifications:
+        await manager.broadcast_user(target_uid, {
+            "event": "NEW_NOTIFICATION",
+            "payload": ws_payload
+        })
 
     # WEBSOCKET BROADCAST - Jetzt inklusive Kategorie
     await manager.broadcast(list_id, {
@@ -2151,6 +2258,7 @@ async def create_items_bulk(
     try:
         members_list = db_list.members + ([db_list.creator] if db_list.creator else [])
         members = {member.id: member for member in members_list if member}.values()
+        bulk_ws_notifications = []
         for member in members:
             if member and member.id != current_user.id:
                 notif = models.Notification(
@@ -2168,7 +2276,18 @@ async def create_items_bulk(
                             {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
                             {"title": notif.title, "body": notif.body, "url": notif.action_url}
                         )
+                    bulk_ws_notifications.append((str(member.id), {
+                        "title": notif.title,
+                        "body": notif.body,
+                        "url": notif.action_url,
+                        "list_id": db_list.id
+                    }))
         db.commit()
+        for target_uid, ws_payload in bulk_ws_notifications:
+            await manager.broadcast_user(target_uid, {
+                "event": "NEW_NOTIFICATION",
+                "payload": ws_payload
+            })
     except Exception as e:
         logger.error(f"Error sending push notifications for bulk items: {e}")
 

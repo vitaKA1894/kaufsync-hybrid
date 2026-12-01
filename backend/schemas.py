@@ -203,6 +203,19 @@ class PublicListResponse(BaseModel):
 class JoinListRequest(BaseModel):
     share_code: str
 
+class IncomingJoinRequestResponse(BaseModel):
+    id: str
+    list_id: str
+    list_name: str
+    list_icon_name: Optional[str] = None
+    user_id: str
+    display_name: str
+    email: Optional[str] = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
 # --- ACTIVITY LOG SCHEMAS ---
 class ActivityLogResponse(BaseModel):
     id: str

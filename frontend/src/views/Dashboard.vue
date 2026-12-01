@@ -2,7 +2,15 @@
 import { ref, onMounted, onUnmounted, watch, computed, nextTick } from 'vue';
 import { useRouter } from 'vue-router';
 import Sortable from 'sortablejs';
-import { apiUrl, wsUrl } from '../config/api';
+import { apiUrl, wsUrl, getPublicAppUrl } from '../config/api';
+import { shareLink, copyTextToClipboard } from '../utils/shareService';
+import {
+  totalBadgeCount,
+  openRequestsCount,
+  formattedBadgeCount,
+  incomingJoinRequests,
+  refreshInbox
+} from '../utils/inboxService';
 
 const getShareBaseUrl = () => (
   typeof window !== 'undefined' && window.location?.origin?.startsWith('http')
@@ -281,30 +289,33 @@ const openMarketShareSheet = (list) => {
   showMarketShareSheet.value = true;
 };
 
-const copyMarketJoinLink = async () => {
+const shareMarketJoinLink = async () => {
   const list = shareTargetMarket.value;
   if (!list) return;
   if (!isOnline.value) {
     toastError('Offline – Teilen nicht möglich');
     return;
   }
-  const joinLink = `${getShareBaseUrl()}/join?code=${list.share_code}`;
-  if (navigator.share) {
-    try {
-      await navigator.share({
-        title: `KaufSync - ${list.name}`,
-        text: `Tritt meiner Einkaufsliste „${list.name}“ auf KaufSync bei!`,
-        url: joinLink
-      });
-      return;
-    } catch {}
-  }
-  try {
-    await navigator.clipboard.writeText(joinLink);
+  const joinLink = `${getPublicAppUrl()}/join?code=${list.share_code}`;
+  const res = await shareLink({
+    title: `KaufSync - ${list.name}`,
+    text: `Tritt meiner Einkaufsliste „${list.name}“ auf KaufSync bei!`,
+    url: joinLink
+  });
+  if (res.outcome === 'copied') {
     toastSuccess('Einladungs-Link kopiert');
-  } catch {
-    toastError('Kopieren fehlgeschlagen');
+  } else if (res.outcome === 'error') {
+    toastError('Teilen fehlgeschlagen');
   }
+};
+
+const copyMarketJoinLinkOnly = async () => {
+  const list = shareTargetMarket.value;
+  if (!list) return;
+  const joinLink = `${getPublicAppUrl()}/join?code=${list.share_code}`;
+  const ok = await copyTextToClipboard(joinLink);
+  if (ok) toastSuccess('Einladungs-Link kopiert');
+  else toastError('Kopieren fehlgeschlagen');
 };
 
 const toggleMarketReadonly = async (event) => {
@@ -341,16 +352,40 @@ const toggleMarketReadonly = async (event) => {
   }
 };
 
-const copyMarketReadonlyLink = async () => {
+const shareMarketReadonlyLink = async () => {
   const list = shareTargetMarket.value;
   if (!list?.readonly_token) return;
-  const url = `${getShareBaseUrl()}/s/${list.readonly_token}`;
-  try {
-    await navigator.clipboard.writeText(url);
+  const url = `${getPublicAppUrl()}/s/${list.readonly_token}`;
+  const res = await shareLink({
+    title: `KaufSync - ${list.name} (Nur-Lesen)`,
+    text: `Hier ist die Einkaufsliste „${list.name}“ (Nur-Lesen):`,
+    url
+  });
+  if (res.outcome === 'copied') {
     toastSuccess('Link kopiert');
-  } catch {
-    toastError('Kopieren fehlgeschlagen');
+  } else if (res.outcome === 'error') {
+    toastError('Teilen fehlgeschlagen');
   }
+};
+
+const copyMarketReadonlyLinkOnly = async () => {
+  const list = shareTargetMarket.value;
+  if (!list?.readonly_token) return;
+  const url = `${getPublicAppUrl()}/s/${list.readonly_token}`;
+  const ok = await copyTextToClipboard(url);
+  if (ok) toastSuccess('Link kopiert');
+  else toastError('Kopieren fehlgeschlagen');
+};
+
+const pendingRequestsForShareMarket = computed(() => {
+  const listId = shareTargetMarket.value?.id;
+  if (!listId) return [];
+  return incomingJoinRequests.value.filter(r => r.list_id === listId);
+});
+
+const openMessageCenterFromShare = () => {
+  showMarketShareSheet.value = false;
+  router.push('/profile?tab=notifications');
 };
 
 const getMarketCategoryDef = (catName) => {
@@ -453,7 +488,13 @@ const confirmDeleteMarket = async () => {
   await deleteList();
 };
 
-const goToProfile = () => router.push('/profile');
+const goToProfile = () => {
+  if (openRequestsCount.value > 0) {
+    router.push('/profile?tab=notifications');
+  } else {
+    router.push('/profile');
+  }
+};
 
 const wsConnections = new Map();
 let userWs = null;
@@ -772,8 +813,11 @@ const loadUserProfile = async () => {
     const user = await response.json();
     currentUser.value = user;
     try {
+      localStorage.setItem('user', JSON.stringify(user));
       localStorage.setItem('cachedUser', JSON.stringify(user));
     } catch (e) {}
+    window.dispatchEvent(new CustomEvent('ks-auth-changed'));
+    refreshInbox();
     setupWebSockets();
   } catch (error) {
     console.error(error);
@@ -834,6 +878,9 @@ onUnmounted(() => {
             {{ getInitial(currentUser.display_name) }}
           </div>
           <svg v-else viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 4c1.93 0 3.5 1.57 3.5 3.5S13.93 13 12 13s-3.5-1.57-3.5-3.5S10.07 6 12 6zm0 14c-2.03 0-4.43-.82-6.14-2.88C7.55 15.8 9.68 15 12 15s4.45.8 6.14 2.12C16.43 19.18 14.03 20 12 20z"/></svg>
+          <span v-if="totalBadgeCount > 0" class="profile-avatar-badge" aria-label="Ungelesene Mitteilungen oder Anfragen">
+            {{ formattedBadgeCount }}
+          </span>
         </button>
       </div>
     </header>
@@ -1109,9 +1156,14 @@ onUnmounted(() => {
         </div>
 
         <div class="market-share-body">
-          <button type="button" class="ks-btn-pill-primary full-width" @click="copyMarketJoinLink">
-            Einladungs-Link teilen / kopieren
-          </button>
+          <div class="market-share-row">
+            <button type="button" class="ks-btn-pill-primary market-share-main-btn" @click="shareMarketJoinLink">
+              Einladungs-Link teilen
+            </button>
+            <button type="button" class="market-copy-icon-btn" @click="copyMarketJoinLinkOnly" aria-label="Einladungs-Link kopieren" title="Link kopieren">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+            </button>
+          </div>
 
           <div class="market-readonly-card">
             <div class="market-readonly-row">
@@ -1129,16 +1181,38 @@ onUnmounted(() => {
                 <span class="ks-switch-slider"></span>
               </label>
             </div>
-            <button
-              v-if="shareTargetMarket.readonly_enabled && shareTargetMarket.readonly_token"
-              type="button"
-              class="ks-btn-pill-secondary full-width"
-              style="margin-top: 10px;"
-              @click="copyMarketReadonlyLink"
-            >
-              Nur-Lesen Link kopieren
-            </button>
+            <div v-if="shareTargetMarket.readonly_enabled && shareTargetMarket.readonly_token" class="market-share-row" style="margin-top: 10px;">
+              <button type="button" class="ks-btn-pill-secondary market-share-main-btn" @click="shareMarketReadonlyLink">
+                Nur-Lesen Link teilen
+              </button>
+              <button type="button" class="market-copy-icon-btn" @click="copyMarketReadonlyLinkOnly" aria-label="Nur-Lesen Link kopieren" title="Link kopieren">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+              </button>
+            </div>
           </div>
+
+          <!-- Compact Members Overview & Pending Requests Pill -->
+          <div v-if="shareTargetMarket.creator || (shareTargetMarket.members && shareTargetMarket.members.length > 0)" class="market-members-card">
+            <div class="market-members-title">Mitglieder</div>
+            <div class="market-members-chips">
+              <span v-if="shareTargetMarket.creator" class="market-member-chip is-owner">
+                {{ shareTargetMarket.creator.display_name }} (Besitzer)
+              </span>
+              <span v-for="m in (shareTargetMarket.members || [])" :key="m.id" class="market-member-chip">
+                {{ m.display_name }}
+              </span>
+            </div>
+          </div>
+
+          <button
+            v-if="pendingRequestsForShareMarket.length > 0"
+            type="button"
+            class="market-pending-req-pill"
+            @click="openMessageCenterFromShare"
+          >
+            <span>{{ pendingRequestsForShareMarket.length }} offene Anfrage(n) im Profil</span>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z"/></svg>
+          </button>
         </div>
       </div>
     </transition>
@@ -1737,5 +1811,104 @@ onUnmounted(() => {
 .market-sort-footer {
   flex-shrink: 0;
   padding-top: 8px;
+}
+.profile-btn {
+  position: relative;
+}
+
+.profile-avatar-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9999px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+  border: 2px solid #0a0f1a;
+  box-shadow: 0 2px 6px rgba(239, 68, 68, 0.5);
+  font-variant-numeric: tabular-nums;
+}
+
+.market-share-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.market-share-main-btn {
+  flex: 1;
+  min-width: 0;
+}
+
+.market-copy-icon-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(30, 41, 59, 0.8);
+  color: #cbd5e1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.market-members-card {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(30, 41, 59, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.market-members-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #94a3b8;
+  margin-bottom: 8px;
+}
+
+.market-members-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.market-member-chip {
+  font-size: 12px;
+  font-weight: 500;
+  color: #e2e8f0;
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  padding: 4px 10px;
+  border-radius: 9999px;
+}
+
+.market-member-chip.is-owner {
+  border-color: rgba(56, 189, 248, 0.35);
+  color: #bae6fd;
+}
+
+.market-pending-req-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  background: rgba(239, 68, 68, 0.12);
+  color: #fca5a5;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
 }
 </style>

@@ -24,6 +24,11 @@ import {
 } from './services/widgetBridgeService';
 import { initDesignStyle } from './utils/designStyle';
 import { activeBottomToast, dismissBottomToast } from './utils/toastService';
+import {
+  refreshInbox,
+  getAlertedNotifIds,
+  markNotifAlertedLocally
+} from './utils/inboxService';
 
 initDesignStyle();
 
@@ -68,15 +73,34 @@ const handleToastClick = () => {
 let userWs = null;
 let userWsReconnectTimer = null;
 
-const connectUserWs = () => {
+const connectUserWs = async () => {
   const token = localStorage.getItem('token');
-  const userJson = localStorage.getItem('user');
-  if (!token || !userJson) return;
+  if (!token || token === 'undefined') return;
+
+  let userJson = localStorage.getItem('user') || localStorage.getItem('cachedUser');
+  let user = null;
+  if (userJson) {
+    try { user = JSON.parse(userJson); } catch {}
+  }
+
+  if ((!user || !user.id) && isOnline.value) {
+    try {
+      const res = await fetch(apiUrl('/api/users/me'), {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (res.ok) {
+        user = await res.json();
+        try {
+          localStorage.setItem('user', JSON.stringify(user));
+          localStorage.setItem('cachedUser', JSON.stringify(user));
+        } catch {}
+      }
+    } catch {}
+  }
+
+  if (!user || !user.id) return;
 
   try {
-    const user = JSON.parse(userJson);
-    if (!user || !user.id) return;
-
     if (userWs && (userWs.readyState === WebSocket.OPEN || userWs.readyState === WebSocket.CONNECTING)) {
       return;
     }
@@ -94,17 +118,28 @@ const connectUserWs = () => {
     userWs.onmessage = async (evt) => {
       try {
         const msg = JSON.parse(evt.data);
+        const payload = msg.payload || {};
+
         if (msg.event === 'NEW_NOTIFICATION' || msg.event === 'SHOPPING_STARTED') {
-          const payload = msg.payload || {};
           const title = payload.title || (msg.event === 'SHOPPING_STARTED' ? '🛒 Ich gehe einkaufen!' : 'KaufSync');
           const body = payload.body || '';
           const url = payload.url || (payload.list_id ? `/list/${payload.list_id}` : '/');
 
-          // Schedule / show system notification (Native LocalNotification or Web Notification)
           await showIncomingNotification({ title, body, url });
-
-          // Also show prominent in-app toast
           triggerInAppToast({ title, body, url });
+          refreshInbox();
+        } else if (msg.event === 'JOIN_REQUEST_RECEIVED' || msg.event === 'INVITATION_RECEIVED') {
+          const title = payload.title || (msg.event === 'JOIN_REQUEST_RECEIVED' ? 'Neue Beitrittsanfrage' : 'Neue Einladung');
+          const body = payload.body || '';
+          const url = payload.url || '/profile?tab=notifications';
+
+          await showIncomingNotification({ title, body, url });
+          triggerInAppToast({ title, body, url });
+          refreshInbox();
+          window.dispatchEvent(new CustomEvent('ks-inbox-updated'));
+        } else if (msg.event === 'LIST_UPDATED') {
+          refreshInbox();
+          window.dispatchEvent(new CustomEvent('ks-inbox-updated'));
         }
       } catch (err) {
         console.warn('Error handling user WS message:', err);
@@ -132,13 +167,17 @@ const checkUnreadNotifications = async () => {
   if (!token || !isOnline.value) return;
 
   try {
+    await refreshInbox();
     const res = await fetch(apiUrl('/api/notifications?unread_only=true'), {
       headers: { 'Authorization': `Bearer ${token}` }
     });
     if (res.ok) {
       const unread = await res.json();
       if (Array.isArray(unread) && unread.length > 0) {
-        for (const notif of unread.slice(0, 3)) {
+        const alerted = getAlertedNotifIds();
+        const newlyArrived = unread.filter(n => n?.id && !alerted.has(String(n.id)));
+        for (const notif of newlyArrived.slice(0, 3)) {
+          markNotifAlertedLocally(notif.id);
           await showIncomingNotification({
             title: notif.title,
             body: notif.body,
@@ -150,10 +189,10 @@ const checkUnreadNotifications = async () => {
             url: notif.action_url || '/'
           });
         }
-        await fetch(apiUrl('/api/notifications/mark-all-read'), {
-          method: 'POST',
-          headers: { 'Authorization': `Bearer ${token}` }
-        }).catch(() => {});
+        // Mark any remaining unread IDs as locally alerted without clearing server-side unread state
+        for (const notif of newlyArrived.slice(3)) {
+          markNotifAlertedLocally(notif.id);
+        }
       }
     }
   } catch (err) {
@@ -296,6 +335,11 @@ const onSharedCardSaved = ({ list, card }) => {
 };
 
 onMounted(() => {
+  window.addEventListener('ks-auth-changed', () => {
+    connectUserWs();
+    refreshInbox();
+  });
+
   // Listen for native Android SEND intent dispatched from MainActivity
   window.addEventListener('appShareTarget', (e) => {
     if (e.detail && e.detail.text) {

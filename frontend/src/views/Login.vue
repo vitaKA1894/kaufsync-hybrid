@@ -8,6 +8,37 @@ import {
   resolveShortcutRoute,
   getLastOpenedListId
 } from '../utils/shortcutRouter';
+import { toastInfo, toastError } from '../utils/toastService';
+
+const handlePendingJoinAfterAuth = async (token, pendingJoinCode) => {
+  if (!pendingJoinCode) return false;
+  try {
+    const joinRes = await fetch(apiUrl('/api/lists/join'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+      body: JSON.stringify({ share_code: pendingJoinCode })
+    });
+    localStorage.removeItem('pending_join_code');
+    if (joinRes.ok) {
+      const data = await joinRes.json();
+      if (data.status === 'already_member' && data.list_id) {
+        router.push(`/list/${data.list_id}`);
+      } else {
+        toastInfo('Beitrittsanfrage gesendet');
+        router.push('/');
+      }
+      return true;
+    }
+    toastError('Ungültiger Einladungs-Link');
+    router.push('/');
+    return true;
+  } catch (e) {
+    console.error('Failed to join pending list', e);
+    toastError('Ungültiger Einladungs-Link');
+    router.push('/');
+    return true;
+  }
+};
 
 const router = useRouter();
 
@@ -46,26 +77,8 @@ onMounted(async () => {
     const pendingJoinCode = localStorage.getItem('pending_join_code');
 
     if (isLoggedIn && pendingJoinCode) {
-      try {
-        const token = localStorage.getItem('token');
-        const joinRes = await fetch(apiUrl('/api/lists/join'), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-          body: JSON.stringify({ share_code: pendingJoinCode })
-        });
-        if (joinRes.ok) {
-          const joinedList = await joinRes.json();
-          localStorage.removeItem('pending_join_code');
-          router.push(`/list/${joinedList.id}`);
-        } else {
-            // Might be unauthorized or invalid code, just redirect to dashboard
-             localStorage.removeItem('pending_join_code');
-             router.push('/');
-        }
-      } catch (e) {
-        console.error("Failed to auto-join pending list", e);
-        router.push('/');
-      }
+      const token = localStorage.getItem('token');
+      await handlePendingJoinAfterAuth(token, pendingJoinCode);
     }
 });
 
@@ -104,27 +117,21 @@ const submitForm = async () => {
     if (isLogin.value) {
       localStorage.setItem('token', data.access_token);
       localStorage.setItem('isLoggedIn', 'true');
-      if (data.user && data.user.status) {
-        localStorage.setItem('status', data.user.status);
+      if (data.user) {
+        try {
+          localStorage.setItem('user', JSON.stringify(data.user));
+          localStorage.setItem('cachedUser', JSON.stringify(data.user));
+        } catch {}
+        if (data.user.status) {
+          localStorage.setItem('status', data.user.status);
+        }
       }
+      window.dispatchEvent(new CustomEvent('ks-auth-changed'));
 
       const pendingJoinCode = localStorage.getItem('pending_join_code');
       if (pendingJoinCode) {
-        try {
-          const joinRes = await fetch(apiUrl('/api/lists/join'), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${data.access_token}` },
-            body: JSON.stringify({ share_code: pendingJoinCode })
-          });
-          if (joinRes.ok) {
-            const joinedList = await joinRes.json();
-            localStorage.removeItem('pending_join_code');
-            router.push(`/list/${joinedList.id}`);
-            return; // prevent default redirect
-          }
-        } catch (e) {
-          console.error("Failed to join pending list", e);
-        }
+        const handled = await handlePendingJoinAfterAuth(data.access_token, pendingJoinCode);
+        if (handled) return;
       }
 
       const pendingShortcut = consumePendingShortcut();
