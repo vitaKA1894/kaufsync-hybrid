@@ -131,7 +131,7 @@ img {
 }
 
 .page-shell:has(.page-topbar) {
-  padding-top: calc(max(14px, env(safe-area-inset-top)) + 64px);
+  padding-top: calc(max(14px, env(safe-area-inset-top)) + 80px);
 }
 
 .page-shell:not(:has(.page-topbar)),
@@ -145,15 +145,15 @@ img {
   gap: 12px;
   position: fixed;
   top: 0;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 0;
+  right: 0;
   width: min(100%, var(--ks-page-width));
+  margin: 0 auto;
   z-index: 40;
   padding: max(14px, env(safe-area-inset-top)) 16px 10px;
-  margin: 0;
   background: linear-gradient(180deg, rgba(10, 15, 26, 0.96) 0%, rgba(10, 15, 26, 0.88) 100%);
-  backdrop-filter: blur(18px) saturate(150%);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
   border-bottom: none;
   box-shadow: none;
 }
@@ -634,7 +634,7 @@ img {
   }
 
   .page-shell:has(.page-topbar) {
-    padding-top: calc(max(14px, env(safe-area-inset-top)) + 64px);
+    padding-top: calc(max(14px, env(safe-area-inset-top)) + 80px);
   }
 
   .page-shell:not(:has(.page-topbar)),
@@ -786,14 +786,14 @@ body::-webkit-scrollbar {
 
 :root[data-design-style="glass"] .page-topbar,
 :root[data-design-style="glass"] .public-header {
-  background: linear-gradient(180deg, rgba(10, 15, 26, 0.50) 0%, rgba(10, 15, 26, 0.38) 100%) !important;
-  backdrop-filter: blur(24px) saturate(190%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(190%) !important;
+  background: linear-gradient(180deg, rgba(10, 15, 26, 0.52) 0%, rgba(10, 15, 26, 0.42) 100%) !important;
+  backdrop-filter: blur(28px) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(190%) !important;
 }
 
 :root[data-design-style="glass"] .page-topbar::after,
 :root[data-design-style="glass"] .public-header::after {
-  background: linear-gradient(180deg, rgba(10, 15, 26, 0.38) 0%, rgba(10, 15, 26, 0.16) 55%, rgba(10, 15, 26, 0) 100%) !important;
+  background: linear-gradient(180deg, rgba(10, 15, 26, 0.42) 0%, rgba(10, 15, 26, 0.16) 55%, rgba(10, 15, 26, 0) 100%) !important;
 }
 
 :root[data-design-style="glass"] .ks-sheet {
@@ -821,12 +821,31 @@ body::-webkit-scrollbar {
   box-shadow: var(--ks-glass-specular), 0 16px 40px rgba(0, 0, 0, 0.6) !important;
 }
 
-:root[data-design-style="glass"] .bottom-action-bar {
-  background: rgba(15, 23, 42, 0.72) !important;
-  backdrop-filter: var(--ks-glass-blur) !important;
-  -webkit-backdrop-filter: var(--ks-glass-blur) !important;
-  border: 1px solid var(--ks-glass-rim) !important;
+:root[data-design-style="glass"] .bottom-action-bar,
+:root[data-design-style="glass"] .ks-fab-recipe,
+:root[data-design-style="glass"] .barcode-trigger-btn,
+:root[data-design-style="glass"] .loyalty-trigger-btn {
+  background: rgba(15, 23, 42, 0.58) !important;
+  backdrop-filter: blur(22px) saturate(175%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(175%) !important;
+  border-color: var(--ks-glass-rim) !important;
   box-shadow: var(--ks-glass-specular), 0 12px 32px rgba(0, 0, 0, 0.55) !important;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root[data-design-style="glass"] .page-topbar,
+  :root[data-design-style="glass"] .public-header {
+    background: linear-gradient(180deg, rgba(10, 15, 26, 0.96) 0%, rgba(10, 15, 26, 0.92) 100%) !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-design-style="glass"] .page-topbar,
+  :root[data-design-style="glass"] .public-header {
+    background: linear-gradient(180deg, rgba(10, 15, 26, 0.96) 0%, rgba(10, 15, 26, 0.92) 100%) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
 }
 
 :root[data-design-style="glass"] .ks-bottom-pill-toast,

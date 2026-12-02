@@ -634,7 +634,7 @@ const formattedTime = computed(() => {
   color: #f8fafc;
   display: flex;
   flex-direction: column;
-  padding-top: calc(max(14px, env(safe-area-inset-top)) + 64px);
+  padding-top: calc(max(14px, env(safe-area-inset-top)) + 80px);
   padding-bottom: max(40px, env(safe-area-inset-bottom));
 }
 

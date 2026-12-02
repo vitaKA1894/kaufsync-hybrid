@@ -13,6 +13,7 @@ import { isWakeLockSupported } from '../utils/wakeLockService';
 import { isHapticFeedbackEnabled, setHapticFeedbackEnabled, triggerLightHaptic } from '../utils/hapticsService';
 import { isRestockSuggestionsEnabled, setRestockSuggestionsEnabled } from '../services/consumptionService';
 import StoreLogo from '../components/StoreLogo.vue';
+import CategoryIcon from '../components/CategoryIcon.vue';
 import UiIcon from '../components/UiIcon.vue';
 import LoyaltyCardEditModal from '../components/LoyaltyCardEditModal.vue';
 import LearnedMappingsModal from '../components/LearnedMappingsModal.vue';
@@ -250,6 +251,11 @@ const saveDisplayName = async () => {
 };
 
 const globalViewMode = ref(localStorage.getItem('ks_view_mode') || 'tiles');
+const viewPreviewCaption = computed(() => {
+  if (globalViewMode.value === 'compact') return 'Mehr Artikel gleichzeitig im Blick bei kompakter Darstellung';
+  if (globalViewMode.value === 'rows') return 'Klassische Zeilenansicht mit vollen Namen & Notizen';
+  return 'Große 3-Spalten-Kacheln mit Icons – ideal beim Einkaufen';
+});
 const selectGlobalViewMode = (mode) => {
   globalViewMode.value = mode;
   localStorage.setItem('ks_view_mode', mode);
@@ -852,6 +858,74 @@ onMounted(async () => {
                   <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h16v2H4v-2z"/></svg>
                   <span>Liste</span>
                 </button>
+              </div>
+
+              <!-- Inline Mini-Preview (Option A) -->
+              <div class="view-mini-preview-wrap" aria-hidden="true">
+                <div class="view-mini-preview-frame">
+                  <div class="view-mini-cat-header">
+                    <span class="view-mini-cat-dot"></span>
+                    <span>OBST &amp; GEMÜSE</span>
+                  </div>
+                  <transition name="view-preview-fade" mode="out-in">
+                    <!-- Kacheln (3-Column Grid) -->
+                    <div v-if="globalViewMode === 'tiles'" key="tiles" class="view-mini-tiles">
+                      <div v-for="sample in [{ n: 'Kartoffeln', q: 1 }, { n: 'Zwiebel', q: 2 }, { n: 'Paprika', q: 1 }]" :key="sample.n" class="view-mini-tile">
+                        <CategoryIcon :name="sample.n" category="Obst & Gemüse" :size="20" />
+                        <span class="view-mini-tile-name">{{ sample.n }}</span>
+                        <span class="view-mini-tile-pill">
+                          <span>−</span>
+                          <span class="view-mini-pill-qty">{{ sample.q }}</span>
+                          <span class="view-mini-pill-plus">+</span>
+                        </span>
+                      </div>
+                    </div>
+
+                    <!-- Kompakt (Dense 3-Column 2-Row Grid) -->
+                    <div v-else-if="globalViewMode === 'compact'" key="compact" class="view-mini-compact">
+                      <div
+                        v-for="sample in [
+                          { n: 'Kartoffeln', q: '1×' },
+                          { n: 'Zwiebel', q: '2×' },
+                          { n: 'Paprika', q: '1×' },
+                          { n: 'Tomaten', q: '3×' },
+                          { n: 'Äpfel', q: '2×' },
+                          { n: 'Gurke', q: '1×' }
+                        ]"
+                        :key="sample.n"
+                        class="view-mini-compact-cell"
+                      >
+                        <CategoryIcon :name="sample.n" category="Obst & Gemüse" :size="14" />
+                        <span class="view-mini-compact-name">{{ sample.n }}</span>
+                        <span class="view-mini-compact-qty">{{ sample.q }}</span>
+                      </div>
+                    </div>
+
+                    <!-- Liste (Full-Width Rows) -->
+                    <div v-else key="rows" class="view-mini-rows">
+                      <div
+                        v-for="sample in [
+                          { n: 'Kartoffeln', sub: 'Bio · 2 kg', q: 1 },
+                          { n: 'Zwiebel', sub: 'Rot', q: 2 }
+                        ]"
+                        :key="sample.n"
+                        class="view-mini-row"
+                      >
+                        <CategoryIcon :name="sample.n" category="Obst & Gemüse" :size="16" />
+                        <div class="view-mini-row-text">
+                          <span class="view-mini-row-title">{{ sample.n }}</span>
+                          <span class="view-mini-row-sub">{{ sample.sub }}</span>
+                        </div>
+                        <span class="view-mini-row-stepper">
+                          <span>−</span>
+                          <span>{{ sample.q }}</span>
+                          <span class="view-mini-row-plus">+</span>
+                        </span>
+                      </div>
+                    </div>
+                  </transition>
+                </div>
+                <div class="view-mini-preview-caption">{{ viewPreviewCaption }}</div>
               </div>
             </div>
 
@@ -2874,5 +2948,219 @@ onMounted(async () => {
   font-size: 12px;
   color: #94a3b8;
   line-height: 1.35;
+}
+
+.view-mini-preview-wrap {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.view-mini-preview-frame {
+  height: 112px;
+  border-radius: 13px;
+  background: rgba(10, 15, 26, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.view-mini-cat-header {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+.view-mini-cat-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #22c55e;
+}
+
+.view-mini-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  flex: 1;
+  min-height: 0;
+}
+
+.view-mini-tile {
+  background: rgba(30, 41, 59, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 9px;
+  padding: 5px 4px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  min-width: 0;
+}
+
+.view-mini-tile-name {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #e2e8f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.view-mini-tile-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 44px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  font-size: 9px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.view-mini-pill-plus {
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  background: #22c55e;
+  color: #052e16;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  line-height: 1;
+}
+
+.view-mini-compact {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  flex: 1;
+  align-content: start;
+}
+
+.view-mini-compact-cell {
+  background: rgba(30, 41, 59, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 8px;
+  padding: 5px 6px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.view-mini-compact-name {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #e2e8f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+  min-width: 0;
+}
+
+.view-mini-compact-qty {
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #86efac;
+  flex-shrink: 0;
+}
+
+.view-mini-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  justify-content: center;
+}
+
+.view-mini-row {
+  background: rgba(30, 41, 59, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 9px;
+  padding: 5px 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.view-mini-row-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.view-mini-row-title {
+  font-size: 10px;
+  font-weight: 600;
+  color: #e2e8f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.view-mini-row-sub {
+  font-size: 8.5px;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.view-mini-row-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #cbd5e1;
+  flex-shrink: 0;
+}
+
+.view-mini-row-plus {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #22c55e;
+  color: #052e16;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+}
+
+.view-mini-preview-caption {
+  font-size: 12px;
+  color: #94a3b8;
+  line-height: 1.35;
+}
+
+.view-preview-fade-enter-active,
+.view-preview-fade-leave-active {
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+.view-preview-fade-enter-from,
+.view-preview-fade-leave-to {
+  opacity: 0;
+  transform: translateY(2px);
 }
 </style>
