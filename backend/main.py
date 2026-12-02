@@ -431,13 +431,13 @@ def register(user_data: schemas.UserCreate, background_tasks: BackgroundTasks, d
 
         for admin in admins:
             # Create notification
-            notification = models.Notification(
+            notification = create_and_prune_notification(
+                db,
                 user_id=admin.id,
                 title="Neuer Nutzer wartet auf Freigabe",
                 body=f"Der Nutzer {new_user.display_name} hat sich registriert und wartet auf Freigabe.",
                 action_url="/admin"
             )
-            db.add(notification)
 
             # Send push notification
             subscriptions = db.query(models.PushSubscription).filter(models.PushSubscription.user_id == admin.id).all()
@@ -664,12 +664,71 @@ def update_user_profile(
     db.refresh(current_user)
     return current_user
 
+MAX_NOTIFICATIONS_PER_USER = 5
+
+def prune_user_notifications(db: Session, user_id: str, keep: int = MAX_NOTIFICATIONS_PER_USER) -> int:
+    """Keep only the newest `keep` notifications for `user_id` and delete older ones."""
+    rows = (
+        db.query(models.Notification)
+        .filter(models.Notification.user_id == user_id)
+        .order_by(models.Notification.created_at.desc(), models.Notification.id.desc())
+        .all()
+    )
+    if len(rows) <= keep:
+        return 0
+    for old_notif in rows[keep:]:
+        db.delete(old_notif)
+    return len(rows) - keep
+
+def create_and_prune_notification(
+    db: Session,
+    user_id: str,
+    title: str,
+    body: str,
+    action_url: str | None = None,
+    deduplicate: bool = True
+) -> models.Notification:
+    """Create (or deduplicate) a notification for `user_id` and enforce the 5-notification cap."""
+    clean_title = (title or "").strip()
+    if deduplicate:
+        existing = (
+            db.query(models.Notification)
+            .filter(
+                models.Notification.user_id == user_id,
+                models.Notification.title == clean_title,
+                models.Notification.action_url == action_url,
+            )
+            .order_by(models.Notification.created_at.desc())
+            .first()
+        )
+        if existing:
+            existing.body = body
+            existing.is_read = False
+            existing.created_at = models.utc_now()
+            db.flush()
+            prune_user_notifications(db, user_id)
+            return existing
+
+    notif = models.Notification(
+        user_id=user_id,
+        title=clean_title,
+        body=body,
+        action_url=action_url,
+    )
+    db.add(notif)
+    db.flush()
+    prune_user_notifications(db, user_id)
+    return notif
+
 @app.get("/api/notifications", response_model=list[schemas.NotificationResponse])
 def get_notifications(unread_only: bool = False, db: Session = Depends(get_db), current_user: models.User = Depends(auth.get_current_user)):
+    pruned = prune_user_notifications(db, current_user.id)
+    if pruned > 0:
+        db.commit()
     q = db.query(models.Notification).filter(models.Notification.user_id == current_user.id)
     if unread_only:
         q = q.filter(models.Notification.is_read == False)
-    return q.order_by(models.Notification.created_at.desc()).limit(50).all()
+    return q.order_by(models.Notification.created_at.desc(), models.Notification.id.desc()).limit(MAX_NOTIFICATIONS_PER_USER).all()
 
 @app.patch("/api/notifications/{notification_id}/read")
 def read_notification(notification_id: str, db: Session = Depends(get_db), current_user: models.User = Depends(auth.get_current_user)):
@@ -685,6 +744,16 @@ def mark_all_notifications_read(db: Session = Depends(get_db), current_user: mod
     db.query(models.Notification).filter(models.Notification.user_id == current_user.id, models.Notification.is_read == False).update({"is_read": True})
     db.commit()
     return {"status": "ok"}
+
+@app.delete("/api/notifications/clear-read")
+def clear_read_notifications(db: Session = Depends(get_db), current_user: models.User = Depends(auth.get_current_user)):
+    deleted = (
+        db.query(models.Notification)
+        .filter(models.Notification.user_id == current_user.id, models.Notification.is_read == True)
+        .delete(synchronize_session=False)
+    )
+    db.commit()
+    return {"status": "ok", "deleted": deleted}
 
 @app.post("/api/push/subscribe")
 def subscribe_push(sub_data: schemas.PushSubscriptionCreate, db: Session = Depends(get_db), current_user: models.User = Depends(auth.get_current_user)):
@@ -714,13 +783,13 @@ def test_push_notification(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(auth.get_current_user)
 ):
-    notif = models.Notification(
+    notif = create_and_prune_notification(
+        db,
         user_id=current_user.id,
         title="KaufSync Test",
         body="Benachrichtigungen funktionieren einwandfrei! 🎉",
         action_url="/"
     )
-    db.add(notif)
     db.commit()
     subs = db.query(models.PushSubscription).filter(models.PushSubscription.user_id == current_user.id).all()
     for sub in subs:
@@ -950,6 +1019,24 @@ def _cleanup_legacy_burger_buns_barcode_mappings():
         logger.warning(f"Legacy barcode mapping cleanup skipped: {e}")
 
 _cleanup_legacy_burger_buns_barcode_mappings()
+
+def _prune_legacy_notifications_backlog():
+    """One-time startup pruning so every user has at most MAX_NOTIFICATIONS_PER_USER notifications."""
+    try:
+        db = SessionLocal()
+        try:
+            user_ids = [row[0] for row in db.query(models.Notification.user_id).distinct().all() if row[0]]
+            total_pruned = 0
+            for uid in user_ids:
+                total_pruned += prune_user_notifications(db, uid)
+            if total_pruned > 0:
+                db.commit()
+        finally:
+            db.close()
+    except Exception as e:
+        logger.warning(f"Legacy notification pruning skipped: {e}")
+
+_prune_legacy_notifications_backlog()
 
 @app.get("/api/users/me/payback-card", response_model=schemas.PaybackCardWithLinksResponse)
 def get_user_payback_card(
@@ -1776,13 +1863,13 @@ async def join_list(
     # Push Notification & WS an den Besitzer der Liste
     owner = db.query(models.User).filter(models.User.id == db_list.created_by).first()
     if owner and owner.id != current_user.id:
-        notif = models.Notification(
+        notif = create_and_prune_notification(
+            db,
             user_id=owner.id,
             title="Neue Beitrittsanfrage",
             body=f"{current_user.display_name} möchte der Liste '{db_list.name}' beitreten.",
             action_url="/profile?tab=notifications"
         )
-        db.add(notif)
         db.commit()
         if is_user_push_enabled(owner, 'settings_push_members'):
             subs = db.query(models.PushSubscription).filter(models.PushSubscription.user_id == owner.id).all()
@@ -1914,13 +2001,13 @@ async def approve_join_request(
     db.commit()
 
     # Benachrichtigung an den freigeschalteten Nutzer
-    notif = models.Notification(
+    notif = create_and_prune_notification(
+        db,
         user_id=target_user.id,
         title="Beitritt freigegeben",
         body=f"Du wurdest für die Liste '{db_list.name}' freigeschaltet!",
         action_url=f"/list/{db_list.id}"
     )
-    db.add(notif)
     db.commit()
 
     if is_user_push_enabled(target_user, 'settings_push_members'):
@@ -2074,13 +2161,13 @@ async def direct_grant_member(
         models.Notification.is_read == False
     ).update({"is_read": True}, synchronize_session=False)
 
-    notif = models.Notification(
+    notif = create_and_prune_notification(
+        db,
         user_id=target_user.id,
         title="Liste freigegeben",
         body=f"{current_user.display_name} hat „{db_list.name}“ für dich freigegeben.",
         action_url=f"/list/{db_list.id}"
     )
-    db.add(notif)
     db.commit()
 
     if is_user_push_enabled(target_user, 'settings_push_members'):
@@ -2163,13 +2250,13 @@ async def invite_user(
     db.commit()
     db.refresh(new_invite)
 
-    notif = models.Notification(
+    notif = create_and_prune_notification(
+        db,
         user_id=invitee.id,
         title="Neue Listeneinladung",
         body=f"{current_user.display_name} hat dich zur Liste '{db_list.name}' eingeladen.",
         action_url="/profile?tab=notifications"
     )
-    db.add(notif)
     db.commit()
 
     if is_user_push_enabled(invitee, 'settings_push_members'):
@@ -2302,13 +2389,13 @@ async def create_item(
     item_ws_notifications = []
     for member in members:
         if member.id != current_user.id:
-            notif = models.Notification(
+            notif = create_and_prune_notification(
+                db,
                 user_id=member.id,
                 title="Neuer Artikel",
                 body=f"{current_user.display_name} hat {new_item.name} zu '{db_list.name}' hinzugefügt.",
                 action_url=f"/list/{db_list.id}"
             )
-            db.add(notif)
             if is_user_push_enabled(member, 'settings_push_new_items'):
                 subs = db.query(models.PushSubscription).filter(models.PushSubscription.user_id == member.id).all()
                 for sub in subs:
@@ -2525,13 +2612,13 @@ async def create_items_bulk(
         bulk_ws_notifications = []
         for member in members:
             if member and member.id != current_user.id:
-                notif = models.Notification(
+                notif = create_and_prune_notification(
+                    db,
                     user_id=member.id,
                     title="Neue Artikel hinzugefügt",
                     body=f"{current_user.display_name} hat {len(created_items)} Artikel{recipe_info} zu '{db_list.name}' hinzugefügt.",
                     action_url=f"/list/{db_list.id}"
                 )
-                db.add(notif)
                 if is_user_push_enabled(member, 'settings_push_new_items'):
                     subs = db.query(models.PushSubscription).filter(models.PushSubscription.user_id == member.id).all()
                     for sub in subs:
@@ -2662,13 +2749,13 @@ async def start_shopping(
     # Push Notification & WebSocket Alert für Einkaufsstart an alle anderen Listenmitglieder
     for member in members_dict.values():
         if member.id != current_user.id:
-            notif = models.Notification(
+            notif = create_and_prune_notification(
+                db,
                 user_id=member.id,
                 title="🛒 Ich gehe einkaufen!",
                 body=f"{user_display} ist jetzt für „{db_list.name}“ einkaufen. Brauchst du noch etwas?",
                 action_url=f"/list/{db_list.id}"
             )
-            db.add(notif)
             if is_user_push_enabled(member, 'settings_push_shopping_started'):
                 subs = db.query(models.PushSubscription).filter(models.PushSubscription.user_id == member.id).all()
                 for sub in subs:
@@ -2729,13 +2816,13 @@ async def finish_shopping(
 
     for member in members_dict.values():
         if member.id != current_user.id and is_user_push_enabled(member, 'settings_push_shopping_done'):
-            notif = models.Notification(
+            notif = create_and_prune_notification(
+                db,
                 user_id=member.id,
                 title="✅ Einkauf abgeschlossen",
                 body=f"{user_display} hat den Einkauf für „{db_list.name}“ beendet.",
                 action_url=f"/list/{db_list.id}"
             )
-            db.add(notif)
             subs = db.query(models.PushSubscription).filter(models.PushSubscription.user_id == member.id).all()
             for sub in subs:
                 background_tasks.add_task(
@@ -2862,13 +2949,13 @@ async def update_item(
             members = {member.id: member for member in members_list if member}.values()
             for member in members:
                 if member.id != current_user.id and is_user_push_enabled(member, 'settings_push_completed_items'):
-                    notif = models.Notification(
+                    notif = create_and_prune_notification(
+                        db,
                         user_id=member.id,
                         title="Artikel erledigt",
                         body=f"{current_user.display_name} hat '{db_item.name}' in '{db_list.name}' abgehakt.",
                         action_url=f"/list/{db_list.id}"
                     )
-                    db.add(notif)
                     subs = db.query(models.PushSubscription).filter(models.PushSubscription.user_id == member.id).all()
                     for sub in subs:
                         background_tasks.add_task(
@@ -3151,13 +3238,13 @@ async def sync_list(
         body = f"{user_display} hat {new_item_names[0]} zu '{db_list.name}' hinzugefügt." if len(new_item_names) == 1 else f"{user_display} hat {len(new_item_names)} Artikel zu '{db_list.name}' hinzugefügt."
         for member in members_dict.values():
             if member.id != current_user.id and is_user_push_enabled(member, 'settings_push_new_items'):
-                notif = models.Notification(
+                notif = create_and_prune_notification(
+                    db,
                     user_id=member.id,
                     title=title,
                     body=body,
                     action_url=f"/list/{db_list.id}"
                 )
-                db.add(notif)
                 subs = db.query(models.PushSubscription).filter(models.PushSubscription.user_id == member.id).all()
                 for sub in subs:
                     background_tasks.add_task(
@@ -3183,13 +3270,13 @@ async def sync_list(
         body = f"{user_display} hat '{completed_item_names[0]}' in '{db_list.name}' abgehakt." if len(completed_item_names) == 1 else f"{user_display} hat {len(completed_item_names)} Artikel in '{db_list.name}' abgehakt."
         for member in members_dict.values():
             if member.id != current_user.id and is_user_push_enabled(member, 'settings_push_completed_items'):
-                notif = models.Notification(
+                notif = create_and_prune_notification(
+                    db,
                     user_id=member.id,
                     title=title,
                     body=body,
                     action_url=f"/list/{db_list.id}"
                 )
-                db.add(notif)
                 subs = db.query(models.PushSubscription).filter(models.PushSubscription.user_id == member.id).all()
                 for sub in subs:
                     background_tasks.add_task(

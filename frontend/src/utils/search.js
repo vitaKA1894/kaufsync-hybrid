@@ -188,7 +188,8 @@ export function searchTaxonomy(query, limit = 12) {
   const upsert = (item, tier, score, matchedAlias = null) => {
     const key = item.id || item.name;
     const prev = ranked.get(key);
-    const cleanAlias = (tier <= 2 || tier === 4.8 || tier === 4.9 || tier >= 6) ? null : matchedAlias;
+    const isNameOrKeywordMatch = tier <= 3 || (tier >= 5.4 && tier < 6);
+    const cleanAlias = (isNameOrKeywordMatch || tier >= 6) ? null : matchedAlias;
     if (!prev || tier < prev.tier || (tier === prev.tier && score < prev.score)) {
       ranked.set(key, {
         item,
@@ -196,27 +197,30 @@ export function searchTaxonomy(query, limit = 12) {
         score,
         matchedAlias: cleanAlias
       });
-    } else if ((tier <= 2 || tier === 4.8 || tier === 4.9) && prev.matchedAlias !== null) {
-      // Name-based or keyword-exact match takes precedence over alias tag injection
+    } else if (isNameOrKeywordMatch && prev.matchedAlias !== null) {
+      // Name-based or deterministic keyword match takes precedence over alias tag injection
       prev.matchedAlias = null;
     }
   };
 
-  // 1. Deterministic Exact, Prefix, and Word-Prefix matches on name, aliases, brands, and searchKeywords
+  // 1. Deterministic Exact, Prefix, Word-Start, Compound Substring, Alias, Brand, and Keyword matches
   for (const entry of indexedTaxonomy) {
     const { item, name, _normName, aliases, _normAliases, brands, _normBrands, searchKeywords, _normKeywords } = entry;
     const lowerName = name.toLowerCase();
 
+    // Tier 0: Exact Name Match
     if (lowerName === lower || _normName === norm) {
       upsert(item, 0, 0, null);
       continue;
     }
 
+    // Tier 1: Name Prefix
     if (lowerName.startsWith(lower) || _normName.startsWith(norm)) {
       upsert(item, 1, lowerName.length - lower.length, null);
       continue;
     }
 
+    // Tier 2: Word-Start in Name
     const nameWords = lowerName.split(/[\s\-\/]+/);
     const normWords = _normName.split(/[\s\-\/]+/);
     if (nameWords.some(w => w.startsWith(lower)) || normWords.some(w => w.startsWith(norm))) {
@@ -224,36 +228,54 @@ export function searchTaxonomy(query, limit = 12) {
       continue;
     }
 
+    // Tier 3: Direct Word / Compound Substring in Name (e.g., Schinken -> Kochschinken, Rohschinken, Bierschinken)
+    if (lowerName.includes(lower) || _normName.includes(norm)) {
+      upsert(item, 3, lowerName.length - lower.length, null);
+      continue;
+    }
+
+    // Tier 4: Alias Exact / Prefix / Substring Match
     let aliasMatched = false;
     for (let i = 0; i < aliases.length; i++) {
       const alias = aliases[i];
       const la = alias.toLowerCase();
       const na = _normAliases[i];
       if (la === lower || na === norm) {
-        upsert(item, 3, 0, alias);
+        upsert(item, 4.0, 0, alias);
         aliasMatched = true;
         break;
       }
       if (la.startsWith(lower) || na.startsWith(norm)) {
-        upsert(item, 4, la.length - lower.length, alias);
+        upsert(item, 4.2, la.length - lower.length, alias);
+        aliasMatched = true;
+        break;
+      }
+      if (norm.length >= 3 && (la.includes(lower) || na.includes(norm))) {
+        upsert(item, 4.4, la.length - lower.length, alias);
         aliasMatched = true;
         break;
       }
     }
     if (aliasMatched) continue;
 
+    // Tier 4/5: Brand & Search Keyword Match (exact brand 4.1 ranks ahead of prefix alias 4.2, all strictly after name matches 0..3)
     let brandMatched = false;
     for (let i = 0; i < brands.length; i++) {
       const brand = brands[i];
       const lb = brand.toLowerCase();
       const nb = _normBrands[i];
       if (lb === lower || nb === norm) {
-        upsert(item, 3.5, 0, brand);
+        upsert(item, 4.1, 0, brand);
         brandMatched = true;
         break;
       }
       if (lb.startsWith(lower) || nb.startsWith(norm)) {
         upsert(item, 4.5, lb.length - lower.length, brand);
+        brandMatched = true;
+        break;
+      }
+      if (norm.length >= 3 && (lb.includes(lower) || nb.includes(norm))) {
+        upsert(item, 4.7, lb.length - lower.length, brand);
         brandMatched = true;
         break;
       }
@@ -264,52 +286,69 @@ export function searchTaxonomy(query, limit = 12) {
       const kw = searchKeywords[i].toLowerCase();
       const nkw = _normKeywords[i];
       if (kw === lower || nkw === norm) {
-        upsert(item, 4.8, kw.length, null);
+        upsert(item, 5.4, kw.length, null);
         break;
       }
       if (kw.startsWith(lower) || nkw.startsWith(norm)) {
-        upsert(item, 4.9, kw.length, null);
+        upsert(item, 5.5, kw.length, null);
+        break;
+      }
+      if (norm.length >= 4 && (kw.includes(lower) || nkw.includes(norm))) {
+        upsert(item, 5.6, kw.length, null);
         break;
       }
     }
   }
 
-  // 2. Fuzzy / substring fallback via Fuse.js (searches both raw and umlaut-normalized query)
-  const fuseHits = [...fuse.search(trimmed)];
-  if (norm !== lower) {
-    fuseHits.push(...fuse.search(norm));
-  }
+  // 2. Tier 6: Strict Typo-Only Fuzzy Fallback (disabled for queries < 4 chars)
+  if (norm.length >= 4) {
+    const maxTypoDist = norm.length >= 6 ? 2 : 1;
+    const fuseHits = [...fuse.search(trimmed)];
+    if (norm !== lower) {
+      fuseHits.push(...fuse.search(norm));
+    }
 
-  for (const hit of fuseHits) {
-    const { item, aliases, brands } = hit.item;
-    const matches = hit.matches || [];
-    const matchedOnName = matches.some(m => m.key === 'name' || m.key === '_normName');
-    const matchedOnKeywordOnly =
-      !matchedOnName &&
-      !matches.some(m => m.key === 'aliases' || m.key === '_normAliases' || m.key === 'brands' || m.key === '_normBrands');
+    for (const hit of fuseHits) {
+      if ((hit.score ?? 1) > 0.25) continue;
+      const { item, _normName, aliases, _normAliases, brands } = hit.item;
+      const matches = hit.matches || [];
+      const matchedOnName = matches.some(m => m.key === 'name' || m.key === '_normName');
 
-    let matchedAlias = null;
-    if (!matchedOnName && !matchedOnKeywordOnly) {
-      const aliasMatch = matches.find(m => m.key === 'aliases' || m.key === '_normAliases');
-      if (aliasMatch) {
-        if (aliasMatch.key === '_normAliases' && typeof aliasMatch.refIndex === 'number') {
-          matchedAlias = aliases[aliasMatch.refIndex] || null;
-        } else {
-          matchedAlias = aliasMatch.value || null;
-        }
+      if (matchedOnName) {
+        const nameTokens = [_normName, ..._normName.split(/[\s\-\/]+/)].filter(Boolean);
+        const closeTypo = nameTokens.some(tok => {
+          if (Math.abs(tok.length - norm.length) > maxTypoDist) return false;
+          return levenshteinDistance(norm, tok) <= maxTypoDist;
+        });
+        if (!closeTypo) continue;
       } else {
-        const brandMatch = matches.find(m => m.key === 'brands' || m.key === '_normBrands');
-        if (brandMatch) {
-          if (brandMatch.key === '_normBrands' && typeof brandMatch.refIndex === 'number') {
-            matchedAlias = brands[brandMatch.refIndex] || null;
+        // Strict check for alias typo hits so scattered-char false positives are excluded
+        const aliasHit = (_normAliases || []).some(na => {
+          if (Math.abs(na.length - norm.length) > maxTypoDist) return false;
+          return levenshteinDistance(norm, na) <= maxTypoDist;
+        });
+        if (!aliasHit) continue;
+      }
+
+      let matchedAlias = null;
+      if (!matchedOnName) {
+        const aliasMatch = matches.find(m => m.key === 'aliases' || m.key === '_normAliases');
+        if (aliasMatch) {
+          if (aliasMatch.key === '_normAliases' && typeof aliasMatch.refIndex === 'number') {
+            matchedAlias = aliases[aliasMatch.refIndex] || null;
           } else {
-            matchedAlias = brandMatch.value || null;
+            matchedAlias = aliasMatch.value || null;
+          }
+        } else {
+          const brandMatch = matches.find(m => m.key === 'brands' || m.key === '_normBrands');
+          if (brandMatch && typeof brandMatch.refIndex === 'number') {
+            matchedAlias = brands[brandMatch.refIndex] || null;
           }
         }
       }
-    }
 
-    upsert(item, matchedOnKeywordOnly ? 6.5 : 5, hit.score ?? 0.5, matchedAlias);
+      upsert(item, 6, hit.score ?? 0.25, matchedAlias);
+    }
   }
 
   return Array.from(ranked.values())

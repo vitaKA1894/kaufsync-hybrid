@@ -128,6 +128,30 @@ function runTests() {
          throw new Error("Expected newly added Schraubgläser in Haushalt & Putzen");
     }
 
+    // Direct word/compound name matches must rank strictly above alias/keyword matches and exclude unrelated fuzzy hits
+    const schinkenResults = searchTaxonomy("Schinken", 15);
+    const schinkenNames = schinkenResults.map(r => r.name);
+    for (const expectedTop of ["Kochschinken", "Rohschinken", "Bierschinken"]) {
+      if (!schinkenNames.slice(0, 4).includes(expectedTop)) {
+        throw new Error(`Expected '${expectedTop}' at top of 'Schinken' results, got: ${JSON.stringify(schinkenNames)}`);
+      }
+    }
+    const speckIdx = schinkenNames.indexOf("Speck");
+    if (speckIdx !== -1 && speckIdx < 3) {
+      throw new Error(`Expected 'Speck' after direct Schinken name matches, got: ${JSON.stringify(schinkenNames)}`);
+    }
+    for (const forbidden of ["Artischocken", "Spülmaschinensalz", "Spülmaschinentabs", "Hähnchenschenkel"]) {
+      if (schinkenNames.includes(forbidden)) {
+        throw new Error(`Unexpected false positive '${forbidden}' for 'Schinken': ${JSON.stringify(schinkenNames)}`);
+      }
+    }
+
+    // Close typo fallback still works
+    const typoResults = searchTaxonomy("Kartofeln", 10);
+    if (!typoResults.some(r => r.name === "Kartoffeln")) {
+      throw new Error("Expected typo query 'Kartofeln' to match 'Kartoffeln'");
+    }
+
     console.log("Search tests passed!");
 
     // Basic debounce test (synchronous check is hard without proper test runner,

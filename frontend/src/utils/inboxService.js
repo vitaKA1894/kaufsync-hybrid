@@ -107,7 +107,7 @@ export async function refreshInbox({ includeNotifications = true } = {}) {
       fetch(apiUrl('/api/invitations'), { headers })
     ];
     if (includeNotifications) {
-      tasks.push(fetch(apiUrl('/api/notifications?limit=30'), { headers }));
+      tasks.push(fetch(apiUrl('/api/notifications?limit=5'), { headers }));
     }
 
     const [reqRes, invRes, notifRes] = await Promise.allSettled(tasks);
@@ -122,7 +122,7 @@ export async function refreshInbox({ includeNotifications = true } = {}) {
     }
     if (notifRes && notifRes.status === 'fulfilled' && notifRes.value.ok) {
       const data = await notifRes.value.json();
-      notifications.value = Array.isArray(data) ? data : [];
+      notifications.value = Array.isArray(data) ? data.slice(0, 5) : [];
     }
   } catch (err) {
     console.warn('Error refreshing inbox:', err);
@@ -152,6 +152,18 @@ export async function markAllNotificationsRead() {
   try {
     await fetch(apiUrl('/api/notifications/mark-all-read'), {
       method: 'POST',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+  } catch {}
+}
+
+export async function clearReadNotifications() {
+  notifications.value = notifications.value.filter(n => !n.is_read);
+  const token = localStorage.getItem('token');
+  if (!token || !isOnline.value) return;
+  try {
+    await fetch(apiUrl('/api/notifications/clear-read'), {
+      method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` }
     });
   } catch {}

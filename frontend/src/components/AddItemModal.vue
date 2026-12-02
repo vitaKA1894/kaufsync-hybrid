@@ -1181,6 +1181,12 @@ const hasExactSearchMatch = computed(() => {
   return results.value.some(r => (r.name || '').trim().toLowerCase() === q);
 });
 
+const hasStrongDirectMatches = computed(() => {
+  const q = normalizeSearchText(query.value.trim());
+  if (!q) return false;
+  return results.value.some(r => normalizeSearchText(r.name || '').includes(q));
+});
+
 const parseTagsSafe = (rawTags) => {
   if (!rawTags) return [];
   if (Array.isArray(rawTags)) return rawTags;
@@ -2017,9 +2023,9 @@ watch(() => props.editItem, (newVal) => {
                   </div>
                 </button>
 
-                <div class="search-results-list">
+                <div class="search-results-stack">
                   <button
-                    v-if="!hasExactSearchMatch"
+                    v-if="!hasExactSearchMatch && !hasStrongDirectMatches"
                     type="button"
                     class="search-result-row search-result-row--custom"
                     @mousedown.prevent
@@ -2039,24 +2045,42 @@ watch(() => props.editItem, (newVal) => {
                     </div>
                   </button>
 
+                  <div v-if="results.length > 0" class="search-results-grid">
+                    <button
+                      v-for="item in results.slice(0, 15)"
+                      :key="item.id || item.name"
+                      type="button"
+                      class="search-result-tile"
+                      :class="{ 'is-already-open': getOpenItemQuantity(item) > 0 }"
+                      :style="{ '--cat-color': getCategoryDef(item.category).color }"
+                      @mousedown.prevent
+                      @click="selectAddSuggestion(item)"
+                    >
+                      <span class="search-tile-accent" aria-hidden="true"></span>
+                      <span v-if="getOpenItemQuantity(item) > 0" class="search-tile-count">{{ getOpenItemQuantity(item) }}×</span>
+                      <span v-else class="search-tile-plus" aria-hidden="true">+</span>
+                      <div class="search-tile-icon">
+                        <CategoryIcon :name="item.name" :category="item.category" size="46" />
+                      </div>
+                      <span class="search-tile-name" v-html="highlightText(item.name, query)"></span>
+                    </button>
+                  </div>
+
                   <button
-                    v-for="item in results.slice(0, 15)"
-                    :key="item.id || item.name"
+                    v-if="!hasExactSearchMatch && hasStrongDirectMatches"
                     type="button"
-                    class="search-result-row"
-                    :class="{ 'is-already-open': getOpenItemQuantity(item) > 0 }"
+                    class="search-result-row search-result-row--custom"
                     @mousedown.prevent
-                    @click="selectAddSuggestion(item)"
+                    @click="confirmAddItem"
                   >
-                    <div class="search-result-icon" :style="{ color: getCategoryDef(item.category).color }">
-                      <CategoryIcon :name="item.name" :category="item.category" size="30" />
+                    <div class="search-result-icon search-result-icon--custom">
+                      <UiIcon name="ui-plus" :size="20" color="#38bdf8" />
                     </div>
                     <div class="search-result-info">
-                      <span class="search-result-name" v-html="highlightText(item.name, query)"></span>
-                      <span class="search-result-cat">{{ item.category }}</span>
+                      <span class="search-result-name">„{{ query.trim() }}“ neu hinzufügen</span>
+                      <span class="search-result-cat">Benutzerdefinierter Artikel</span>
                     </div>
                     <div class="search-result-right">
-                      <span v-if="getOpenItemQuantity(item) > 0" class="search-result-count">{{ getOpenItemQuantity(item) }}×</span>
                       <span class="search-result-plus">
                         <UiIcon name="ui-plus" :size="17" color="#38bdf8" />
                       </span>
@@ -4226,12 +4250,101 @@ watch(() => props.editItem, (newVal) => {
   touch-action: pan-y;
 }
 
-.search-results-list {
+.search-results-stack {
   display: flex;
   flex-direction: column;
+  gap: 10px;
+}
+
+.search-results-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.search-result-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 108px;
+  padding: 12px 6px 10px;
   border-radius: 14px;
-  background: rgba(15, 23, 42, 0.55);
-  border: 1px solid rgba(148, 163, 184, 0.14);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--cat-color, #38bdf8) 10%, rgba(15, 23, 42, 0.92)) 0%, rgba(15, 23, 42, 0.88) 46%);
+  border: 1px solid color-mix(in srgb, var(--cat-color, #38bdf8) 28%, rgba(148, 163, 184, 0.16));
+  color: #f8fafc;
+  text-align: center;
+  cursor: pointer;
+  overflow: hidden;
+  touch-action: pan-y;
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.search-result-tile:active {
+  transform: scale(0.97);
+  background: color-mix(in srgb, var(--cat-color, #38bdf8) 18%, rgba(15, 23, 42, 0.94));
+}
+
+.search-result-tile.is-already-open {
+  border-color: color-mix(in srgb, var(--cat-color, #38bdf8) 55%, rgba(56, 189, 248, 0.45));
+}
+
+.search-tile-accent {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--cat-color, #38bdf8);
+  opacity: 0.9;
+}
+
+.search-tile-count {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #38bdf8;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  padding: 1px 6px;
+  border-radius: 9999px;
+  line-height: 1.3;
+}
+
+.search-tile-plus {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  color: rgba(148, 163, 184, 0.55);
+  line-height: 1;
+}
+
+.search-tile-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+}
+
+.search-tile-name {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #f8fafc;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  max-width: 100%;
 }
 
 .search-result-row {
@@ -4239,11 +4352,11 @@ watch(() => props.editItem, (newVal) => {
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 56px;
+  min-height: 54px;
   padding: 8px 12px;
-  background: transparent;
-  border: none;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 14px;
   color: #f8fafc;
   text-align: left;
   cursor: pointer;
@@ -4251,16 +4364,13 @@ watch(() => props.editItem, (newVal) => {
   transition: background 0.12s ease;
 }
 
-.search-result-row:last-child {
-  border-bottom: none;
-}
-
 .search-result-row:active {
   background: rgba(56, 189, 248, 0.12);
 }
 
 .search-result-row--custom {
-  background: rgba(56, 189, 248, 0.08);
+  background: rgba(56, 189, 248, 0.1);
+  border-color: rgba(56, 189, 248, 0.28);
 }
 
 .search-result-icon {

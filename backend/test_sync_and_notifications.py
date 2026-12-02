@@ -1,10 +1,12 @@
 import os
 import sys
+import time
 from datetime import datetime, timezone
 from fastapi.testclient import TestClient
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import main
 from main import app
 import models, auth
 from database import SessionLocal
@@ -218,5 +220,89 @@ def test_sync_activity_logging_and_shopping_notifications():
         db.commit()
         db.close()
 
+def test_notification_5_cap_dedup_and_join_request_protection():
+    db = SessionLocal()
+    owner_email = "notif-cap-owner@sync-test.com"
+    requester_email = "notif-cap-req@sync-test.com"
+    list_id = f"notif-cap-list-{int(time.time() * 1000)}"
+    try:
+        db.query(models.ListJoinRequest).filter(models.ListJoinRequest.list_id == list_id).delete(synchronize_session=False)
+        db.query(models.User).filter(models.User.email.in_([owner_email, requester_email])).delete(synchronize_session=False)
+        db.commit()
+
+        owner = models.User(
+            email=owner_email,
+            display_name="OwnerCap",
+            password_hash=auth.get_password_hash("secret123"),
+            status="active",
+        )
+        requester = models.User(
+            email=requester_email,
+            display_name="ReqCap",
+            password_hash=auth.get_password_hash("secret123"),
+            status="active",
+        )
+        db.add_all([owner, requester])
+        db.commit()
+        db.refresh(owner)
+        db.refresh(requester)
+
+        lst = models.List(id=list_id, name="Cap Test Market", created_by=owner.id)
+        db.add(lst)
+        db.flush()
+        jr = models.ListJoinRequest(list_id=list_id, user_id=requester.id, status="pending")
+        db.add(jr)
+        db.commit()
+
+        # Create 8 distinct notifications
+        for i in range(1, 9):
+            main.create_and_prune_notification(
+                db,
+                user_id=owner.id,
+                title=f"Event {i}",
+                body=f"Body {i}",
+                action_url=f"/list/{list_id}/{i}",
+            )
+            db.commit()
+            time.sleep(0.01)
+
+        token_owner = auth.create_access_token(data={"sub": owner.id})
+        resp = client.get("/api/notifications", headers={"Authorization": f"Bearer {token_owner}"})
+        assert resp.status_code == 200
+        rows = resp.json()
+        assert len(rows) == 5, f"Expected 5 notifications, got {len(rows)}"
+        assert [r["title"] for r in rows] == ["Event 8", "Event 7", "Event 6", "Event 5", "Event 4"]
+
+        # Repeated KaufSync Test calls must deduplicate into 1 entry and still keep <= 5 total
+        for _ in range(3):
+            t_resp = client.post("/api/push/test", headers={"Authorization": f"Bearer {token_owner}"})
+            assert t_resp.status_code == 200
+
+        resp2 = client.get("/api/notifications", headers={"Authorization": f"Bearer {token_owner}"})
+        assert resp2.status_code == 200
+        rows2 = resp2.json()
+        assert len(rows2) == 5
+        test_entries = [r for r in rows2 if r["title"] == "KaufSync Test"]
+        assert len(test_entries) == 1, f"Expected 1 deduplicated KaufSync Test entry, got {len(test_entries)}"
+
+        # Pending join request must remain completely untouched
+        jr_resp = client.get("/api/join-requests/incoming", headers={"Authorization": f"Bearer {token_owner}"})
+        assert jr_resp.status_code == 200
+        jrs = jr_resp.json()
+        assert any(r["list_id"] == list_id and r["user_id"] == requester.id for r in jrs)
+    finally:
+        db.query(models.ListJoinRequest).filter(models.ListJoinRequest.list_id == list_id).delete(synchronize_session=False)
+        db.query(models.Notification).filter(
+            models.Notification.user_id.in_(
+                db.query(models.User.id).filter(models.User.email.in_([owner_email, requester_email]))
+            )
+        ).delete(synchronize_session=False)
+        db.query(models.List).filter(models.List.id == list_id).delete(synchronize_session=False)
+        db.query(models.User).filter(models.User.email.in_([owner_email, requester_email])).delete(synchronize_session=False)
+        db.commit()
+        db.close()
+
+
 if __name__ == "__main__":
     test_sync_activity_logging_and_shopping_notifications()
+    test_notification_5_cap_dedup_and_join_request_protection()

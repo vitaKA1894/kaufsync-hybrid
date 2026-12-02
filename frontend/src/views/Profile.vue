@@ -54,6 +54,7 @@ import {
   refreshInbox,
   markNotificationRead,
   markAllNotificationsRead,
+  clearReadNotifications,
   formatRelativeTime
 } from '../utils/inboxService';
 
@@ -252,9 +253,9 @@ const saveDisplayName = async () => {
 
 const globalViewMode = ref(localStorage.getItem('ks_view_mode') || 'tiles');
 const viewPreviewCaption = computed(() => {
-  if (globalViewMode.value === 'compact') return 'Mehr Artikel gleichzeitig im Blick bei kompakter Darstellung';
-  if (globalViewMode.value === 'rows') return 'Klassische Zeilenansicht mit vollen Namen & Notizen';
-  return 'Große 3-Spalten-Kacheln mit Icons – ideal beim Einkaufen';
+  if (globalViewMode.value === 'compact') return 'Flaches 3-Spalten-Raster ohne Abteilungs-Überschriften';
+  if (globalViewMode.value === 'rows') return 'Vollbreite Zeilen mit vollen Namen & Notizen';
+  return '3-Spalten-Kacheln nach Abteilungen gruppiert';
 });
 const selectGlobalViewMode = (mode) => {
   globalViewMode.value = mode;
@@ -863,12 +864,12 @@ onMounted(async () => {
               <!-- Inline Mini-Preview (Option A) -->
               <div class="view-mini-preview-wrap" aria-hidden="true">
                 <div class="view-mini-preview-frame">
-                  <div class="view-mini-cat-header">
+                  <div v-if="globalViewMode !== 'compact'" class="view-mini-cat-header">
                     <span class="view-mini-cat-dot"></span>
                     <span>OBST &amp; GEMÜSE</span>
                   </div>
                   <transition name="view-preview-fade" mode="out-in">
-                    <!-- Kacheln (3-Column Grid) -->
+                    <!-- Kacheln (3-Column Grid with Category Header) -->
                     <div v-if="globalViewMode === 'tiles'" key="tiles" class="view-mini-tiles">
                       <div v-for="sample in [{ n: 'Kartoffeln', q: 1 }, { n: 'Zwiebel', q: 2 }, { n: 'Paprika', q: 1 }]" :key="sample.n" class="view-mini-tile">
                         <CategoryIcon :name="sample.n" category="Obst & Gemüse" :size="20" />
@@ -881,23 +882,25 @@ onMounted(async () => {
                       </div>
                     </div>
 
-                    <!-- Kompakt (Dense 3-Column 2-Row Grid) -->
+                    <!-- Kompakt (Flat 3-Column 2-Row Grid WITHOUT Category Headers) -->
                     <div v-else-if="globalViewMode === 'compact'" key="compact" class="view-mini-compact">
                       <div
                         v-for="sample in [
-                          { n: 'Kartoffeln', q: '1×' },
-                          { n: 'Zwiebel', q: '2×' },
-                          { n: 'Paprika', q: '1×' },
-                          { n: 'Tomaten', q: '3×' },
-                          { n: 'Äpfel', q: '2×' },
-                          { n: 'Gurke', q: '1×' }
+                          { n: 'Kartoffeln', cat: 'Obst & Gemüse', color: '#22c55e', q: '1×' },
+                          { n: 'Käse', cat: 'Kühlregal & Molkerei', color: '#f59e0b', q: '2×' },
+                          { n: 'Hackfleisch', cat: 'Fleisch & Fisch', color: '#ef4444', q: '1×' },
+                          { n: 'Milch', cat: 'Kühlregal & Molkerei', color: '#38bdf8', q: '2×' },
+                          { n: 'Kaffee', cat: 'Frühstück & Kaffee', color: '#ec4899', q: '1×' },
+                          { n: 'Mineralwasser', cat: 'Getränke', color: '#06b6d4', q: '1×' }
                         ]"
                         :key="sample.n"
                         class="view-mini-compact-cell"
+                        :style="{ '--mini-accent': sample.color }"
                       >
-                        <CategoryIcon :name="sample.n" category="Obst & Gemüse" :size="14" />
+                        <span class="view-mini-compact-accent"></span>
+                        <CategoryIcon :name="sample.n" :category="sample.cat" :size="15" />
                         <span class="view-mini-compact-name">{{ sample.n }}</span>
-                        <span class="view-mini-compact-qty">{{ sample.q }}</span>
+                        <span class="view-mini-compact-plus" :style="{ backgroundColor: sample.color }">+</span>
                       </div>
                     </div>
 
@@ -1177,21 +1180,32 @@ onMounted(async () => {
         <section class="profile-group">
           <div class="profile-group-head-row">
             <span class="profile-group-label">MITTEILUNGEN</span>
-            <button
-              v-if="unreadNotificationsCount > 0"
-              type="button"
-              class="inbox-mark-all-btn"
-              @click="markAllNotificationsRead"
-            >
-              Alle gelesen
-            </button>
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <button
+                v-if="unreadNotificationsCount > 0"
+                type="button"
+                class="inbox-mark-all-btn"
+                @click="markAllNotificationsRead"
+              >
+                Alle gelesen
+              </button>
+              <button
+                v-if="notifications.some(n => n.is_read)"
+                type="button"
+                class="inbox-mark-all-btn"
+                style="color: #94a3b8;"
+                @click="clearReadNotifications"
+              >
+                Leeren
+              </button>
+            </div>
           </div>
           <div class="profile-group-card">
             <div v-if="notifications.length === 0" class="inbox-empty-row">
               Keine aktuellen Mitteilungen
             </div>
             <button
-              v-for="(notif, idx) in notifications"
+              v-for="(notif, idx) in notifications.slice(0, 5)"
               :key="notif.id"
               type="button"
               class="inbox-notif-row"
@@ -3049,20 +3063,32 @@ onMounted(async () => {
 .view-mini-compact {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 5px;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 6px;
   flex: 1;
-  align-content: start;
+  min-height: 0;
 }
 
 .view-mini-compact-cell {
-  background: rgba(30, 41, 59, 0.65);
-  border: 1px solid rgba(148, 163, 184, 0.14);
-  border-radius: 8px;
-  padding: 5px 6px;
+  position: relative;
+  background: rgba(30, 41, 59, 0.72);
+  border: 1px solid color-mix(in srgb, var(--mini-accent, #38bdf8) 32%, rgba(148, 163, 184, 0.14));
+  border-radius: 9px;
+  padding: 6px 6px 5px;
   display: flex;
   align-items: center;
   gap: 4px;
   min-width: 0;
+  overflow: hidden;
+}
+
+.view-mini-compact-accent {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--mini-accent, #38bdf8);
 }
 
 .view-mini-compact-name {
@@ -3076,10 +3102,17 @@ onMounted(async () => {
   min-width: 0;
 }
 
-.view-mini-compact-qty {
-  font-size: 8.5px;
-  font-weight: 700;
-  color: #86efac;
+.view-mini-compact-plus {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  color: #0f172a;
+  font-size: 9px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
   flex-shrink: 0;
 }
 
