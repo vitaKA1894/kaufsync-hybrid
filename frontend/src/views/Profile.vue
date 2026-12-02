@@ -636,20 +636,26 @@ const handleCardSaved = (savedCard) => {
   isEditingPaybackCard.value = false;
 };
 
+const togglingPaybackListIds = ref(new Set());
+
 const handleToggleMarketPayback = async (list) => {
   if (!list) return;
   if (!paybackState.value.card) {
     toastError('Zuerst globale PAYBACK-Karte hinterlegen');
     return;
   }
+  if (togglingPaybackListIds.value.has(list.id)) return;
+  togglingPaybackListIds.value.add(list.id);
   const nextVal = !isListPaybackLinked(list.id);
   try {
     const token = localStorage.getItem('token');
     await toggleListPaybackLink(list.id, nextVal, token);
     triggerLightHaptic();
-    toastSuccess(nextVal ? `PAYBACK für ${list.name} aktiv` : `PAYBACK für ${list.name} aus`);
+    toastSuccess(nextVal ? `PAYBACK für ${list.name} aktiv` : `PAYBACK für ${list.name} entfernt`);
   } catch (err) {
     toastError(err?.message || 'Verknüpfung fehlgeschlagen');
+  } finally {
+    togglingPaybackListIds.value.delete(list.id);
   }
 };
 
@@ -1521,27 +1527,64 @@ onMounted(async () => {
         <div class="bonus-sheet-scroll">
           <!-- GLOBAL PAYBACK CARD -->
           <div class="payback-global-card">
-            <div class="loyalty-list-info">
-              <StoreLogo name="PAYBACK" :size="38" />
-              <div class="loyalty-list-text">
-                <div class="loyalty-list-name">PAYBACK-Karte (Global)</div>
-                <div class="loyalty-list-status">
-                  <span v-if="paybackState.card" class="loyalty-status-badge has-card">
-                    <span class="status-check">✓</span>
-                    <span class="card-digits">{{ maskCardCode(paybackState.card.code_value) }}</span>
-                  </span>
-                  <span v-else class="loyalty-status-badge no-card">Nicht hinterlegt</span>
+            <div class="payback-global-header">
+              <div class="loyalty-list-info">
+                <StoreLogo name="PAYBACK" :size="38" />
+                <div class="loyalty-list-text">
+                  <div class="loyalty-list-name">PAYBACK-Karte (Global)</div>
+                  <div class="loyalty-list-status">
+                    <span v-if="paybackState.card" class="loyalty-status-badge has-card">
+                      <span class="status-check">✓</span>
+                      <span class="card-digits">{{ maskCardCode(paybackState.card.code_value) }}</span>
+                    </span>
+                    <span v-else class="loyalty-status-badge no-card">Nicht hinterlegt</span>
+                  </div>
                 </div>
               </div>
+              <div class="loyalty-list-actions">
+                <button v-if="!paybackState.card" class="ks-btn-action-primary" @click="openPaybackModal">+ Code</button>
+                <template v-else>
+                  <button class="ks-btn-action-edit" @click="openPaybackModal">Ändern</button>
+                  <button class="ks-btn-action-delete" @click="showDeletePaybackConfirm = true" aria-label="PAYBACK entfernen">
+                    <UiIcon name="ui-loeschen" :size="16" color="currentColor" />
+                  </button>
+                </template>
+              </div>
             </div>
-            <div class="loyalty-list-actions">
-              <button v-if="!paybackState.card" class="ks-btn-action-primary" @click="openPaybackModal">+ Code</button>
-              <template v-else>
-                <button class="ks-btn-action-edit" @click="openPaybackModal">Ändern</button>
-                <button class="ks-btn-action-delete" @click="showDeletePaybackConfirm = true" aria-label="PAYBACK entfernen">
-                  <UiIcon name="ui-loeschen" :size="16" color="currentColor" />
+
+            <div v-if="paybackState.card" class="payback-market-selector">
+              <div class="payback-market-label">An der Kasse mit anzeigen bei:</div>
+              <div v-if="shoppingLists.length === 0" class="payback-market-empty">
+                Noch keine Listen vorhanden
+              </div>
+              <div v-else class="payback-market-chips-wrap">
+                <button
+                  v-for="list in shoppingLists"
+                  :key="`pb-chip-${list.id}`"
+                  type="button"
+                  class="payback-market-chip"
+                  :class="{ active: isListPaybackLinked(list.id) }"
+                  :disabled="togglingPaybackListIds.has(list.id)"
+                  @click="handleToggleMarketPayback(list)"
+                >
+                  <StoreLogo :name="list.name" :size="18" />
+                  <span class="payback-chip-name">{{ list.name }}</span>
+                  <svg
+                    v-if="isListPaybackLinked(list.id)"
+                    class="payback-chip-check"
+                    viewBox="0 0 24 24"
+                    width="14"
+                    height="14"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="3"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
                 </button>
-              </template>
+              </div>
             </div>
           </div>
 
@@ -1564,16 +1607,6 @@ onMounted(async () => {
                 </div>
               </div>
               <div class="loyalty-list-actions">
-                <button
-                  type="button"
-                  class="pb-link-toggle-pill"
-                  :class="{ active: isListPaybackLinked(list.id) }"
-                  :disabled="!paybackState.card"
-                  :title="paybackState.card ? 'PAYBACK für diesen Markt umschalten' : 'Zuerst PAYBACK-Karte hinterlegen'"
-                  @click="handleToggleMarketPayback(list)"
-                >
-                  PB
-                </button>
                 <button v-if="!loyaltyCardsMap[list.id]" class="ks-btn-action-primary" @click="openCardModal(list)">+ Code</button>
                 <template v-else>
                   <button class="ks-btn-action-edit" @click="openCardModal(list)">Ändern</button>
@@ -2756,9 +2789,8 @@ onMounted(async () => {
 
 .payback-global-card {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  flex-direction: column;
+  gap: 12px;
   padding: 12px;
   margin-bottom: 12px;
   border-radius: 14px;
@@ -2766,29 +2798,76 @@ onMounted(async () => {
   border: 1px solid rgba(59, 130, 246, 0.32);
 }
 
-.pb-link-toggle-pill {
-  min-width: 34px;
-  height: 30px;
-  padding: 0 8px;
-  border-radius: 8px;
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  background: rgba(15, 23, 42, 0.75);
-  color: #64748b;
-  font-size: 11px;
-  font-weight: 800;
+.payback-global-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.payback-market-selector {
+  padding-top: 10px;
+  border-top: 1px solid rgba(59, 130, 246, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.payback-market-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #bfdbfe;
+}
+
+.payback-market-empty {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.payback-market-chips-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.payback-market-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  max-width: 100%;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(15, 23, 42, 0.8);
+  color: #cbd5e1;
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-.pb-link-toggle-pill.active {
-  background: rgba(0, 85, 165, 0.35);
+.payback-market-chip.active {
+  background: rgba(0, 85, 165, 0.42);
   border-color: #3b82f6;
-  color: #93c5fd;
+  color: #eff6ff;
 }
 
-.pb-link-toggle-pill:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
+.payback-market-chip:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.payback-chip-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 160px;
+}
+
+.payback-chip-check {
+  color: #93c5fd;
+  flex-shrink: 0;
 }
 
 .inbox-notif-text {

@@ -634,17 +634,20 @@ const formattedTime = computed(() => {
   color: #f8fafc;
   display: flex;
   flex-direction: column;
+  padding-top: calc(max(14px, env(safe-area-inset-top)) + 64px);
   padding-bottom: max(40px, env(safe-area-inset-bottom));
 }
 
 .public-header {
-  position: sticky;
+  position: fixed;
   top: 0;
+  left: 0;
+  right: 0;
   z-index: 40;
   padding: max(14px, env(safe-area-inset-top)) 16px 10px;
-  background: linear-gradient(180deg, rgba(10, 15, 26, 0.98) 0%, rgba(10, 15, 26, 0.92) 100%);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: linear-gradient(180deg, rgba(10, 15, 26, 0.96) 0%, rgba(10, 15, 26, 0.88) 100%);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
 }
 
 .public-header::after {

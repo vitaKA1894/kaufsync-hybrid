@@ -130,6 +130,10 @@ img {
   padding: 0 16px max(112px, calc(112px + env(safe-area-inset-bottom)));
 }
 
+.page-shell:has(.page-topbar) {
+  padding-top: calc(max(14px, env(safe-area-inset-top)) + 64px);
+}
+
 .page-shell:not(:has(.page-topbar)),
 .page-shell.login-view {
   padding-top: max(20px, env(safe-area-inset-top));
@@ -139,13 +143,14 @@ img {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 14px;
-  position: sticky;
+  position: fixed;
   top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100%, var(--ks-page-width));
   z-index: 40;
   padding: max(14px, env(safe-area-inset-top)) 16px 10px;
-  margin-left: -16px;
-  margin-right: -16px;
+  margin: 0;
   background: linear-gradient(180deg, rgba(10, 15, 26, 0.96) 0%, rgba(10, 15, 26, 0.88) 100%);
   backdrop-filter: blur(18px) saturate(150%);
   -webkit-backdrop-filter: blur(18px) saturate(150%);
@@ -625,8 +630,11 @@ img {
 @media (max-width: 640px) {
   .page-shell {
     padding-inline: 12px;
-    padding-top: 0;
     padding-bottom: max(108px, calc(108px + env(safe-area-inset-bottom)));
+  }
+
+  .page-shell:has(.page-topbar) {
+    padding-top: calc(max(14px, env(safe-area-inset-top)) + 64px);
   }
 
   .page-shell:not(:has(.page-topbar)),
@@ -636,8 +644,7 @@ img {
 
   .page-topbar {
     padding-inline: 12px;
-    margin-left: -12px;
-    margin-right: -12px;
+    margin: 0;
   }
 
   .ks-fab-bar {
@@ -779,14 +786,14 @@ body::-webkit-scrollbar {
 
 :root[data-design-style="glass"] .page-topbar,
 :root[data-design-style="glass"] .public-header {
-  background: linear-gradient(180deg, rgba(10, 15, 26, 0.56) 0%, rgba(10, 15, 26, 0.46) 100%) !important;
-  backdrop-filter: blur(24px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+  background: linear-gradient(180deg, rgba(10, 15, 26, 0.50) 0%, rgba(10, 15, 26, 0.38) 100%) !important;
+  backdrop-filter: blur(24px) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(190%) !important;
 }
 
 :root[data-design-style="glass"] .page-topbar::after,
 :root[data-design-style="glass"] .public-header::after {
-  background: linear-gradient(180deg, rgba(10, 15, 26, 0.46) 0%, rgba(10, 15, 26, 0.2) 55%, rgba(10, 15, 26, 0) 100%);
+  background: linear-gradient(180deg, rgba(10, 15, 26, 0.38) 0%, rgba(10, 15, 26, 0.16) 55%, rgba(10, 15, 26, 0) 100%) !important;
 }
 
 :root[data-design-style="glass"] .ks-sheet {
@@ -837,6 +844,11 @@ body::-webkit-scrollbar {
   background: linear-gradient(180deg, rgba(10, 15, 26, 0.99) 0%, rgba(10, 15, 26, 0.96) 100%) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+}
+
+:root[data-design-style="classic"] .page-topbar::after,
+:root[data-design-style="classic"] .public-header::after {
+  background: linear-gradient(180deg, rgba(10, 15, 26, 0.96) 0%, rgba(10, 15, 26, 0.5) 55%, rgba(10, 15, 26, 0) 100%) !important;
 }
 
 :root[data-design-style="classic"] .ks-sheet,

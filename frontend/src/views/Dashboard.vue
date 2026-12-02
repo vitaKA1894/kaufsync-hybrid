@@ -33,8 +33,9 @@ import { syncSnapshotToNativeWidget } from '../services/widgetBridgeService';
 import { clearListNoteHistory } from '../utils/articleNoteHistory';
 import { clearListConsumptionData } from '../services/consumptionService';
 import { countActiveItems } from '../utils/itemTransfer';
-import { getAllCards, isListPaybackLinked, syncPaybackState } from '../services/loyaltyCardService';
+import { getAllCards, syncPaybackState } from '../services/loyaltyCardService';
 import { getStoreMonogramMeta } from '../utils/storeMonogram';
+import { isSharedList } from '../utils/listSharing';
 import { CATEGORIES, DEFAULT_CATEGORY_ORDER, normalizeCategory } from '../utils/categories';
 import { reorderCategories } from '../utils/categoryOrder';
 import { computeFloatingMenuPosition } from '../utils/itemModalHelpers';
@@ -270,6 +271,10 @@ const closeMarketContextMenu = () => {
 const notifyShoppingStartedForMarket = async (list) => {
   closeMarketContextMenu();
   if (!list) return;
+  if (!isSharedList(list, currentUser.value?.id)) {
+    toastInfo('Liste ist nicht geteilt');
+    return;
+  }
   if (!isOnline.value) {
     toastError('Offline – Push nicht gesendet');
     return;
@@ -1008,7 +1013,6 @@ onUnmounted(() => {
         <div class="market-card-main">
           <div class="market-card-title-row">
             <span class="market-card-title">{{ list.name }}</span>
-            <span v-if="isListPaybackLinked(list.id)" class="market-pb-pill" title="PAYBACK verknüpft">PB</span>
           </div>
           <div class="market-card-sub-row">
             <span class="market-item-count">{{ getActiveCount(list) }} Artikel</span>
@@ -1183,7 +1187,12 @@ onUnmounted(() => {
           <span class="market-menu-title">{{ marketContextMenu.list.name }}</span>
         </div>
 
-        <button type="button" class="market-menu-item" @click="notifyShoppingStartedForMarket(marketContextMenu.list)">
+        <button
+          v-if="isSharedList(marketContextMenu.list, currentUser?.id)"
+          type="button"
+          class="market-menu-item"
+          @click="notifyShoppingStartedForMarket(marketContextMenu.list)"
+        >
           <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
             <path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/>
           </svg>
@@ -1476,21 +1485,6 @@ onUnmounted(() => {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.market-pb-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1px 6px;
-  border-radius: 6px;
-  background: rgba(0, 85, 165, 0.28);
-  border: 1px solid rgba(59, 130, 246, 0.45);
-  color: #93c5fd;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.03em;
-  flex-shrink: 0;
 }
 
 .market-card-sub-row {

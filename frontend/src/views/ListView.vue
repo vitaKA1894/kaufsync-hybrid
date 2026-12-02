@@ -3112,19 +3112,6 @@ onUnmounted(() => {
   gap: 8px;
   border-bottom: none;
   box-shadow: none;
-  background: linear-gradient(180deg, rgba(10, 15, 26, 0.98) 0%, rgba(10, 15, 26, 0.92) 100%);
-  margin-bottom: 10px;
-}
-
-.list-topbar::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -22px;
-  height: 22px;
-  background: linear-gradient(180deg, rgba(10, 15, 26, 0.92) 0%, rgba(10, 15, 26, 0.45) 55%, rgba(10, 15, 26, 0) 100%);
-  pointer-events: none;
 }
 
 .list-scroll-summary-row {
