@@ -17,11 +17,11 @@
   --ks-secondary: #818cf8;
   --ks-on-secondary: #ffffff;
 
-  --ks-bg: #0f1115;
-  --ks-surface: rgba(18, 19, 23, 0.92);
-  --ks-surface-2: rgba(27, 30, 36, 0.94);
-  --ks-surface-3: rgba(37, 40, 48, 0.98);
-  --ks-surface-4: rgba(48, 52, 61, 0.98);
+  --ks-bg: #0a0f1a;
+  --ks-surface: rgba(15, 23, 42, 0.92);
+  --ks-surface-2: rgba(20, 27, 41, 0.94);
+  --ks-surface-3: rgba(30, 41, 59, 0.96);
+  --ks-surface-4: rgba(51, 65, 85, 0.96);
 
   --ks-border: rgba(255, 255, 255, 0.08);
   --ks-border-strong: rgba(56, 189, 248, 0.3);
@@ -166,7 +166,7 @@ img {
 
 
 .page-panel {
-  background: linear-gradient(180deg, rgba(31, 34, 41, 0.96), rgba(21, 23, 29, 0.98));
+  background: rgba(20, 27, 41, 0.92);
   border: 1px solid var(--ks-border);
   border-radius: var(--ks-radius-lg);
   box-shadow: var(--ks-shadow-1);
@@ -318,7 +318,7 @@ img {
 
 .ks-dialog {
   width: min(100%, 500px); /* Jetzt breiter für 5 Spalten */
-  background: linear-gradient(180deg, rgba(34, 37, 44, 0.98), rgba(24, 26, 32, 1));
+  background: #0f172a;
   border: 1px solid var(--ks-border);
   border-radius: 28px;
   box-shadow: var(--ks-shadow-2);

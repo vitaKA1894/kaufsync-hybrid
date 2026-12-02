@@ -500,7 +500,7 @@ onUnmounted(() => {
 .app-shell {
   position: relative;
   min-height: 100svh;
-  overflow: hidden;
+  overflow-x: clip;
 }
 
 .app-shell__glow {

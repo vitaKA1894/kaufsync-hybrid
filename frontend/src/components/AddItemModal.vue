@@ -4,6 +4,8 @@ import { useRoute } from 'vue-router';
 import { useBottomSheetDrag } from '../utils/useBottomSheetDrag';
 
 import { searchTaxonomy, findTaxonomyItem, debounce } from '../utils/search';
+import taxonomyData from '../assets/taxonomy.json';
+import { resolveOpenFoodFactsProduct } from '../utils/barcodeMatcher';
 import { parseQuickInput, shouldShowQuickAddCard } from '../utils/quickInputParser';
 import { findMergeCandidate, buildMergedItemUpdate } from '../utils/itemMerge';
 import { countActiveItems } from '../utils/itemTransfer';
@@ -127,6 +129,7 @@ const customNoteInput = ref('');
 const openedFromNewAdd = ref(false);
 const isSliderExpanded = ref(false);
 const lastAddedItemId = ref(null);
+const lastAddedIsScanned = ref(false);
 const isDetailsExpanded = ref(false);
 const seenLastAddedInList = ref(false);
 const isSearchFocused = ref(false);
@@ -337,6 +340,7 @@ const restockSuggestion = async (sug) => {
   customNoteInput.value = '';
   isSliderExpanded.value = false;
   lastAddedItemId.value = null;
+  lastAddedIsScanned.value = false;
   isDetailsExpanded.value = false;
   seenLastAddedInList.value = false;
   showInlineCustomNoteInput.value = false;
@@ -952,6 +956,7 @@ const setupEditItem = (item) => {
   customNoteInput.value = '';
   isSliderExpanded.value = false;
   lastAddedItemId.value = null;
+  lastAddedIsScanned.value = false;
   isDetailsExpanded.value = false;
   seenLastAddedInList.value = false;
   localNotesVersion.value++;
@@ -1012,15 +1017,16 @@ const handleScan = async (barcode) => {
     const learnedBarcode = resolveArticleWithUserLayer('', pendingBarcode.value);
     if (learnedBarcode.source === 'user_mapping') {
       const taxItem = learnedBarcode.taxItem || {};
-      selectItem({
+      await turboAddItem({
         ...taxItem,
         id: learnedBarcode.taxonomyId || undefined,
         name: learnedBarcode.name,
         category: learnedBarcode.category,
         icon: learnedBarcode.icon,
         defaultUnit: learnedBarcode.defaultUnit,
-        allowedUnits: learnedBarcode.allowedUnits
-      });
+        allowedUnits: learnedBarcode.allowedUnits,
+        scanned_barcode: pendingBarcode.value
+      }, 1, [], { skipFocus: true, isScanned: true });
       return;
     }
 
@@ -1057,55 +1063,21 @@ const handleScan = async (barcode) => {
     }
 
     if (productData) {
-      const productName = productData.product_name || productData.abbreviated_product_name || productData.product_name_de || '';
-      const genericName = productData.generic_name_de || productData.generic_name || '';
-      const brandsStr = productData.brands || '';
-      let brand = '';
+      const { item: matchingItem, extractedTags } = resolveOpenFoodFactsProduct(
+        productData,
+        taxonomyData,
+        resolveArticleWithUserLayer
+      );
 
-      if (brandsStr) {
-        brand = brandsStr.split(',')[0].trim();
-      }
-
-      let searchTarget = genericName || productName;
-      let searchResults = searchWithUserOverrides(searchTarget);
-      if ((!searchResults || searchResults.length === 0) && brand) {
-        searchResults = searchWithUserOverrides(brand);
-      }
-      if ((!searchResults || searchResults.length === 0) && productName) {
-        searchResults = searchWithUserOverrides(productName);
-      }
-
-      let matchingItem;
-      let auspraegung = '';
-
-      if (searchResults && searchResults.length > 0) {
-        matchingItem = searchResults[0];
-        if (brand && !matchingItem.name.toLowerCase().includes(brand.toLowerCase())) {
-          auspraegung = brand;
-        } else if (productName && productName.toLowerCase() !== matchingItem.name.toLowerCase()) {
-          auspraegung = productName;
-        }
-      } else {
-        const fallbackName = genericName || productName || 'Unbekanntes Produkt';
-        const resolvedFallback = resolveArticleWithUserLayer(fallbackName);
-        matchingItem = {
-          name: resolvedFallback.name || fallbackName,
-          category: resolvedFallback.category || DEFAULT_FALLBACK_CATEGORY,
-          icon: resolvedFallback.icon || null,
-          _isCustomNew: true,
-          tags: { constellations: [] }
-        };
-        auspraegung = brand || productName;
-      }
-
-      selectItem(matchingItem);
-
-      if (auspraegung && auspraegung.toLowerCase() !== matchingItem.name.toLowerCase()) {
-        if (!activeTags.value.includes(auspraegung)) {
-          activeTags.value.push(auspraegung);
-          liveAutoSave();
-        }
-      }
+      await turboAddItem(
+        {
+          ...matchingItem,
+          scanned_barcode: pendingBarcode.value
+        },
+        1,
+        extractedTags,
+        { skipFocus: true, isScanned: true }
+      );
     } else {
       selectedItem.value = null;
       query.value = '';
@@ -1152,6 +1124,7 @@ const syncDraftFromQuery = (rawVal) => {
     currentUnit.value = 'Stk';
     isSliderExpanded.value = false;
   lastAddedItemId.value = null;
+  lastAddedIsScanned.value = false;
   isDetailsExpanded.value = false;
   seenLastAddedInList.value = false;
     isCustomNewItem.value = false;
@@ -1213,7 +1186,8 @@ const parseTagsSafe = (rawTags) => {
   }
 };
 
-const turboAddItem = async (item, overrideQty = null, overrideTags = null) => {
+const turboAddItem = async (item, overrideQty = null, overrideTags = null, options = {}) => {
+  const { skipFocus = false, isScanned = false } = options || {};
   if (!item || !item.name || isSubmittingAction.value) return;
   isSubmittingAction.value = true;
   try {
@@ -1275,6 +1249,7 @@ const turboAddItem = async (item, overrideQty = null, overrideTags = null) => {
 
     seenLastAddedInList.value = false;
     lastAddedItemId.value = activeId;
+    lastAddedIsScanned.value = Boolean(isScanned);
     categoryChangedInModal.value = false;
     isCustomNewItem.value = Boolean(item._isCustomNew || (!finalTaxId && resolved.source !== 'user_mapping'));
 
@@ -1308,7 +1283,9 @@ const turboAddItem = async (item, overrideQty = null, overrideTags = null) => {
 
     await commitLearnedMappings();
     recomputeChipRows();
-    keepRapidSearchFocus();
+    if (!skipFocus) {
+      keepRapidSearchFocus();
+    }
   } finally {
     isSubmittingAction.value = false;
   }
@@ -1503,6 +1480,7 @@ const quickAddParsedItem = async () => {
   customNoteInput.value = '';
   isSliderExpanded.value = false;
   lastAddedItemId.value = null;
+  lastAddedIsScanned.value = false;
   isDetailsExpanded.value = false;
   seenLastAddedInList.value = false;
   showInlineCustomNoteInput.value = false;
@@ -1617,6 +1595,7 @@ const selectItem = async (item) => {
   customNoteInput.value = '';
   isSliderExpanded.value = false;
   lastAddedItemId.value = null;
+  lastAddedIsScanned.value = false;
   isDetailsExpanded.value = false;
   seenLastAddedInList.value = false;
   showInlineCustomNoteInput.value = false;
@@ -1770,6 +1749,7 @@ const handleRapidUndo = () => {
   showInlineCustomNoteInput.value = false;
   isSliderExpanded.value = false;
   lastAddedItemId.value = null;
+  lastAddedIsScanned.value = false;
   isDetailsExpanded.value = false;
   seenLastAddedInList.value = false;
   openedFromNewAdd.value = false;
@@ -1799,6 +1779,7 @@ const closeModal = () => {
   customNoteInput.value = '';
   isSliderExpanded.value = false;
   lastAddedItemId.value = null;
+  lastAddedIsScanned.value = false;
   isDetailsExpanded.value = false;
   seenLastAddedInList.value = false;
   showTransferSelector.value = false;
@@ -2087,7 +2068,7 @@ watch(() => props.editItem, (newVal) => {
                     </div>
                     <div class="mini-editor-title-block">
                       <div class="mini-editor-name-row">
-                        <span class="mini-editor-kicker">Hinzugefügt</span>
+                        <span class="mini-editor-kicker">{{ lastAddedIsScanned ? 'Gescannt' : 'Hinzugefügt' }}</span>
                         <span class="mini-editor-name">{{ selectedItem.name }}</span>
                       </div>
                       <button

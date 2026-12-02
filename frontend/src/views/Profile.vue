@@ -727,7 +727,7 @@ onMounted(async () => {
         </div>
       </div>
 
-      <!-- SEGMENTED TABS (GENAU 3 TABS, PASST AUF JEDES SMARTPHONE OHNE ABSCHNEIDEN) -->
+      <!-- SEGMENTED TABS -->
       <div class="segmented-tabs-wrapper">
         <div class="segmented-tabs">
           <button
@@ -735,14 +735,16 @@ onMounted(async () => {
             :class="{ 'is-active': activeTab === 'profile' }"
             @click="activeTab = 'profile'"
           >
-            <span>👤 Profil</span>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+            <span>Profil</span>
           </button>
           <button
             class="seg-tab-btn"
             :class="{ 'is-active': activeTab === 'notifications' }"
             @click="activeTab = 'notifications'; refreshInbox()"
           >
-            <span>🔔 Mitteilungen</span>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+            <span>Mitteilungen</span>
             <span v-if="totalBadgeCount > 0" class="seg-count-badge">{{ formattedBadgeCount }}</span>
             <span v-else-if="permissionStatus === 'granted' && user.settings_push_async_events" class="seg-dot"></span>
           </button>
@@ -751,7 +753,8 @@ onMounted(async () => {
             :class="{ 'is-active': activeTab === 'security' }"
             @click="activeTab = 'security'"
           >
-            <span>🔒 Sicherheit</span>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
+            <span>Sicherheit</span>
           </button>
         </div>
       </div>
@@ -1081,284 +1084,273 @@ onMounted(async () => {
           </div>
         </section>
 
-        <!-- SECTION 3: PUSH-EINSTELLUNGEN -->
-        <div class="profile-group-label" style="margin-bottom: -10px;">PUSH-EINSTELLUNGEN</div>
-        <section class="page-panel settings-card notif-card">
-          <div class="card-header-with-badge">
-            <div>
-              <h3>Push-Benachrichtigungen</h3>
-              <p class="settings-subtext">Wähle, bei welchen Einkaufs-Ereignissen du benachrichtigt wirst.</p>
-            </div>
-            <span v-if="!user.settings_push_async_events" class="status-badge status-badge--disabled">
-              Aus
-            </span>
+        <!-- SECTION 3: PUSH-EINSTELLUNGEN (Concept A Grouped Nordic Settings) -->
+        <section class="profile-group">
+          <div class="profile-group-head-row">
+            <span class="profile-group-label">PUSH-EINSTELLUNGEN</span>
+            <span v-if="!user.settings_push_async_events" class="status-badge status-badge--disabled">Aus</span>
             <span v-else-if="permissionStatus === 'granted'" class="status-badge status-badge--active">
               <span class="status-dot"></span> Aktiv
             </span>
-            <span v-else-if="permissionStatus === 'denied'" class="status-badge status-badge--denied">
-              ✕ Deaktiviert
-            </span>
-            <span v-else class="status-badge status-badge--pending">
-              ⚠️ Nicht aktiv
-            </span>
+            <span v-else-if="permissionStatus === 'denied'" class="status-badge status-badge--denied">Blockiert</span>
+            <span v-else class="status-badge status-badge--pending">Inaktiv</span>
           </div>
 
-          <div v-if="!isOnline" class="ks-offline-notice" style="margin-top: 14px;">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
-              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
-            </svg>
-            <span>Du bist offline. Benachrichtigungseinstellungen können derzeit nicht geändert werden.</span>
+          <div class="profile-group-card">
+            <div class="profile-toggle-row">
+              <div class="profile-row-leading">
+                <span class="profile-row-icon" style="color: #38bdf8;">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+                </span>
+                <div class="profile-row-text">
+                  <span class="profile-row-title">Benachrichtigungen erlauben</span>
+                  <span class="profile-row-sub">{{ user.settings_push_async_events ? 'Push-Mitteilungen aktiv' : 'Alle Mitteilungen stummgeschaltet' }}</span>
+                </div>
+              </div>
+              <label class="ks-switch">
+                <input type="checkbox" v-model="user.settings_push_async_events" @change="() => updateProfile(true)" />
+                <span class="ks-switch-slider"></span>
+              </label>
+            </div>
+
+            <template v-if="user.settings_push_async_events">
+              <div class="profile-row-divider"></div>
+
+              <div v-if="permissionStatus !== 'granted'" class="profile-toggle-row">
+                <div class="profile-row-leading">
+                  <span class="profile-row-icon" :style="{ color: permissionStatus === 'denied' ? '#ef4444' : '#f59e0b' }">
+                    <UiIcon :name="permissionStatus === 'denied' ? 'ui-ausverkauft' : 'ui-wenns-passt'" :size="18" :color="permissionStatus === 'denied' ? '#ef4444' : '#f59e0b'" />
+                  </span>
+                  <div class="profile-row-text">
+                    <span class="profile-row-title">{{ permissionStatus === 'denied' ? 'Im System blockiert' : 'Geräte-Berechtigung' }}</span>
+                    <span class="profile-row-sub">{{ permissionStatus === 'denied' ? 'In den App-Einstellungen aktivieren' : 'Für Push auf diesem Gerät freigeben' }}</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="profile-inline-pill-btn"
+                  :disabled="isPermissionLoading"
+                  @click="enableNotifications"
+                >
+                  {{ permissionStatus === 'denied' ? 'Prüfen' : 'Aktivieren' }}
+                </button>
+              </div>
+
+              <div v-else class="profile-toggle-row">
+                <div class="profile-row-leading">
+                  <span class="profile-row-icon" style="color: #22c55e;">
+                    <UiIcon name="ui-verfuegbar" :size="18" color="#22c55e" />
+                  </span>
+                  <div class="profile-row-text">
+                    <span class="profile-row-title">Test-Benachrichtigung</span>
+                    <span class="profile-row-sub">Zustellung auf diesem Gerät prüfen</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="profile-inline-pill-btn"
+                  :disabled="isTestingNotification || !isOnline"
+                  @click="sendTest"
+                >
+                  {{ isTestingNotification ? 'Sendet...' : 'Test senden' }}
+                </button>
+              </div>
+
+              <div class="profile-row-divider"></div>
+
+              <div class="profile-toggle-row">
+                <div class="profile-row-leading">
+                  <span class="profile-row-icon" style="color: #38bdf8;">
+                    <UiIcon name="ui-plus" :size="17" color="#38bdf8" />
+                  </span>
+                  <div class="profile-row-text">
+                    <span class="profile-row-title">Neue Artikel</span>
+                    <span class="profile-row-sub">Wenn Artikel hinzugefügt werden</span>
+                  </div>
+                </div>
+                <label class="ks-switch">
+                  <input type="checkbox" v-model="user.settings_push_new_items" @change="() => updateProfile(true)" />
+                  <span class="ks-switch-slider"></span>
+                </label>
+              </div>
+
+              <div class="profile-row-divider"></div>
+
+              <div class="profile-toggle-row">
+                <div class="profile-row-leading">
+                  <span class="profile-row-icon" style="color: #4ade80;">
+                    <UiIcon name="ui-verfuegbar" :size="17" color="#4ade80" />
+                  </span>
+                  <div class="profile-row-text">
+                    <span class="profile-row-title">Erledigte Artikel</span>
+                    <span class="profile-row-sub">Wenn im Laden abgehakt wird</span>
+                  </div>
+                </div>
+                <label class="ks-switch">
+                  <input type="checkbox" v-model="user.settings_push_completed_items" @change="() => updateProfile(true)" />
+                  <span class="ks-switch-slider"></span>
+                </label>
+              </div>
+
+              <div class="profile-row-divider"></div>
+
+              <div class="profile-toggle-row">
+                <div class="profile-row-leading">
+                  <span class="profile-row-icon" style="color: #94a3b8;">
+                    <UiIcon name="ui-loeschen" :size="17" color="#94a3b8" />
+                  </span>
+                  <div class="profile-row-text">
+                    <span class="profile-row-title">Aufgeräumte Artikel</span>
+                    <span class="profile-row-sub">Wenn erledigte Artikel entfernt werden</span>
+                  </div>
+                </div>
+                <label class="ks-switch">
+                  <input type="checkbox" v-model="user.settings_push_cleared_items" @change="() => updateProfile(true)" />
+                  <span class="ks-switch-slider"></span>
+                </label>
+              </div>
+
+              <div class="profile-row-divider"></div>
+
+              <div class="profile-toggle-row">
+                <div class="profile-row-leading">
+                  <span class="profile-row-icon" style="color: #f59e0b;">
+                    <UiIcon name="ui-markt" :size="17" color="#f59e0b" />
+                  </span>
+                  <div class="profile-row-text">
+                    <span class="profile-row-title">„Ich gehe einkaufen!“</span>
+                    <span class="profile-row-sub">Kündigt gestartete Einkäufe an</span>
+                  </div>
+                </div>
+                <label class="ks-switch">
+                  <input type="checkbox" v-model="user.settings_push_shopping_started" @change="() => updateProfile(true)" />
+                  <span class="ks-switch-slider"></span>
+                </label>
+              </div>
+
+              <div class="profile-row-divider"></div>
+
+              <div class="profile-toggle-row">
+                <div class="profile-row-leading">
+                  <span class="profile-row-icon" style="color: #a855f7;">
+                    <UiIcon name="ui-kassenbon" :size="17" color="#a855f7" />
+                  </span>
+                  <div class="profile-row-text">
+                    <span class="profile-row-title">Einkauf abgeschlossen</span>
+                    <span class="profile-row-sub">Meldung nach beendetem Einkauf</span>
+                  </div>
+                </div>
+                <label class="ks-switch">
+                  <input type="checkbox" v-model="user.settings_push_shopping_done" @change="() => updateProfile(true)" />
+                  <span class="ks-switch-slider"></span>
+                </label>
+              </div>
+
+              <div class="profile-row-divider"></div>
+
+              <div class="profile-toggle-row">
+                <div class="profile-row-leading">
+                  <span class="profile-row-icon" style="color: #38bdf8;">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+                  </span>
+                  <div class="profile-row-text">
+                    <span class="profile-row-title">Mitglieder &amp; Anfragen</span>
+                    <span class="profile-row-sub">Beitrittsanfragen und Freigaben</span>
+                  </div>
+                </div>
+                <label class="ks-switch">
+                  <input type="checkbox" v-model="user.settings_push_members" @change="() => updateProfile(true)" />
+                  <span class="ks-switch-slider"></span>
+                </label>
+              </div>
+            </template>
           </div>
-
-          <!-- HAUPTSCHALTER (MASTER TOGGLE) -->
-          <div class="master-toggle-card">
-            <div class="master-toggle-info">
-              <span class="master-toggle-title">Benachrichtigungen erlauben</span>
-              <span class="master-toggle-desc">
-                {{ user.settings_push_async_events ? 'Mitteilungen sind aktiv' : 'Alle Mitteilungen sind stummgeschaltet' }}
-              </span>
-            </div>
-            <label class="ks-switch">
-              <input type="checkbox" v-model="user.settings_push_async_events" @change="() => updateProfile(true)" />
-              <span class="ks-switch-slider"></span>
-            </label>
-          </div>
-
-          <!-- HINWEIS WENN DEAKTIVIERT -->
-          <div v-if="!user.settings_push_async_events" class="notifications-disabled-notice">
-            <span class="notice-icon">🔕</span>
-            <p>Du erhältst aktuell keine Push-Benachrichtigungen. Schalte den Schalter oben ein, um Benachrichtigungen zu aktivieren.</p>
-          </div>
-
-          <!-- DETAIL OPTIONEN WENN AKTIVIERT -->
-          <template v-else>
-            <!-- PERMISSION CALLOUT -->
-            <div v-if="permissionStatus !== 'granted'" class="permission-callout" :class="{ 'is-denied': permissionStatus === 'denied' }">
-              <div class="callout-info">
-                <span class="callout-icon" v-if="permissionStatus === 'denied'">🚫</span>
-                <span class="callout-icon" v-else>🔔</span>
-                <div class="callout-text">
-                  <strong v-if="permissionStatus === 'denied'">Im Android-System blockiert</strong>
-                  <strong v-else>Benachrichtigungen auf diesem Gerät erlauben</strong>
-                  <p v-if="permissionStatus === 'denied'">
-                    Benachrichtigungen wurden in den Android-App-Einstellungen blockiert. Bitte schalte sie in deinen Handy-Einstellungen ein.
-                  </p>
-                  <p v-else>
-                    Erlaube KaufSync, dir Mitteilungen bei Änderungen in deinen Einkaufslisten anzuzeigen.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                class="ks-btn-pill-accent callout-btn"
-                :disabled="isPermissionLoading"
-                @click="enableNotifications"
-              >
-                <span v-if="isPermissionLoading" class="spinner-small"></span>
-                <span v-else-if="permissionStatus === 'denied'">Status prüfen</span>
-                <span v-else>Jetzt aktivieren</span>
-              </button>
-            </div>
-
-            <!-- TEST BUTTON BAR (Wenn erlaubt) -->
-            <div v-else class="test-notification-bar">
-              <span class="test-desc">Mitteilungen sind auf diesem Gerät aktiv.</span>
-              <button
-                type="button"
-                class="ks-btn-pill-secondary test-btn"
-                :disabled="isTestingNotification || !isOnline"
-                @click="sendTest"
-              >
-                <span v-if="isTestingNotification" class="spinner-small"></span>
-                <span v-else>🔔 Test senden</span>
-              </button>
-            </div>
-
-            <!-- EREIGNIS-OPTIONEN -->
-            <div class="notif-groups">
-              <!-- GRUPPE 1: LISTEN-AKTIVITÄTEN -->
-              <div class="notif-group">
-                <div class="notif-group-title">
-                  <span class="group-icon">🛒</span>
-                  <span>Listen-Aktivitäten</span>
-                </div>
-
-                <div class="notif-option-row">
-                  <div class="option-info">
-                    <span class="option-label">Neue Artikel hinzugefügt</span>
-                    <span class="option-hint">Wenn jemand Artikel zur Einkaufsliste hinzufügt</span>
-                  </div>
-                  <label class="ks-switch">
-                    <input type="checkbox" v-model="user.settings_push_new_items" @change="() => updateProfile(true)" />
-                    <span class="ks-switch-slider"></span>
-                  </label>
-                </div>
-
-                <div class="notif-option-row">
-                  <div class="option-info">
-                    <span class="option-label">Artikel als erledigt markiert</span>
-                    <span class="option-hint">Wenn jemand im Laden einen Artikel abhakt</span>
-                  </div>
-                  <label class="ks-switch">
-                    <input type="checkbox" v-model="user.settings_push_completed_items" @change="() => updateProfile(true)" />
-                    <span class="ks-switch-slider"></span>
-                  </label>
-                </div>
-
-                <div class="notif-option-row">
-                  <div class="option-info">
-                    <span class="option-label">Artikel gelöscht / Liste aufgeräumt</span>
-                    <span class="option-hint">Wenn erledigte Artikel entfernt werden</span>
-                  </div>
-                  <label class="ks-switch">
-                    <input type="checkbox" v-model="user.settings_push_cleared_items" @change="() => updateProfile(true)" />
-                    <span class="ks-switch-slider"></span>
-                  </label>
-                </div>
-              </div>
-
-              <!-- GRUPPE 2: EINKAUFS-AKTIONEN -->
-              <div class="notif-group">
-                <div class="notif-group-title">
-                  <span class="group-icon">🛍️</span>
-                  <span>Einkaufs-Aktionen</span>
-                </div>
-
-                <div class="notif-option-row">
-                  <div class="option-info">
-                    <span class="option-label">„Ich gehe einkaufen!“</span>
-                    <span class="option-hint">Kündigt den Einkauf an („Braucht noch wer was?“)</span>
-                  </div>
-                  <label class="ks-switch">
-                    <input type="checkbox" v-model="user.settings_push_shopping_started" @change="() => updateProfile(true)" />
-                    <span class="ks-switch-slider"></span>
-                  </label>
-                </div>
-
-                <div class="notif-option-row">
-                  <div class="option-info">
-                    <span class="option-label">Einkauf abgeschlossen</span>
-                    <span class="option-hint">Meldung, wenn der Einkauf beendet wurde</span>
-                  </div>
-                  <label class="ks-switch">
-                    <input type="checkbox" v-model="user.settings_push_shopping_done" @change="() => updateProfile(true)" />
-                    <span class="ks-switch-slider"></span>
-                  </label>
-                </div>
-              </div>
-
-              <!-- GRUPPE 3: MITGLIEDER -->
-              <div class="notif-group">
-                <div class="notif-group-title">
-                  <span class="group-icon">👥</span>
-                  <span>Mitglieder & Teilen</span>
-                </div>
-
-                <div class="notif-option-row">
-                  <div class="option-info">
-                    <span class="option-label">Beitrittsanfragen & neue Mitglieder</span>
-                    <span class="option-hint">Wenn jemand deiner Liste beitritt</span>
-                  </div>
-                  <label class="ks-switch">
-                    <input type="checkbox" v-model="user.settings_push_members" @change="() => updateProfile(true)" />
-                    <span class="ks-switch-slider"></span>
-                  </label>
-                </div>
-              </div>
-            </div>
-          </template>
         </section>
       </div>
 
-      <!-- TAB 3: SICHERHEIT -->
-      <div v-if="activeTab === 'security'" class="tab-content">
-        <section class="page-panel settings-card" style="margin-bottom: 20px;">
-          <div class="card-head">
-            <h3>Passwort ändern</h3>
-            <p class="settings-subtext">Wähle ein sicheres Passwort mit mindestens 6 Zeichen.</p>
+      <!-- TAB 3: SICHERHEIT (Concept A Grouped Nordic Settings) -->
+      <div v-if="activeTab === 'security'" class="tab-content profile-groups-stack">
+        <!-- PASSWORT ÄNDERN -->
+        <section class="profile-group">
+          <div class="profile-group-label">PASSWORT ÄNDERN</div>
+          <div class="profile-group-card profile-group-padded">
+            <div class="ks-field" style="margin-bottom: 14px;">
+              <input type="password" v-model="passwordData.oldPassword" placeholder=" " :disabled="!isOnline" />
+              <label>Aktuelles Passwort</label>
+            </div>
+            <div class="ks-field" style="margin-bottom: 14px;">
+              <input type="password" v-model="passwordData.newPassword" placeholder=" " :disabled="!isOnline" />
+              <label>Neues Passwort</label>
+            </div>
+            <div class="ks-field" style="margin-bottom: 16px;">
+              <input type="password" v-model="passwordData.confirmPassword" placeholder=" " :disabled="!isOnline" />
+              <label>Passwort bestätigen</label>
+            </div>
+            <button
+              @click="changePassword"
+              :disabled="!isOnline || isLoading"
+              class="ks-btn-pill-primary full-width"
+            >
+              Passwort ändern
+            </button>
           </div>
-
-          <div v-if="!isOnline" class="ks-offline-notice">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
-              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
-            </svg>
-            <span>Du bist offline. Passwortänderungen erfordern eine aktive Internetverbindung.</span>
-          </div>
-
-          <div class="ks-field" style="margin-bottom: 20px;">
-            <input type="password" v-model="passwordData.oldPassword" placeholder=" " :disabled="!isOnline" />
-            <label>Aktuelles Passwort</label>
-          </div>
-
-          <div class="ks-field" style="margin-bottom: 20px;">
-            <input type="password" v-model="passwordData.newPassword" placeholder=" " :disabled="!isOnline" />
-            <label>Neues Passwort</label>
-          </div>
-
-          <div class="ks-field" style="margin-bottom: 24px;">
-            <input type="password" v-model="passwordData.confirmPassword" placeholder=" " :disabled="!isOnline" />
-            <label>Passwort bestätigen</label>
-          </div>
-
-          <button
-            @click="changePassword"
-            :disabled="!isOnline || isLoading"
-            class="ks-btn-pill-primary full-width"
-          >
-            Passwort ändern
-          </button>
         </section>
 
-        <!-- ADMIN BEREICH IM SICHERHEITS-TAB ALS ZUSÄTZLICHER EINSTIEG -->
-        <section v-if="user.is_admin" class="page-panel settings-card" style="margin-bottom: 20px;">
-          <div class="card-head">
-            <h3>Administrator Dashboard</h3>
-            <p class="settings-subtext">Benutzerverwaltung, Freischaltungen und Systemeinstellungen.</p>
+        <!-- ADMINISTRATION (Admin-only) -->
+        <section v-if="user.is_admin" class="profile-group">
+          <div class="profile-group-label">ADMINISTRATION</div>
+          <div class="profile-group-card">
+            <button type="button" class="profile-nav-row" @click="router.push('/admin')">
+              <div class="profile-row-leading">
+                <span class="profile-row-icon" style="color: #38bdf8;">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/></svg>
+                </span>
+                <div class="profile-row-text">
+                  <span class="profile-row-title">Zum Admin Dashboard</span>
+                  <span class="profile-row-sub">Benutzerverwaltung &amp; Freischaltungen</span>
+                </div>
+              </div>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="#64748b"><path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z"/></svg>
+            </button>
           </div>
-          <button
-            @click="router.push('/admin')"
-            class="ks-btn-pill-accent full-width"
-          >
-            ⚡ Zum Admin Dashboard
-          </button>
         </section>
 
-        <section class="page-panel settings-card" style="margin-bottom: 20px;">
-          <div class="card-head">
-            <h3>Sitzung beenden</h3>
-            <p class="settings-subtext">Du wirst von deinem aktuellen Konto auf diesem Gerät abgemeldet.</p>
+        <!-- SITZUNG -->
+        <section class="profile-group">
+          <div class="profile-group-label">SITZUNG</div>
+          <div class="profile-group-card">
+            <button type="button" class="profile-nav-row" @click="logout">
+              <div class="profile-row-leading">
+                <span class="profile-row-icon" style="color: #cbd5e1;">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M5 21q-.825 0-1.412-.587Q3 19.825 3 19V5q0-.825.588-1.412Q4.175 3 5 3h7v2H5v14h7v2Zm11-4-1.375-1.45 2.55-2.55H9v-2h8.175l-2.55-2.55L16 7l5 5Z"/></svg>
+                </span>
+                <div class="profile-row-text">
+                  <span class="profile-row-title">Abmelden</span>
+                  <span class="profile-row-sub">Sitzung auf diesem Gerät beenden</span>
+                </div>
+              </div>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="#64748b"><path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z"/></svg>
+            </button>
           </div>
-
-          <button
-            @click="logout"
-            class="ks-btn-pill-secondary full-width"
-          >
-            Abmelden
-          </button>
         </section>
 
-        <!-- DANGER ZONE: KONTO LÖSCHEN -->
-        <section class="page-panel settings-card settings-card--danger" style="border-color: rgba(239, 68, 68, 0.35);">
-          <div class="card-head">
-            <h3 style="color: var(--ks-error, #ef4444);">Konto dauerhaft löschen</h3>
-            <p class="settings-subtext">Dein Benutzerkonto, deine persönlichen Listen und Profildaten werden unwiderruflich gelöscht.</p>
+        <!-- GEFAHRENZONE -->
+        <section class="profile-group">
+          <div class="profile-group-label" style="color: #f87171;">GEFAHRENZONE</div>
+          <div class="profile-group-card" style="border-color: rgba(239, 68, 68, 0.3);">
+            <button type="button" class="profile-nav-row" :disabled="!isOnline" @click="openDeleteAccountModal">
+              <div class="profile-row-leading">
+                <span class="profile-row-icon" style="color: #ef4444; background: rgba(239, 68, 68, 0.14);">
+                  <UiIcon name="ui-loeschen" :size="18" color="#ef4444" />
+                </span>
+                <div class="profile-row-text">
+                  <span class="profile-row-title" style="color: #f87171;">Konto dauerhaft löschen</span>
+                  <span class="profile-row-sub">Alle persönlichen Daten unwiderruflich entfernen</span>
+                </div>
+              </div>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="#f87171"><path d="M8.59 16.59L13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z"/></svg>
+            </button>
           </div>
-
-          <div v-if="!isOnline" class="ks-offline-notice">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
-              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
-            </svg>
-            <span>Du bist offline. Das Löschen deines Kontos erfordert eine aktive Internetverbindung.</span>
-          </div>
-
-          <button
-            @click="openDeleteAccountModal"
-            :disabled="!isOnline"
-            class="ks-btn-pill-danger full-width"
-            style="background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.4);"
-          >
-            Konto dauerhaft löschen
-          </button>
         </section>
       </div>
     </div>
@@ -2637,6 +2629,27 @@ onMounted(async () => {
   font-size: 11px;
   color: #64748b;
   flex-shrink: 0;
+}
+
+.profile-group-padded {
+  padding: 16px 14px;
+}
+
+.profile-inline-pill-btn {
+  padding: 6px 12px;
+  border-radius: 9999px;
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  background: rgba(56, 189, 248, 0.16);
+  color: #bae6fd;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.profile-inline-pill-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .inbox-notif-text {
