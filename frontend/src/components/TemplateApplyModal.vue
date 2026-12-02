@@ -206,8 +206,7 @@ const handleApply = async () => {
 .tmpl-apply-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(11, 15, 23, 0.65);
-  backdrop-filter: blur(4px);
+  background: rgba(7, 11, 20, 0.6);
   z-index: 140;
   display: flex;
   align-items: flex-end;

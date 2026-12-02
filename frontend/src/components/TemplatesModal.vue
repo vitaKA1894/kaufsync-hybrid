@@ -315,8 +315,7 @@ const formatPreview = (tmpl) => {
 .tmpl-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(11, 15, 23, 0.55);
-  backdrop-filter: blur(3px);
+  background: rgba(7, 11, 20, 0.56);
   z-index: 120;
   display: flex;
   align-items: flex-end;

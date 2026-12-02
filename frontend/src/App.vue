@@ -424,7 +424,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="app-shell bg-slate-900 shadow-2xl overflow-hidden relative">
+  <div class="app-shell bg-slate-900 shadow-2xl relative">
     <div class="app-shell__glow app-shell__glow--one"></div>
     <div class="app-shell__glow app-shell__glow--two"></div>
 

@@ -882,25 +882,29 @@ onMounted(async () => {
                       </div>
                     </div>
 
-                    <!-- Kompakt (Flat 3-Column 2-Row Grid WITHOUT Category Headers) -->
+                    <!-- Kompakt (Flat 3-Column Vertical Mini-Tiles WITHOUT Category Headers) -->
                     <div v-else-if="globalViewMode === 'compact'" key="compact" class="view-mini-compact">
                       <div
                         v-for="sample in [
-                          { n: 'Kartoffeln', cat: 'Obst & Gemüse', color: '#22c55e', q: '1×' },
-                          { n: 'Käse', cat: 'Kühlregal & Molkerei', color: '#f59e0b', q: '2×' },
-                          { n: 'Hackfleisch', cat: 'Fleisch & Fisch', color: '#ef4444', q: '1×' },
-                          { n: 'Milch', cat: 'Kühlregal & Molkerei', color: '#38bdf8', q: '2×' },
-                          { n: 'Kaffee', cat: 'Frühstück & Kaffee', color: '#ec4899', q: '1×' },
-                          { n: 'Mineralwasser', cat: 'Getränke', color: '#06b6d4', q: '1×' }
+                          { n: 'Kartoffeln', cat: 'Obst & Gemüse', color: '#22c55e', q: 1 },
+                          { n: 'Käse', cat: 'Kühlregal & Molkerei', color: '#f59e0b', q: 2 },
+                          { n: 'Hackfleisch', cat: 'Fleisch & Fisch', color: '#ef4444', q: 1 },
+                          { n: 'Milch', cat: 'Kühlregal & Molkerei', color: '#38bdf8', q: 2 },
+                          { n: 'Kaffee', cat: 'Frühstück & Kaffee', color: '#ec4899', q: 1 },
+                          { n: 'Mineralwasser', cat: 'Getränke', color: '#06b6d4', q: 1 }
                         ]"
                         :key="sample.n"
-                        class="view-mini-compact-cell"
+                        class="view-mini-tile view-mini-tile--mixed"
                         :style="{ '--mini-accent': sample.color }"
                       >
                         <span class="view-mini-compact-accent"></span>
-                        <CategoryIcon :name="sample.n" :category="sample.cat" :size="15" />
-                        <span class="view-mini-compact-name">{{ sample.n }}</span>
-                        <span class="view-mini-compact-plus" :style="{ backgroundColor: sample.color }">+</span>
+                        <CategoryIcon :name="sample.n" :category="sample.cat" :size="18" />
+                        <span class="view-mini-tile-name">{{ sample.n }}</span>
+                        <span class="view-mini-tile-pill">
+                          <span>−</span>
+                          <span class="view-mini-pill-qty">{{ sample.q }}</span>
+                          <span class="view-mini-pill-plus" :style="{ backgroundColor: sample.color }">+</span>
+                        </span>
                       </div>
                     </div>
 
@@ -2972,7 +2976,7 @@ onMounted(async () => {
 }
 
 .view-mini-preview-frame {
-  height: 112px;
+  height: 148px;
   border-radius: 13px;
   background: rgba(10, 15, 26, 0.9);
   border: 1px solid rgba(148, 163, 184, 0.14);
@@ -3063,23 +3067,19 @@ onMounted(async () => {
 .view-mini-compact {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 66px;
   gap: 6px;
   flex: 1;
   min-height: 0;
+  align-content: start;
 }
 
-.view-mini-compact-cell {
+.view-mini-tile--mixed {
   position: relative;
-  background: rgba(30, 41, 59, 0.72);
-  border: 1px solid color-mix(in srgb, var(--mini-accent, #38bdf8) 32%, rgba(148, 163, 184, 0.14));
-  border-radius: 9px;
-  padding: 6px 6px 5px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
   overflow: hidden;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--mini-accent, #38bdf8) 12%, rgba(30, 41, 59, 0.72)) 0%, rgba(30, 41, 59, 0.65) 55%);
+  border-color: color-mix(in srgb, var(--mini-accent, #38bdf8) 32%, rgba(148, 163, 184, 0.14));
+  padding: 6px 4px 4px;
 }
 
 .view-mini-compact-accent {
@@ -3089,31 +3089,6 @@ onMounted(async () => {
   right: 0;
   height: 2px;
   background: var(--mini-accent, #38bdf8);
-}
-
-.view-mini-compact-name {
-  font-size: 9.5px;
-  font-weight: 600;
-  color: #e2e8f0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  flex: 1;
-  min-width: 0;
-}
-
-.view-mini-compact-plus {
-  width: 12px;
-  height: 12px;
-  border-radius: 999px;
-  color: #0f172a;
-  font-size: 9px;
-  font-weight: 800;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-  flex-shrink: 0;
 }
 
 .view-mini-rows {

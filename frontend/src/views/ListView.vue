@@ -5005,9 +5005,7 @@ onUnmounted(() => {
 .context-menu-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(2, 6, 23, 0.58);
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
+  background: rgba(2, 6, 23, 0.54);
   z-index: 96;
 }
 

@@ -250,8 +250,7 @@ const resetInlinePrice = async (row) => {
 .cb-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(11, 15, 23, 0.62);
-  backdrop-filter: blur(4px);
+  background: rgba(7, 11, 20, 0.56);
   z-index: 125;
   display: flex;
   align-items: flex-end;

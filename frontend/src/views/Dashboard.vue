@@ -1791,9 +1791,7 @@ onUnmounted(() => {
 .floating-context-scrim {
   position: fixed;
   inset: 0;
-  background: rgba(6, 10, 19, 0.62);
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
+  background: rgba(6, 10, 19, 0.56);
   z-index: 60;
 }
 

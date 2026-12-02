@@ -1047,8 +1047,7 @@ const getHostname = (link) => {
 .recipe-modal-backdrop {
   position: fixed;
   inset: 0;
-  background-color: rgba(0, 0, 0, 0.7);
-  backdrop-filter: blur(4px);
+  background-color: rgba(6, 10, 19, 0.65);
   z-index: 1000;
   display: flex;
   align-items: flex-end;

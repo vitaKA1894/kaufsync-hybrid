@@ -240,8 +240,7 @@ const handleSave = async () => {
 .tmpl-editor-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(11, 15, 23, 0.72);
-  backdrop-filter: blur(5px);
+  background: rgba(7, 11, 20, 0.65);
   z-index: 150;
   display: flex;
   align-items: flex-end;

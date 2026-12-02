@@ -171,34 +171,22 @@ const showInlineCustomNoteInput = ref(false);
 const inlineNoteInputRef = ref(null);
 const lastRestockSuggestionKey = ref(null);
 const keyboardBottomInset = ref(0);
-const rapidViewportMaxHeight = ref('');
 
 const syncVisualViewport = () => {
   if (typeof window === 'undefined') return;
   const vv = window.visualViewport;
   if (vv && vv.height > 0) {
-    const bottomInset = Math.max(0, window.innerHeight - (vv.height + vv.offsetTop));
-    keyboardBottomInset.value = bottomInset;
-    rapidViewportMaxHeight.value = `${Math.max(240, Math.floor(vv.height * 0.92))}px`;
+    // Only compensate when layout viewport (window.innerHeight) did NOT already resize
+    // for the soft keyboard (e.g., iOS Safari). Android WebView resizes window.innerHeight.
+    const diff = Math.max(0, window.innerHeight - (vv.height + vv.offsetTop));
+    keyboardBottomInset.value = diff > 100 ? diff : 0;
   } else {
     keyboardBottomInset.value = 0;
-    rapidViewportMaxHeight.value = '';
   }
 };
 
-const rapidSheetStyle = computed(() => {
-  const style = {};
-  if (rapidViewportMaxHeight.value) {
-    style.maxHeight = rapidViewportMaxHeight.value;
-  }
-  return style;
-});
-
 const combinedModalStyle = computed(() => {
-  if (isLongPressEditMode.value) {
-    return [sheetStyle.value, rapidSheetStyle.value];
-  }
-  return [sheetStyle.value, rapidSheetStyle.value];
+  return sheetStyle.value;
 });
 
 const scrollElementIntoView = (evt) => {
@@ -2539,9 +2527,7 @@ watch(() => props.editItem, (newVal) => {
 .modal-backdrop {
   position: fixed;
   top: 0; left: 0; width: 100%; height: 100%;
-  background: rgba(11, 15, 23, 0.45);
-  backdrop-filter: blur(1.5px);
-  -webkit-backdrop-filter: blur(1.5px);
+  background: rgba(7, 11, 20, 0.52);
   z-index: 100;
   display: flex;
   align-items: flex-end;
@@ -2549,10 +2535,10 @@ watch(() => props.editItem, (newVal) => {
 }
 
 .modal-content {
-  background: rgba(15, 23, 42, 0.94);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(15, 23, 42, 0.74);
+  backdrop-filter: blur(24px) saturate(165%);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-bottom: none;
   width: 100%;
   max-width: var(--ks-page-width);
@@ -3666,8 +3652,14 @@ watch(() => props.editItem, (newVal) => {
 
 /* CONTINUOUS RAPID ADD-ITEM STYLES */
 .modal-content.is-rapid-add {
-  max-height: 78vh;
+  height: min(470px, calc(100dvh - max(60px, env(safe-area-inset-top)) - 12px));
+  max-height: calc(100dvh - max(60px, env(safe-area-inset-top)) - 12px);
   padding: 12px 14px max(12px, env(safe-area-inset-bottom));
+}
+
+.add-search-header,
+.streamlined-footer {
+  flex-shrink: 0;
 }
 
 .rapid-add-shell {

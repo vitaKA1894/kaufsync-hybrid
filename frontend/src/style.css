@@ -796,18 +796,29 @@ body::-webkit-scrollbar {
   background: linear-gradient(180deg, rgba(10, 15, 26, 0.42) 0%, rgba(10, 15, 26, 0.16) 55%, rgba(10, 15, 26, 0) 100%) !important;
 }
 
-:root[data-design-style="glass"] .ks-sheet {
-  background: var(--ks-glass-surface-strong) !important;
-  backdrop-filter: blur(22px) saturate(155%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(155%) !important;
+:root[data-design-style="glass"] .ks-sheet,
+:root[data-design-style="glass"] .modal-backdrop > .modal-content,
+:root[data-design-style="glass"] .cb-sheet,
+:root[data-design-style="glass"] .learned-sheet,
+:root[data-design-style="glass"] .recipe-modal-sheet,
+:root[data-design-style="glass"] .tmpl-apply-sheet,
+:root[data-design-style="glass"] .tmpl-editor-card,
+:root[data-design-style="glass"] .tmpl-sheet {
+  background: rgba(15, 23, 42, 0.74) !important;
+  backdrop-filter: blur(24px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(165%) !important;
   border-color: var(--ks-glass-rim) !important;
   box-shadow: var(--ks-glass-specular), 0 -12px 40px rgba(0, 0, 0, 0.65) !important;
 }
 
-:root[data-design-style="glass"] .ks-dialog {
-  background: var(--ks-glass-surface-strong) !important;
-  backdrop-filter: blur(22px) saturate(155%) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(155%) !important;
+:root[data-design-style="glass"] .ks-dialog,
+:root[data-design-style="glass"] .confirm-modal,
+:root[data-design-style="glass"] .ks-confirm-modal,
+:root[data-design-style="glass"] .ks-loyalty-modal-container,
+:root[data-design-style="glass"] .ks-modal-card {
+  background: rgba(15, 23, 42, 0.76) !important;
+  backdrop-filter: blur(24px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(165%) !important;
   border-color: var(--ks-glass-rim) !important;
   box-shadow: var(--ks-glass-specular), 0 18px 50px rgba(0, 0, 0, 0.65) !important;
 }
@@ -871,10 +882,24 @@ body::-webkit-scrollbar {
 }
 
 :root[data-design-style="classic"] .ks-sheet,
+:root[data-design-style="classic"] .modal-backdrop > .modal-content,
+:root[data-design-style="classic"] .cb-sheet,
+:root[data-design-style="classic"] .learned-sheet,
+:root[data-design-style="classic"] .recipe-modal-sheet,
+:root[data-design-style="classic"] .tmpl-apply-sheet,
+:root[data-design-style="classic"] .tmpl-editor-card,
+:root[data-design-style="classic"] .tmpl-sheet,
 :root[data-design-style="classic"] .ks-dialog,
+:root[data-design-style="classic"] .confirm-modal,
+:root[data-design-style="classic"] .ks-confirm-modal,
+:root[data-design-style="classic"] .ks-loyalty-modal-container,
+:root[data-design-style="classic"] .ks-modal-card,
 :root[data-design-style="classic"] .floating-context-menu,
 :root[data-design-style="classic"] .market-floating-menu,
 :root[data-design-style="classic"] .bottom-action-bar,
+:root[data-design-style="classic"] .ks-fab-recipe,
+:root[data-design-style="classic"] .barcode-trigger-btn,
+:root[data-design-style="classic"] .loyalty-trigger-btn,
 :root[data-design-style="classic"] .ks-bottom-pill-toast,
 :root[data-design-style="classic"] .ks-global-toast {
   background: #0f172a !important;

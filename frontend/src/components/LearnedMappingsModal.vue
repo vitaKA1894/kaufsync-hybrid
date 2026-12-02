@@ -181,9 +181,7 @@ const handleResetAll = async () => {
 .learned-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(11, 15, 23, 0.55);
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
+  background: rgba(7, 11, 20, 0.56);
   z-index: 140;
   display: flex;
   align-items: flex-end;
