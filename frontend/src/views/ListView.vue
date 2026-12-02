@@ -14,7 +14,13 @@ import TemplatesModal from '../components/TemplatesModal.vue';
 import Sortable from 'sortablejs';
 import QrcodeVue from 'qrcode.vue';
 import LoyaltyCardModal from '../components/LoyaltyCardModal.vue';
-import { getCardForList, getCachedCardForListSync, syncCardForList } from '../services/loyaltyCardService';
+import {
+  getCardForList,
+  getCachedCardForListSync,
+  syncCardForList,
+  getLinkedPaybackCardForListSync,
+  syncPaybackState
+} from '../services/loyaltyCardService';
 import { reorderCategories } from '../utils/categoryOrder';
 import {
   CATEGORIES,
@@ -46,7 +52,8 @@ import {
   queueMutation,
   processSyncQueue,
   triggerSync,
-  transferItemsOfflineFirst
+  transferItemsOfflineFirst,
+  hasPendingMutationForItem
 } from '../services/syncService';
 import {
   isItemOpenOnly,
@@ -244,6 +251,8 @@ const isUserKeepAwakeSettingEnabled = () => {
 
 // Bonuskarte für die aktuell geöffnete Liste (sofortige 0-ms Initialisierung für Frame 1)
 const currentListLoyaltyCard = ref(getCachedCardForListSync(listId));
+const linkedPaybackCard = computed(() => getLinkedPaybackCardForListSync(listId));
+const hasAnyWalletCard = computed(() => Boolean(currentListLoyaltyCard.value?.code_value || linkedPaybackCard.value?.code_value));
 const showLoyaltyModal = ref(false);
 const openLoyaltyCardModal = () => {
   showLoyaltyModal.value = true;
@@ -868,6 +877,7 @@ const loadItems = async () => {
       syncCardForList(listId, token).then((syncedCard) => {
         currentListLoyaltyCard.value = syncedCard;
       }).catch(() => {});
+      syncPaybackState(token);
     }
     const response = await fetch(apiUrl('/api/lists'), {
       headers: { 'Authorization': `Bearer ${token}` }
@@ -931,6 +941,9 @@ const setupWebSocket = () => {
         const incomingItem = data.payload.item;
         const index = items.value.findIndex(i => i.id === incomingItem.id);
         if (index !== -1) {
+          if (hasPendingMutationForItem(incomingItem.id)) {
+            return;
+          }
           // Re-assign the entire object to trigger reactivity reliably
           items.value[index] = { ...items.value[index], ...incomingItem };
 
@@ -2859,7 +2872,7 @@ onUnmounted(() => {
           </div>
         </transition>
 
-        <div class="bottom-action-buttons-cluster" :class="{ 'has-loyalty-card': Boolean(currentListLoyaltyCard) }">
+        <div class="bottom-action-buttons-cluster" :class="{ 'has-loyalty-card': hasAnyWalletCard }">
             <button class="add-trigger-btn add-item-main-btn" @click="openAddModal" aria-label="Artikel hinzufügen">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 19v-6H5v-2h6V5h2v6h6v2h-6v6Z"/></svg>
                 <span class="btn-main-label">Artikel</span>
@@ -2871,7 +2884,7 @@ onUnmounted(() => {
                 <span class="btn-compact-label">Barcode</span>
             </button>
             <button
-              v-if="currentListLoyaltyCard"
+              v-if="hasAnyWalletCard"
               class="add-trigger-btn loyalty-trigger-btn"
               @click="openLoyaltyCardModal"
               aria-label="Bonuskarte öffnen"
@@ -3080,6 +3093,7 @@ onUnmounted(() => {
     <LoyaltyCardModal
       :is-open="showLoyaltyModal"
       :card="currentListLoyaltyCard"
+      :payback-card="linkedPaybackCard"
       :list-name="currentList?.name"
       @close="showLoyaltyModal = false"
     />

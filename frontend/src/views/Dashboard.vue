@@ -33,7 +33,8 @@ import { syncSnapshotToNativeWidget } from '../services/widgetBridgeService';
 import { clearListNoteHistory } from '../utils/articleNoteHistory';
 import { clearListConsumptionData } from '../services/consumptionService';
 import { countActiveItems } from '../utils/itemTransfer';
-import { getAllCards } from '../services/loyaltyCardService';
+import { getAllCards, isListPaybackLinked, syncPaybackState } from '../services/loyaltyCardService';
+import { getStoreMonogramMeta } from '../utils/storeMonogram';
 import { CATEGORIES, DEFAULT_CATEGORY_ORDER, normalizeCategory } from '../utils/categories';
 import { reorderCategories } from '../utils/categoryOrder';
 import { computeFloatingMenuPosition } from '../utils/itemModalHelpers';
@@ -866,47 +867,8 @@ const sortedShoppingLists = computed(() => {
   });
 });
 
-const getBannerUrl = (name) => {
-  if (!name) return '/banners/Generic_Banner.webp';
-  const nameLower = name.toLowerCase();
-  if (nameLower.includes('aldi')) return '/banners/ALDI_Banner.webp';
-  if (nameLower.includes('dm')) return '/banners/DM_Banner.webp';
-  if (nameLower.includes('edeka')) return '/banners/Edeka_Banner.webp';
-  if (nameLower.includes('kaufland')) return '/banners/Kaufland_Banner.webp';
-  if (nameLower.includes('lidl')) return '/banners/LIDL_Banner.webp';
-  if (nameLower.includes('metro')) return '/banners/Metro_Banner.webp';
-  if (nameLower.includes('mueller') || nameLower.includes('müller')) return '/banners/Mueller_Banner.webp';
-  if (nameLower.includes('netto')) return '/banners/Netto_Banner.webp';
-  if (nameLower.includes('penny')) return '/banners/Penny_Banner.webp';
-  if (nameLower.includes('rewe')) return '/banners/Rewe_Banner.webp';
-  if (nameLower.includes('rossmann')) return '/banners/Rossmann_Banner.webp';
-  if (nameLower.includes('selgros')) return '/banners/Selgros_Banner.webp';
-
-  // Format normally for generic matching attempts (capitalize first letter if needed, but let fallback handle the rest)
-  const formatted = name.charAt(0).toUpperCase() + name.slice(1);
-  return `/banners/${formatted}_Banner.webp`;
-};
-
-const getStoreIcon = (name) => {
-  if (!name) return null;
-  const nameLower = name.toLowerCase();
-  const matched = predefinedStores.find(s => nameLower.includes(s.name.toLowerCase()));
-  return matched ? matched.name : null;
-};
-
 const getActiveCount = (list) => {
   return countActiveItems(list);
-};
-
-const handleImageError = (event) => {
-  const currentSrc = event.target.src || '';
-  if (currentSrc.endsWith('.webp')) {
-    event.target.src = currentSrc.replace('.webp', '.jpeg');
-  } else if (!currentSrc.includes('Generic_Banner')) {
-    event.target.src = '/banners/Generic_Banner.webp';
-  } else {
-    event.target.src = '/banners/Generic_Banner.jpeg';
-  }
 };
 
 const loadUserProfile = async () => {
@@ -922,6 +884,7 @@ const loadUserProfile = async () => {
     } catch (e) {}
     window.dispatchEvent(new CustomEvent('ks-auth-changed'));
     refreshInbox();
+    syncPaybackState(token);
     setupWebSockets();
   } catch (error) {
     console.error(error);
@@ -1020,7 +983,7 @@ onUnmounted(() => {
     <div class="list-stack">
       <button 
         v-for="list in sortedShoppingLists" :key="list.id"
-        class="page-panel banner-card"
+        class="market-card-m"
         :class="{ 'is-context-elevated': marketContextMenu.open && marketContextMenu.list?.id === list.id }"
         @click="handleMarketCardClick(list)"
         @mousedown="startMarketPress(list, $event)"
@@ -1031,39 +994,50 @@ onUnmounted(() => {
         @touchmove="handleMarketPressMove($event)"
         @contextmenu.prevent="openOptions(list, $event)"
       >
-        <img :src="getBannerUrl(list.name)" class="banner-img" @error="handleImageError" alt="Banner Background" loading="lazy" decoding="async" />
-        <div class="banner-overlay"></div>
-        <div class="banner-content">
-          <div class="banner-leading">
-            <span class="banner-title">{{ list.name }}</span>
-            <div class="banner-left-bottom">
-              <div class="item-count-badge">
-                {{ getActiveCount(list) }} Artikel
+        <span
+          class="market-glow-bar"
+          :style="{
+            backgroundColor: getStoreMonogramMeta(list.name).accent,
+            boxShadow: `0 0 12px ${getStoreMonogramMeta(list.name).accent}99`
+          }"
+          aria-hidden="true"
+        ></span>
+
+        <StoreLogo :name="list.name" :size="44" />
+
+        <div class="market-card-main">
+          <div class="market-card-title-row">
+            <span class="market-card-title">{{ list.name }}</span>
+            <span v-if="isListPaybackLinked(list.id)" class="market-pb-pill" title="PAYBACK verknüpft">PB</span>
+          </div>
+          <div class="market-card-sub-row">
+            <span class="market-item-count">{{ getActiveCount(list) }} Artikel</span>
+            <div class="member-indicators" v-if="list.creator || (list.members && list.members.length > 0)">
+              <div class="member-avatar creator" v-if="list.creator" :title="list.creator.display_name">
+                {{ getInitial(list.creator.display_name) }}
               </div>
-              <span
-                v-if="(requestsByListId[list.id]?.length || 0) > 0"
-                class="banner-request-badge"
-                role="button"
-                tabindex="0"
-                @click.stop="openMarketShareSheet(list)"
-                @mousedown.stop
-                @touchstart.stop
-              >
-                <span class="banner-request-dot"></span>
-                <span>{{ requestsByListId[list.id].length }} {{ requestsByListId[list.id].length === 1 ? 'Anfrage' : 'Anfragen' }}</span>
-              </span>
-              <div class="member-indicators" v-if="list.creator || (list.members && list.members.length > 0)">
-                <div class="member-avatar creator" v-if="list.creator" :title="list.creator.display_name">
-                  {{ getInitial(list.creator.display_name) }}
-                </div>
-                <div class="member-avatar" v-for="member in list.members" :key="member.id" :title="member.display_name">
-                  {{ getInitial(member.display_name) }}
-                </div>
+              <div class="member-avatar" v-for="member in list.members" :key="member.id" :title="member.display_name">
+                {{ getInitial(member.display_name) }}
               </div>
             </div>
           </div>
-          <div class="options-trigger banner-options" @click.stop="openOptions(list, $event)">
-            <svg viewBox="0 0 24 24" style="width:24px;height:24px;fill:#ffffff;"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+        </div>
+
+        <div class="market-card-right">
+          <span
+            v-if="(requestsByListId[list.id]?.length || 0) > 0"
+            class="banner-request-badge"
+            role="button"
+            tabindex="0"
+            @click.stop="openMarketShareSheet(list)"
+            @mousedown.stop
+            @touchstart.stop
+          >
+            <span class="banner-request-dot"></span>
+            <span>{{ requestsByListId[list.id].length }} {{ requestsByListId[list.id].length === 1 ? 'Anfrage' : 'Anfragen' }}</span>
+          </span>
+          <div class="options-trigger market-options-btn" @click.stop="openOptions(list, $event)">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="#94a3b8"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
           </div>
         </div>
       </button>
@@ -1439,83 +1413,113 @@ onUnmounted(() => {
 }
 .list-card:hover { filter: brightness(1.1); }
 
-.banner-card {
+/* Size M (88 px) Trademark-Free Market Cards: Glow Bar + Monogram */
+.market-card-m {
   position: relative;
-  overflow: hidden;
-  border-radius: 16px;
-  cursor: pointer;
-  text-align: left;
-  border: none;
-  background: transparent;
-  padding: 0;
-  min-height: 120px;
-  margin: 0 -8px; /* Slightly wider */
-  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
   display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 88px;
+  width: 100%;
+  padding: 14px 12px 14px 16px;
+  border-radius: 18px;
+  background: rgba(20, 27, 41, 0.94);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+  transition: transform 0.12s ease, border-color 0.15s ease;
 }
 
-.banner-card.is-context-elevated {
+.market-card-m:active {
+  transform: scale(0.99);
+}
+
+.market-card-m.is-context-elevated {
   position: relative;
   z-index: 65;
   transform: scale(1.015);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
 }
-.banner-card:hover .banner-img { transform: scale(1.05); }
 
-.banner-img {
+.market-glow-bar {
   position: absolute;
-  top: 0;
   left: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 0.3s ease;
-  z-index: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 4px;
+  border-radius: 0 4px 4px 0;
 }
 
-.banner-overlay {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(to right, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.4) 50%, rgba(0,0,0,0.1) 100%);
-  z-index: 1;
-}
-
-.banner-content {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  justify-content: space-between;
-  align-items: stretch;
-  width: 100%;
-  padding: 16px;
-}
-
-.banner-leading {
+.market-card-main {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  gap: 6px;
 }
 
-.banner-title {
-  color: #ffffff;
-  font-size: 22px;
+.market-card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.market-card-title {
+  font-size: 16px;
   font-weight: 700;
-  text-shadow: 0 2px 4px rgba(0,0,0,0.5);
-  margin-bottom: 12px;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.banner-left-bottom {
+.market-pb-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(0, 85, 165, 0.28);
+  border: 1px solid rgba(59, 130, 246, 0.45);
+  color: #93c5fd;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  flex-shrink: 0;
+}
+
+.market-card-sub-row {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 8px;
-  min-height: 52px;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.market-item-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: #94a3b8;
+}
+
+.market-card-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.market-options-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .item-count-badge {

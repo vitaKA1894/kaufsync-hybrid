@@ -1,8 +1,9 @@
 <script setup>
-import { ref, watch, onMounted, onBeforeUnmount } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { Capacitor } from '@capacitor/core';
 import { ScreenBrightness } from '@capacitor-community/screen-brightness';
 import BarcodeRenderer from './BarcodeRenderer.vue';
+import { getStoreMonogramMeta } from '../utils/storeMonogram.js';
 
 const props = defineProps({
   isOpen: {
@@ -10,6 +11,10 @@ const props = defineProps({
     default: false
   },
   card: {
+    type: Object,
+    default: null
+  },
+  paybackCard: {
     type: Object,
     default: null
   },
@@ -22,14 +27,123 @@ const props = defineProps({
 const emit = defineEmits(['close']);
 let previousBrightness = null;
 
+const activeSlideIndex = ref(0);
+const dragOffsetX = ref(0);
+const isDraggingHorizontal = ref(false);
+
+const slides = computed(() => {
+  const list = [];
+  if (props.card?.code_value) {
+    const meta = getStoreMonogramMeta(props.listName);
+    list.push({
+      id: 'market',
+      label: `${props.listName || 'Markt'} Karte`,
+      tag: 'Bonuskarte',
+      title: props.listName || 'Einkaufsliste',
+      accent: meta.accent,
+      card: props.card
+    });
+  }
+  if (props.paybackCard?.code_value) {
+    list.push({
+      id: 'payback',
+      label: 'PAYBACK',
+      tag: 'PAYBACK',
+      title: 'PAYBACK-Karte',
+      accent: '#0055a5',
+      card: props.paybackCard
+    });
+  }
+  return list;
+});
+
+const isDualMode = computed(() => slides.value.length > 1);
+const activeSlide = computed(() => slides.value[activeSlideIndex.value] || slides.value[0] || null);
+
+const selectSlide = (idx) => {
+  if (idx >= 0 && idx < slides.value.length) {
+    activeSlideIndex.value = idx;
+    dragOffsetX.value = 0;
+  }
+};
+
+// Strict Axis-Locked Horizontal Swipe for Dual-Card Deck
+let swipeStartX = 0;
+let swipeStartY = 0;
+let swipeStartTime = 0;
+let swipeAxis = null; // null | 'x' | 'y'
+
+const onDeckTouchStart = (e) => {
+  if (!isDualMode.value) return;
+  const t = e.touches?.[0];
+  if (!t) return;
+  swipeStartX = t.clientX;
+  swipeStartY = t.clientY;
+  swipeStartTime = Date.now();
+  swipeAxis = null;
+  isDraggingHorizontal.value = true;
+};
+
+const onDeckTouchMove = (e) => {
+  if (!isDualMode.value || !isDraggingHorizontal.value) return;
+  const t = e.touches?.[0];
+  if (!t) return;
+  const dx = t.clientX - swipeStartX;
+  const dy = t.clientY - swipeStartY;
+
+  if (swipeAxis === null) {
+    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+    swipeAxis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+  }
+
+  if (swipeAxis === 'x') {
+    e.preventDefault();
+    e.stopPropagation();
+    // Clamp resistance at edges
+    if ((activeSlideIndex.value === 0 && dx > 0) || (activeSlideIndex.value === slides.value.length - 1 && dx < 0)) {
+      dragOffsetX.value = dx * 0.25;
+    } else {
+      dragOffsetX.value = dx;
+    }
+  } else {
+    dragOffsetX.value = 0;
+  }
+};
+
+const onDeckTouchEnd = (e) => {
+  if (!isDualMode.value || !isDraggingHorizontal.value) return;
+  isDraggingHorizontal.value = false;
+  if (swipeAxis === 'x') {
+    const dx = dragOffsetX.value;
+    const elapsed = Math.max(1, Date.now() - swipeStartTime);
+    const velocity = Math.abs(dx) / elapsed;
+    const shouldSwitch = Math.abs(dx) >= 48 || (velocity > 0.35 && Math.abs(dx) >= 24);
+    if (shouldSwitch) {
+      if (dx < 0 && activeSlideIndex.value < slides.value.length - 1) {
+        activeSlideIndex.value++;
+      } else if (dx > 0 && activeSlideIndex.value > 0) {
+        activeSlideIndex.value--;
+      }
+    }
+  }
+  dragOffsetX.value = 0;
+  swipeAxis = null;
+};
+
+const deckTrackStyle = computed(() => {
+  const basePct = -(activeSlideIndex.value * 100);
+  return {
+    transform: `translate3d(calc(${basePct}% + ${dragOffsetX.value}px), 0, 0)`,
+    transition: isDraggingHorizontal.value && swipeAxis === 'x' ? 'none' : 'transform 0.26s cubic-bezier(0.22, 1, 0.36, 1)'
+  };
+});
+
 const formatCardCodeDisplay = (code) => {
   if (!code) return '';
   const s = String(code).trim();
-  // If 13 digits (EAN-13), group nicely: 1 234567 890123
   if (/^\d{13}$/.test(s)) {
     return `${s.slice(0, 1)} ${s.slice(1, 7)} ${s.slice(7)}`;
   }
-  // If 16 digits, 4x4
   if (/^\d{16}$/.test(s)) {
     return `${s.slice(0, 4)} ${s.slice(4, 8)} ${s.slice(8, 12)} ${s.slice(12)}`;
   }
@@ -66,6 +180,8 @@ const handleClose = () => {
 
 watch(() => props.isOpen, (newVal) => {
   if (newVal) {
+    activeSlideIndex.value = 0; // Always Market Card first
+    dragOffsetX.value = 0;
     applyMaxBrightness();
   } else {
     restoreBrightness();
@@ -74,6 +190,7 @@ watch(() => props.isOpen, (newVal) => {
 
 onMounted(() => {
   if (props.isOpen) {
+    activeSlideIndex.value = 0;
     applyMaxBrightness();
   }
 });
@@ -86,14 +203,16 @@ onBeforeUnmount(() => {
 <template>
   <teleport to="body">
     <transition name="ks-card-modal">
-      <div v-if="isOpen" class="ks-loyalty-modal-overlay" @click.self="handleClose">
-        <div class="ks-loyalty-modal-container">
-          
+      <div v-if="isOpen && activeSlide" class="ks-loyalty-modal-overlay" @click.self="handleClose">
+        <div
+          class="ks-loyalty-modal-container"
+          :style="{ '--wallet-accent': activeSlide.accent }"
+        >
           <!-- Header Bar -->
           <div class="ks-loyalty-modal-header">
             <div class="ks-loyalty-title-wrap">
-              <span class="ks-loyalty-tag">Bonuskarte</span>
-              <h2 class="ks-loyalty-title">{{ listName || 'Einkaufsliste' }}</h2>
+              <span class="ks-loyalty-tag" :style="{ color: activeSlide.accent }">{{ activeSlide.tag }}</span>
+              <h2 class="ks-loyalty-title">{{ activeSlide.title }}</h2>
             </div>
             <button type="button" class="ks-loyalty-close-btn" @click="handleClose" aria-label="Schließen">
               <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
@@ -102,26 +221,65 @@ onBeforeUnmount(() => {
             </button>
           </div>
 
-          <!-- Pure White High-Contrast Scan Surface -->
-          <div class="ks-loyalty-scan-surface">
-            <div class="ks-loyalty-quiet-zone">
-              
-              <!-- Vector Offline Code Renderer (Aztec, QR, Barcode, etc.) -->
-              <div v-if="card?.code_value" class="ks-code-render-wrap">
-                <BarcodeRenderer
-                  :code="card.code_value"
-                  :format="card.code_format"
-                  :compact="false"
-                />
-              </div>
-
-              <!-- Legible Card Number below code -->
-              <div class="ks-card-number-display">
-                <span class="ks-card-number-label">Kartennummer:</span>
-                <span class="ks-card-number-value">{{ formatCardCodeDisplay(card?.code_value) }}</span>
-              </div>
-
+          <!-- Dual-Card Tab Switcher (Style A) -->
+          <div v-if="isDualMode" class="wallet-tabs-wrap">
+            <div class="wallet-tabs" role="tablist">
+              <button
+                v-for="(slide, idx) in slides"
+                :key="slide.id"
+                type="button"
+                role="tab"
+                class="wallet-tab-btn"
+                :class="{ active: activeSlideIndex === idx }"
+                :style="activeSlideIndex === idx ? { borderColor: slide.accent, backgroundColor: `${slide.accent}29`, color: '#ffffff' } : {}"
+                @click="selectSlide(idx)"
+              >
+                {{ slide.label }}
+              </button>
             </div>
+          </div>
+
+          <!-- Swipeable Deck (Axis-Locked Horizontal) -->
+          <div
+            class="wallet-deck-viewport"
+            @touchstart="onDeckTouchStart"
+            @touchmove="onDeckTouchMove"
+            @touchend="onDeckTouchEnd"
+          >
+            <div class="wallet-deck-track" :style="deckTrackStyle">
+              <div
+                v-for="slide in slides"
+                :key="slide.id"
+                class="wallet-slide"
+              >
+                <div class="ks-loyalty-scan-surface">
+                  <div class="ks-loyalty-quiet-zone">
+                    <div class="ks-code-render-wrap">
+                      <BarcodeRenderer
+                        :code="slide.card.code_value"
+                        :format="slide.card.code_format"
+                        :compact="false"
+                      />
+                    </div>
+                    <div class="ks-card-number-display">
+                      <span class="ks-card-number-label">Kartennummer:</span>
+                      <span class="ks-card-number-value">{{ formatCardCodeDisplay(slide.card.code_value) }}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pagination Dots (Dual-Card Mode only) -->
+          <div v-if="isDualMode" class="wallet-dots-row" aria-hidden="true">
+            <span
+              v-for="(slide, idx) in slides"
+              :key="'dot-' + slide.id"
+              class="wallet-dot"
+              :class="{ active: activeSlideIndex === idx }"
+              :style="activeSlideIndex === idx ? { backgroundColor: slide.accent } : {}"
+            ></span>
           </div>
 
           <!-- Bottom Advice & Dismiss Button -->
@@ -130,13 +288,12 @@ onBeforeUnmount(() => {
               <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
                 <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
               </svg>
-              <span>Halte das Display an den Kassenscanner.</span>
+              <span>{{ isDualMode ? 'Wischen oder tippen zum Wechseln · Display an Scanner halten' : 'Halte das Display an den Kassenscanner.' }}</span>
             </p>
             <button class="ks-btn-pill-primary full-width" @click="handleClose">
               Schließen
             </button>
           </div>
-
         </div>
       </div>
     </transition>
@@ -154,22 +311,20 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  animation: fadeIn 0.2s ease-out;
 }
 
 .ks-loyalty-modal-container {
   width: 100%;
   max-width: 440px;
   background: #0f172a;
-  border: 1px solid rgba(245, 158, 11, 0.4);
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.8), 0 0 25px rgba(245, 158, 11, 0.2);
+  border: 1px solid color-mix(in srgb, var(--wallet-accent, #38bdf8) 45%, transparent);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.82);
   border-radius: 24px;
   overflow: hidden;
-  animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .ks-loyalty-modal-header {
-  padding: 20px 20px 14px;
+  padding: 18px 18px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -179,6 +334,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
 
 .ks-loyalty-tag {
@@ -186,7 +342,6 @@ onBeforeUnmount(() => {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: #f59e0b;
 }
 
 .ks-loyalty-title {
@@ -194,83 +349,137 @@ onBeforeUnmount(() => {
   font-size: 19px;
   font-weight: 700;
   color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ks-loyalty-close-btn {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.12);
   color: #e2e8f0;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
 }
 
-/* Pure White High-Contrast Scan Surface */
+.wallet-tabs-wrap {
+  padding: 0 18px 12px;
+}
+
+.wallet-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  padding: 4px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.wallet-tab-btn {
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: all 0.16s ease;
+}
+
+.wallet-deck-viewport {
+  overflow: hidden;
+  width: 100%;
+  touch-action: pan-x;
+}
+
+.wallet-deck-track {
+  display: flex;
+  width: 100%;
+}
+
+.wallet-slide {
+  flex: 0 0 100%;
+  width: 100%;
+  padding: 0 18px;
+  box-sizing: border-box;
+}
+
 .ks-loyalty-scan-surface {
   background: #ffffff;
-  padding: 24px 16px;
-  margin: 16px;
   border-radius: 18px;
+  padding: 18px 14px;
   display: flex;
   justify-content: center;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+  align-items: center;
 }
 
 .ks-loyalty-quiet-zone {
+  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  width: 100%;
-  padding: 10px 4px;
+  gap: 10px;
 }
 
 .ks-code-render-wrap {
   width: 100%;
   display: flex;
-  align-items: center;
   justify-content: center;
-  overflow: hidden;
-  min-height: 100px;
 }
 
 .ks-card-number-display {
-  margin-top: 14px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  width: 100%;
 }
 
 .ks-card-number-label {
   font-size: 11px;
+  color: #64748b;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #475569;
 }
 
 .ks-card-number-value {
-  font-size: 17px;
-  font-weight: 800;
-  letter-spacing: 0.05em;
+  font-size: 15px;
+  font-weight: 700;
   color: #0f172a;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  word-break: break-all;
-  overflow-wrap: anywhere;
-  white-space: normal;
-  text-align: center;
-  max-width: 100%;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.wallet-dots-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding-top: 12px;
+}
+
+.wallet-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: rgba(148, 163, 184, 0.35);
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.wallet-dot.active {
+  transform: scale(1.25);
 }
 
 .ks-loyalty-modal-footer {
-  padding: 0 20px 20px;
+  padding: 14px 18px 18px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -278,38 +487,12 @@ onBeforeUnmount(() => {
 
 .ks-loyalty-hint {
   margin: 0;
-  font-size: 13px;
-  color: #94a3b8;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
+  font-size: 12px;
+  color: #94a3b8;
   text-align: center;
-}
-
-.ks-loyalty-hint svg {
-  color: #f59e0b;
-  flex-shrink: 0;
-}
-
-.ks-card-modal-enter-active,
-.ks-card-modal-leave-active {
-  transition: opacity 0.25s ease, transform 0.25s ease;
-}
-
-.ks-card-modal-enter-from,
-.ks-card-modal-leave-to {
-  opacity: 0;
-  transform: scale(0.95);
-}
-
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes slideUp {
-  from { opacity: 0; transform: translateY(16px); }
-  to { opacity: 1; transform: translateY(0); }
 }
 </style>

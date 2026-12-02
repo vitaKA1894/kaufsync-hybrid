@@ -161,6 +161,7 @@ let quickAddFeedbackTimer = null;
 const editIncrementNotice = ref('');
 const pendingBarcode = ref(null);
 const categoryChangedInModal = ref(false);
+const nameChangedInModal = ref(false);
 const isCustomNewItem = ref(false);
 
 // Continuous Rapid Add-Item State ('+ Artikel')
@@ -540,6 +541,7 @@ const commitNameEdit = () => {
   const trimmed = editNameInput.value.trim();
   if (trimmed && selectedItem.value && trimmed !== selectedItem.value.name) {
     selectedItem.value.name = trimmed;
+    nameChangedInModal.value = true;
     liveAutoSave();
   }
   isEditingName.value = false;
@@ -801,7 +803,9 @@ const commitLearnedMappings = async () => {
   const itemIcon = selectedItem.value.icon || null;
   const taxId = selectedItem.value.taxonomyId || null;
 
-  if (pendingBarcode.value) {
+  // Only persist a personal barcode override when the user explicitly corrected
+  // the scanned item's name/category or created a custom item (never on unedited OFF scans).
+  if (pendingBarcode.value && (categoryChangedInModal.value || nameChangedInModal.value || isCustomNewItem.value)) {
     await learnBarcodeMapping({
       barcode: pendingBarcode.value,
       name: itemName,
@@ -812,7 +816,7 @@ const commitLearnedMappings = async () => {
     pendingBarcode.value = null;
   }
 
-  if (categoryChangedInModal.value || isCustomNewItem.value) {
+  if (categoryChangedInModal.value || nameChangedInModal.value || isCustomNewItem.value) {
     await learnArticleMapping({
       name: itemName,
       category: itemCat,
@@ -820,6 +824,7 @@ const commitLearnedMappings = async () => {
       taxonomyId: taxId
     });
     categoryChangedInModal.value = false;
+    nameChangedInModal.value = false;
     isCustomNewItem.value = false;
   }
 };
@@ -830,6 +835,7 @@ const handleCancel = () => {
   customNoteInput.value = '';
   pendingBarcode.value = null;
   categoryChangedInModal.value = false;
+  nameChangedInModal.value = false;
   isCustomNewItem.value = false;
   priceInput.value = '';
   priceError.value = '';

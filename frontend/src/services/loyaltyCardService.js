@@ -1,3 +1,4 @@
+import { ref } from 'vue';
 import { db } from '../db/index.js';
 import { apiUrl } from '../config/api.js';
 import { isOnline } from './syncService.js';
@@ -6,6 +7,55 @@ import { maskCardCode, validateEan13 } from '../utils/barcodeValidation.js';
 export { maskCardCode, validateEan13 };
 
 const CARDS_SYNC_STORAGE_KEY = 'ks_loyalty_cards_cache_v1';
+const PAYBACK_STORAGE_KEY = 'ks_payback_state_v1';
+
+function readPaybackCacheSync() {
+  if (typeof localStorage === 'undefined') return { card: null, linkedListIds: [] };
+  try {
+    const raw = localStorage.getItem(PAYBACK_STORAGE_KEY);
+    if (!raw) return { card: null, linkedListIds: [] };
+    const parsed = JSON.parse(raw);
+    return {
+      card: parsed?.card || null,
+      linkedListIds: Array.isArray(parsed?.linkedListIds) ? parsed.linkedListIds : []
+    };
+  } catch {
+    return { card: null, linkedListIds: [] };
+  }
+}
+
+function writePaybackCacheSync(state) {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(PAYBACK_STORAGE_KEY, JSON.stringify({
+      card: state?.card || null,
+      linkedListIds: Array.isArray(state?.linkedListIds) ? state.linkedListIds : []
+    }));
+  } catch {}
+}
+
+export const paybackState = ref(readPaybackCacheSync());
+
+export function getCachedPaybackCardSync() {
+  return paybackState.value.card || null;
+}
+
+export function isListPaybackLinked(listId) {
+  if (!listId || !paybackState.value.card) return false;
+  return paybackState.value.linkedListIds.includes(listId);
+}
+
+export function getLinkedPaybackCardForListSync(listId) {
+  if (!isListPaybackLinked(listId)) return null;
+  return paybackState.value.card;
+}
+
+export function clearLocalPaybackState() {
+  paybackState.value = { card: null, linkedListIds: [] };
+  if (typeof localStorage !== 'undefined') {
+    try { localStorage.removeItem(PAYBACK_STORAGE_KEY); } catch {}
+  }
+}
 
 function readSyncCardsCache() {
   if (typeof localStorage === 'undefined') return {};
@@ -225,4 +275,120 @@ export async function deleteCard(listId, token) {
   // Delete from Dexie and sync cache
   await db.loyaltyCards.where('list_id').equals(listId).delete();
   setCachedCardSync(listId, null);
+}
+
+export async function syncPaybackState(token) {
+  const local = readPaybackCacheSync();
+  paybackState.value = local;
+  if (!isOnline.value || !token) return local;
+  try {
+    const res = await fetch(apiUrl('/api/users/me/payback-card'), {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const next = {
+        card: data?.card || null,
+        linkedListIds: Array.isArray(data?.linked_list_ids) ? data.linked_list_ids : []
+      };
+      paybackState.value = next;
+      writePaybackCacheSync(next);
+      return next;
+    }
+  } catch (err) {
+    console.warn('Payback state sync failed, using cache:', err);
+  }
+  return local;
+}
+
+export async function savePaybackCard(codeValue, codeFormat, token) {
+  const trimmedCode = String(codeValue || '').trim();
+  if (!trimmedCode) throw new Error('Kartennummer darf nicht leer sein');
+  const format = codeFormat || detectCodeFormat(trimmedCode);
+
+  if (isOnline.value && token) {
+    const res = await fetch(apiUrl('/api/users/me/payback-card'), {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ code_value: trimmedCode, code_format: format })
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.detail || 'Fehler beim Speichern der PAYBACK-Karte');
+    }
+    const data = await res.json();
+    const next = {
+      card: data?.card || null,
+      linkedListIds: Array.isArray(data?.linked_list_ids) ? data.linked_list_ids : paybackState.value.linkedListIds
+    };
+    paybackState.value = next;
+    writePaybackCacheSync(next);
+    return next.card;
+  }
+
+  const localCard = {
+    id: paybackState.value.card?.id || `local_pb_${Date.now()}`,
+    code_value: trimmedCode,
+    code_format: format,
+    updated_at: new Date().toISOString()
+  };
+  const next = {
+    card: localCard,
+    linkedListIds: [...paybackState.value.linkedListIds]
+  };
+  paybackState.value = next;
+  writePaybackCacheSync(next);
+  return localCard;
+}
+
+export async function deletePaybackCard(token) {
+  if (isOnline.value && token) {
+    const res = await fetch(apiUrl('/api/users/me/payback-card'), {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.detail || 'Fehler beim Löschen der PAYBACK-Karte');
+    }
+  }
+  clearLocalPaybackState();
+}
+
+export async function toggleListPaybackLink(listId, enabled, token) {
+  if (!listId) return false;
+  if (enabled && !paybackState.value.card) {
+    throw new Error('Bitte zuerst eine globale PAYBACK-Karte hinterlegen');
+  }
+  const prevLinks = [...paybackState.value.linkedListIds];
+  const nextLinks = enabled
+    ? Array.from(new Set([...prevLinks, listId]))
+    : prevLinks.filter(id => id !== listId);
+
+  paybackState.value = { card: paybackState.value.card, linkedListIds: nextLinks };
+  writePaybackCacheSync(paybackState.value);
+
+  if (isOnline.value && token) {
+    try {
+      const res = await fetch(apiUrl(`/api/lists/${listId}/payback-link`), {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ enabled: Boolean(enabled) })
+      });
+      if (!res.ok) {
+        throw new Error('Fehler beim Verknüpfen');
+      }
+    } catch (err) {
+      paybackState.value = { card: paybackState.value.card, linkedListIds: prevLinks };
+      writePaybackCacheSync(paybackState.value);
+      throw err;
+    }
+  }
+  return Boolean(enabled);
 }

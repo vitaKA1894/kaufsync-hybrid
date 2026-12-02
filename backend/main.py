@@ -808,6 +808,8 @@ def delete_account(
     db.query(models.Notification).filter(models.Notification.user_id == user_id).delete(synchronize_session=False)
     db.query(models.PushSubscription).filter(models.PushSubscription.user_id == user_id).delete(synchronize_session=False)
     db.query(models.ListLoyaltyCard).filter(models.ListLoyaltyCard.user_id == user_id).delete(synchronize_session=False)
+    db.query(models.ListPaybackLink).filter(models.ListPaybackLink.user_id == user_id).delete(synchronize_session=False)
+    db.query(models.UserPaybackCard).filter(models.UserPaybackCard.user_id == user_id).delete(synchronize_session=False)
     db.query(models.UserItemMapping).filter(models.UserItemMapping.user_id == user_id).delete(synchronize_session=False)
     user_templates = db.query(models.ShoppingTemplate).filter(models.ShoppingTemplate.user_id == user_id).all()
     for tmpl in user_templates:
@@ -906,6 +908,10 @@ async def delete_list(
                 models.ListLoyaltyCard.list_id == list_id,
                 models.ListLoyaltyCard.user_id == current_user.id
             ).delete(synchronize_session=False)
+            db.query(models.ListPaybackLink).filter(
+                models.ListPaybackLink.list_id == list_id,
+                models.ListPaybackLink.user_id == current_user.id
+            ).delete(synchronize_session=False)
             db.commit()
             await manager.broadcast_user(str(current_user.id), {
                 "event": "LIST_UPDATED"
@@ -914,6 +920,7 @@ async def delete_list(
         raise HTTPException(status_code=403, detail="Keine Berechtigung")
         
     db.query(models.ListLoyaltyCard).filter(models.ListLoyaltyCard.list_id == list_id).delete(synchronize_session=False)
+    db.query(models.ListPaybackLink).filter(models.ListPaybackLink.list_id == list_id).delete(synchronize_session=False)
     db.query(models.PurchaseEvent).filter(models.PurchaseEvent.list_id == list_id).delete(synchronize_session=False)
     db.query(models.SuggestionSnooze).filter(models.SuggestionSnooze.list_id == list_id).delete(synchronize_session=False)
     db.delete(db_list)
@@ -926,6 +933,129 @@ async def delete_list(
     return {"status": "ok", "message": "Liste erfolgreich gelöscht"}
 
 # --- LOYALTY CARDS ENDPOINTS ---
+
+def _cleanup_legacy_burger_buns_barcode_mappings():
+    """One-time idempotent cleanup of corrupted auto-learned Burger Buns barcode mappings."""
+    try:
+        db = SessionLocal()
+        try:
+            db.query(models.UserItemMapping).filter(
+                models.UserItemMapping.mapping_type == "barcode",
+                models.UserItemMapping.preferred_name == "Burger Buns"
+            ).delete(synchronize_session=False)
+            db.commit()
+        finally:
+            db.close()
+    except Exception as e:
+        logger.warning(f"Legacy barcode mapping cleanup skipped: {e}")
+
+_cleanup_legacy_burger_buns_barcode_mappings()
+
+@app.get("/api/users/me/payback-card", response_model=schemas.PaybackCardWithLinksResponse)
+def get_user_payback_card(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.get_current_user)
+):
+    card = db.query(models.UserPaybackCard).filter(
+        models.UserPaybackCard.user_id == current_user.id
+    ).first()
+    links = db.query(models.ListPaybackLink).filter(
+        models.ListPaybackLink.user_id == current_user.id,
+        models.ListPaybackLink.enabled == True
+    ).all()
+    return {
+        "card": card,
+        "linked_list_ids": [lnk.list_id for lnk in links]
+    }
+
+@app.put("/api/users/me/payback-card", response_model=schemas.PaybackCardWithLinksResponse)
+def upsert_user_payback_card(
+    payload: schemas.PaybackCardUpsert,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.get_current_user)
+):
+    clean_val = (payload.code_value or "").strip()
+    if not clean_val:
+        raise HTTPException(status_code=400, detail="Kartennummer darf nicht leer sein")
+    clean_fmt = (payload.code_format or "EAN_13").strip() or "EAN_13"
+
+    card = db.query(models.UserPaybackCard).filter(
+        models.UserPaybackCard.user_id == current_user.id
+    ).first()
+    if card:
+        card.code_value = clean_val
+        card.code_format = clean_fmt
+        card.updated_at = models.utc_now()
+    else:
+        card = models.UserPaybackCard(
+            user_id=current_user.id,
+            code_value=clean_val,
+            code_format=clean_fmt
+        )
+        db.add(card)
+    db.commit()
+    db.refresh(card)
+
+    links = db.query(models.ListPaybackLink).filter(
+        models.ListPaybackLink.user_id == current_user.id,
+        models.ListPaybackLink.enabled == True
+    ).all()
+    return {
+        "card": card,
+        "linked_list_ids": [lnk.list_id for lnk in links]
+    }
+
+@app.delete("/api/users/me/payback-card")
+def delete_user_payback_card(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.get_current_user)
+):
+    db.query(models.ListPaybackLink).filter(
+        models.ListPaybackLink.user_id == current_user.id
+    ).delete(synchronize_session=False)
+    db.query(models.UserPaybackCard).filter(
+        models.UserPaybackCard.user_id == current_user.id
+    ).delete(synchronize_session=False)
+    db.commit()
+    return {"status": "ok", "card": None, "linked_list_ids": []}
+
+@app.put("/api/lists/{list_id}/payback-link")
+def set_list_payback_link(
+    list_id: str,
+    payload: schemas.ListPaybackLinkUpdate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.get_current_user)
+):
+    db_list = db.query(models.List).filter(models.List.id == list_id).first()
+    if not db_list:
+        raise HTTPException(status_code=404, detail="Liste nicht gefunden")
+    if db_list.created_by != current_user.id and current_user not in db_list.members:
+        raise HTTPException(status_code=403, detail="Keine Berechtigung")
+
+    if payload.enabled:
+        card = db.query(models.UserPaybackCard).filter(
+            models.UserPaybackCard.user_id == current_user.id
+        ).first()
+        if not card:
+            raise HTTPException(status_code=400, detail="Bitte zuerst eine globale PAYBACK-Karte hinterlegen")
+
+    link = db.query(models.ListPaybackLink).filter(
+        models.ListPaybackLink.user_id == current_user.id,
+        models.ListPaybackLink.list_id == list_id
+    ).first()
+    if link:
+        link.enabled = bool(payload.enabled)
+        link.updated_at = models.utc_now()
+    else:
+        link = models.ListPaybackLink(
+            user_id=current_user.id,
+            list_id=list_id,
+            enabled=bool(payload.enabled)
+        )
+        db.add(link)
+    db.commit()
+
+    return {"status": "ok", "list_id": list_id, "enabled": bool(payload.enabled)}
 
 @app.get("/api/loyalty-cards", response_model=List[schemas.LoyaltyCardResponse])
 def get_user_loyalty_cards(

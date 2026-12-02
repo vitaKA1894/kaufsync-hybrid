@@ -779,9 +779,14 @@ body::-webkit-scrollbar {
 
 :root[data-design-style="glass"] .page-topbar,
 :root[data-design-style="glass"] .public-header {
-  background: linear-gradient(180deg, rgba(10, 15, 26, 0.82) 0%, rgba(10, 15, 26, 0.7) 100%) !important;
-  backdrop-filter: var(--ks-glass-blur) !important;
-  -webkit-backdrop-filter: var(--ks-glass-blur) !important;
+  background: linear-gradient(180deg, rgba(10, 15, 26, 0.56) 0%, rgba(10, 15, 26, 0.46) 100%) !important;
+  backdrop-filter: blur(24px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+}
+
+:root[data-design-style="glass"] .page-topbar::after,
+:root[data-design-style="glass"] .public-header::after {
+  background: linear-gradient(180deg, rgba(10, 15, 26, 0.46) 0%, rgba(10, 15, 26, 0.2) 55%, rgba(10, 15, 26, 0) 100%);
 }
 
 :root[data-design-style="glass"] .ks-sheet {

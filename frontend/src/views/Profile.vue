@@ -20,7 +20,13 @@ import TemplatesModal from '../components/TemplatesModal.vue';
 import {
   getAllCards,
   deleteCard,
-  maskCardCode
+  maskCardCode,
+  paybackState,
+  syncPaybackState,
+  deletePaybackCard,
+  toggleListPaybackLink,
+  isListPaybackLinked,
+  clearLocalPaybackState
 } from '../services/loyaltyCardService';
 import {
   mappingsCount,
@@ -525,6 +531,7 @@ const logout = async () => {
   clearLocalUserMappings();
   clearLocalTemplates();
   clearLocalPrices();
+  clearLocalPaybackState();
   await clearNativeWidgetOnLogout();
   await clearAllLocalData();
   router.push('/login');
@@ -603,20 +610,58 @@ const loadShoppingListsAndCards = async () => {
   }
 };
 
+const isEditingPaybackCard = ref(false);
+const showDeletePaybackConfirm = ref(false);
+
 const openCardModal = (list) => {
+  isEditingPaybackCard.value = false;
   selectedCardList.value = list;
   showCardEditModal.value = true;
 };
 
+const openPaybackModal = () => {
+  isEditingPaybackCard.value = true;
+  selectedCardList.value = null;
+  showCardEditModal.value = true;
+};
+
 const handleCardSaved = (savedCard) => {
-  if (selectedCardList.value && savedCard) {
+  if (isEditingPaybackCard.value) {
+    toastSuccess('PAYBACK-Karte gespeichert');
+  } else if (selectedCardList.value && savedCard) {
     loyaltyCardsMap.value[selectedCardList.value.id] = savedCard;
-    successMessage.value = `Bonuskarte für „${selectedCardList.value.name}“ gespeichert! 💳`;
-    setTimeout(() => {
-      if (successMessage.value && successMessage.value.includes('Bonuskarte')) successMessage.value = '';
-    }, 3000);
+    successMessage.value = `Bonuskarte für „${selectedCardList.value.name}“ gespeichert`;
   }
   showCardEditModal.value = false;
+  isEditingPaybackCard.value = false;
+};
+
+const handleToggleMarketPayback = async (list) => {
+  if (!list) return;
+  if (!paybackState.value.card) {
+    toastError('Zuerst globale PAYBACK-Karte hinterlegen');
+    return;
+  }
+  const nextVal = !isListPaybackLinked(list.id);
+  try {
+    const token = localStorage.getItem('token');
+    await toggleListPaybackLink(list.id, nextVal, token);
+    triggerLightHaptic();
+    toastSuccess(nextVal ? `PAYBACK für ${list.name} aktiv` : `PAYBACK für ${list.name} aus`);
+  } catch (err) {
+    toastError(err?.message || 'Verknüpfung fehlgeschlagen');
+  }
+};
+
+const executeDeletePayback = async () => {
+  try {
+    const token = localStorage.getItem('token');
+    await deletePaybackCard(token);
+    showDeletePaybackConfirm.value = false;
+    toastSuccess('PAYBACK-Karte entfernt');
+  } catch (err) {
+    toastError(err?.message || 'Fehler beim Löschen');
+  }
 };
 
 const confirmDeleteCard = (list) => {
@@ -650,7 +695,8 @@ onMounted(async () => {
     syncUserMappings(),
     checkPermissions(),
     loadShoppingListsAndCards(),
-    refreshInbox()
+    refreshInbox(),
+    syncPaybackState(localStorage.getItem('token'))
   ]);
   try {
     const synced = await syncTemplates();
@@ -1424,8 +1470,9 @@ onMounted(async () => {
     <LoyaltyCardEditModal
       :is-open="showCardEditModal"
       :list="selectedCardList"
-      :existing-card="selectedCardList ? loyaltyCardsMap[selectedCardList.id] : null"
-      @close="showCardEditModal = false"
+      :is-payback="isEditingPaybackCard"
+      :existing-card="isEditingPaybackCard ? paybackState.card : (selectedCardList ? loyaltyCardsMap[selectedCardList.id] : null)"
+      @close="showCardEditModal = false; isEditingPaybackCard = false;"
       @saved="handleCardSaved"
     />
 
@@ -1472,6 +1519,32 @@ onMounted(async () => {
         </div>
 
         <div class="bonus-sheet-scroll">
+          <!-- GLOBAL PAYBACK CARD -->
+          <div class="payback-global-card">
+            <div class="loyalty-list-info">
+              <StoreLogo name="PAYBACK" :size="38" />
+              <div class="loyalty-list-text">
+                <div class="loyalty-list-name">PAYBACK-Karte (Global)</div>
+                <div class="loyalty-list-status">
+                  <span v-if="paybackState.card" class="loyalty-status-badge has-card">
+                    <span class="status-check">✓</span>
+                    <span class="card-digits">{{ maskCardCode(paybackState.card.code_value) }}</span>
+                  </span>
+                  <span v-else class="loyalty-status-badge no-card">Nicht hinterlegt</span>
+                </div>
+              </div>
+            </div>
+            <div class="loyalty-list-actions">
+              <button v-if="!paybackState.card" class="ks-btn-action-primary" @click="openPaybackModal">+ Code</button>
+              <template v-else>
+                <button class="ks-btn-action-edit" @click="openPaybackModal">Ändern</button>
+                <button class="ks-btn-action-delete" @click="showDeletePaybackConfirm = true" aria-label="PAYBACK entfernen">
+                  <UiIcon name="ui-loeschen" :size="16" color="currentColor" />
+                </button>
+              </template>
+            </div>
+          </div>
+
           <div v-if="shoppingLists.length === 0" class="ks-empty-card-state" style="text-align: center; padding: 24px 12px; color: #94a3b8;">
             <p style="margin: 0 0 4px; font-weight: 600;">Noch keine Einkaufslisten vorhanden</p>
           </div>
@@ -1491,6 +1564,16 @@ onMounted(async () => {
                 </div>
               </div>
               <div class="loyalty-list-actions">
+                <button
+                  type="button"
+                  class="pb-link-toggle-pill"
+                  :class="{ active: isListPaybackLinked(list.id) }"
+                  :disabled="!paybackState.card"
+                  :title="paybackState.card ? 'PAYBACK für diesen Markt umschalten' : 'Zuerst PAYBACK-Karte hinterlegen'"
+                  @click="handleToggleMarketPayback(list)"
+                >
+                  PB
+                </button>
                 <button v-if="!loyaltyCardsMap[list.id]" class="ks-btn-action-primary" @click="openCardModal(list)">+ Code</button>
                 <template v-else>
                   <button class="ks-btn-action-edit" @click="openCardModal(list)">Ändern</button>
@@ -1504,6 +1587,25 @@ onMounted(async () => {
         </div>
       </div>
     </transition>
+
+    <!-- CONFIRM DELETE PAYBACK MODAL -->
+    <teleport to="body">
+      <div v-if="showDeletePaybackConfirm" class="ks-confirm-overlay" @click.self="showDeletePaybackConfirm = false">
+        <div class="ks-confirm-modal">
+          <div class="ks-confirm-icon">
+            <UiIcon name="ui-loeschen" :size="24" color="#ef4444" />
+          </div>
+          <h3 class="ks-confirm-title">PAYBACK-Karte löschen</h3>
+          <p class="ks-confirm-desc">
+            Deine globale PAYBACK-Karte und alle Verknüpfungen zu Einkaufslisten werden entfernt.
+          </p>
+          <div class="ks-confirm-actions">
+            <button class="ks-btn-modal-cancel" @click="showDeletePaybackConfirm = false">Abbrechen</button>
+            <button class="ks-btn-modal-danger" @click="executeDeletePayback">Löschen</button>
+          </div>
+        </div>
+      </div>
+    </teleport>
 
     <!-- GLOBAL TEMPLATES MODAL -->
     <TemplatesModal
@@ -2649,6 +2751,43 @@ onMounted(async () => {
 
 .profile-inline-pill-btn:disabled {
   opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.payback-global-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  background: rgba(0, 85, 165, 0.14);
+  border: 1px solid rgba(59, 130, 246, 0.32);
+}
+
+.pb-link-toggle-pill {
+  min-width: 34px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(15, 23, 42, 0.75);
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.pb-link-toggle-pill.active {
+  background: rgba(0, 85, 165, 0.35);
+  border-color: #3b82f6;
+  color: #93c5fd;
+}
+
+.pb-link-toggle-pill:disabled {
+  opacity: 0.35;
   cursor: not-allowed;
 }
 

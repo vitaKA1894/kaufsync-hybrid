@@ -24,6 +24,23 @@ export function notifyWidgetSyncHooks() {
 
 let isSyncing = false;
 let syncTimeout = null;
+const pendingItemEditTimestamps = new Map();
+
+/**
+ * Returns true if an item was recently mutated locally (pending or in-flight),
+ * so incoming WebSocket echoes do not overwrite rapid stepper changes.
+ */
+export function hasPendingMutationForItem(itemId, graceMs = 1800) {
+  if (itemId == null) return false;
+  const key = String(itemId);
+  const ts = pendingItemEditTimestamps.get(key);
+  if (!ts) return false;
+  if (Date.now() - ts < graceMs) {
+    return true;
+  }
+  pendingItemEditTimestamps.delete(key);
+  return false;
+}
 
 // Update pending queue count
 export async function updatePendingCount() {
@@ -194,16 +211,36 @@ export async function queueMutation({ listId, itemId, action, payload }) {
     console.warn('Optimistic local update failed:', e);
   }
 
-  // 2. Persist in syncQueue
+  // 2. Persist in syncQueue (coalescing consecutive UPDATE_ITEM mutations for the same item)
+  const targetItemId = itemId || payload?.id;
+  if (targetItemId != null) {
+    pendingItemEditTimestamps.set(String(targetItemId), Date.now());
+  }
   try {
-    await db.syncQueue.add({
-      list_id: listId,
-      item_id: itemId || payload?.id,
-      action,
-      payload: payload || {},
-      timestamp,
-      status: 'pending'
-    });
+    let coalesced = false;
+    if (action === 'UPDATE_ITEM' && targetItemId != null) {
+      const existingForList = await db.syncQueue.where('list_id').equals(listId).toArray();
+      const existingUpdate = existingForList
+        .filter(m => m.action === 'UPDATE_ITEM' && (m.item_id === targetItemId || m.payload?.id === targetItemId))
+        .pop();
+      if (existingUpdate && existingUpdate.id != null) {
+        await db.syncQueue.update(existingUpdate.id, {
+          payload: { ...(existingUpdate.payload || {}), ...(payload || {}) },
+          timestamp
+        });
+        coalesced = true;
+      }
+    }
+    if (!coalesced) {
+      await db.syncQueue.add({
+        list_id: listId,
+        item_id: targetItemId,
+        action,
+        payload: payload || {},
+        timestamp,
+        status: 'pending'
+      });
+    }
   } catch (e) {
     console.error('Failed to add to syncQueue:', e);
   }
@@ -211,9 +248,9 @@ export async function queueMutation({ listId, itemId, action, payload }) {
   await updatePendingCount();
   notifyWidgetSyncHooks();
 
-  // 3. Trigger background sync if online
+  // 3. Trigger background sync if online (debounce UPDATE_ITEM slightly so rapid +/- taps coalesce)
   if (isOnline.value) {
-    triggerSync(50);
+    triggerSync(action === 'UPDATE_ITEM' ? 260 : 50);
   }
 }
 
@@ -278,6 +315,12 @@ export async function processSyncQueue() {
         // Remove processed mutations from queue
         await db.syncQueue.bulkDelete(mutations.map(m => m.id));
 
+        // Check if newer mutations were queued for any items while the sync request was in flight
+        const remainingForList = await db.syncQueue.where('list_id').equals(listId).toArray();
+        const remainingItemIds = new Set(
+          remainingForList.map(m => String(m.item_id || m.payload?.id)).filter(Boolean)
+        );
+
         // Update server items in local DB
         if (Array.isArray(result.items)) {
           await db.transaction('rw', db.items, async () => {
@@ -285,8 +328,11 @@ export async function processSyncQueue() {
             if (Array.isArray(result.deleted_item_ids) && result.deleted_item_ids.length > 0) {
               await db.items.bulkDelete(result.deleted_item_ids);
             }
-            // Put active items
+            // Put active items (skipping items that still have newer local pending mutations)
             for (const item of result.items) {
+              if (remainingItemIds.has(String(item.id))) {
+                continue;
+              }
               await db.items.put({
                 id: item.id,
                 list_id: listId,
@@ -324,6 +370,14 @@ export async function processSyncQueue() {
     isSyncing = false;
     await updatePendingCount();
     notifyWidgetSyncHooks();
+    if (isOnline.value) {
+      try {
+        const remainingCount = await db.syncQueue.count();
+        if (remainingCount > 0) {
+          triggerSync(50);
+        }
+      } catch {}
+    }
   }
 }
 

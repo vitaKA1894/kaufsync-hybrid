@@ -47,13 +47,26 @@ function getPendingKey(userId) {
   return `${PENDING_PREFIX}${userId || getActiveUserId()}`;
 }
 
+function isLegacyPoisonedBarcodeMapping(entry) {
+  if (!entry || entry.mapping_type !== 'barcode') return false;
+  return entry.preferred_name === 'Burger Buns';
+}
+
 function readLocalMappings(userId) {
   if (typeof localStorage === 'undefined') return [];
   try {
-    const raw = localStorage.getItem(getStorageKey(userId));
+    const key = getStorageKey(userId);
+    const raw = localStorage.getItem(key);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    const cleaned = parsed.filter(m => !isLegacyPoisonedBarcodeMapping(m));
+    if (cleaned.length !== parsed.length) {
+      try {
+        localStorage.setItem(key, JSON.stringify(cleaned));
+      } catch {}
+    }
+    return cleaned;
   } catch (e) {
     return [];
   }

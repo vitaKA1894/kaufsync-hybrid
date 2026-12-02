@@ -323,11 +323,33 @@ class LoyaltyCardResponse(BaseModel):
     list_id: str
     code_value: str
     code_format: str
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
 
     class Config:
         from_attributes = True
+
+class PaybackCardUpsert(BaseModel):
+    code_value: str
+    code_format: Optional[str] = "EAN_13"
+
+class PaybackCardResponse(BaseModel):
+    id: str
+    user_id: str
+    code_value: str
+    code_format: str
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
+
+    class Config:
+        from_attributes = True
+
+class PaybackCardWithLinksResponse(BaseModel):
+    card: Optional[PaybackCardResponse] = None
+    linked_list_ids: List[str] = []
+
+class ListPaybackLinkUpdate(BaseModel):
+    enabled: bool
 
 # --- CONSUMPTION CYCLES & SUGGESTIONS SCHEMAS ---
 class PurchaseEventResponse(BaseModel):

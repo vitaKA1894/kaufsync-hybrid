@@ -182,6 +182,28 @@ class ListLoyaltyCard(Base):
     user = relationship("User", backref="loyalty_cards")
     shopping_list = relationship("List", backref="loyalty_cards")
 
+class UserPaybackCard(Base):
+    __tablename__ = "user_payback_cards"
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True, nullable=False)
+    code_value = Column(String, nullable=False)
+    code_format = Column(String, nullable=False, default="EAN_13")
+    created_at = Column(DateTime, default=utc_now)
+    updated_at = Column(DateTime, default=utc_now, onupdate=utc_now)
+
+class ListPaybackLink(Base):
+    __tablename__ = "list_payback_links"
+    __table_args__ = (
+        UniqueConstraint('user_id', 'list_id', name='uq_user_list_payback'),
+    )
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    list_id = Column(String, ForeignKey("lists.id", ondelete="CASCADE"), index=True, nullable=False)
+    enabled = Column(Boolean, default=False, nullable=False)
+    updated_at = Column(DateTime, default=utc_now, onupdate=utc_now)
+
 class PurchaseEvent(Base):
     __tablename__ = "purchase_events"
     id = Column(String, primary_key=True, default=generate_uuid)

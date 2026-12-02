@@ -6,7 +6,7 @@ import BarcodeRenderer from './BarcodeRenderer.vue';
 import { isNativeScannerAvailable, scanBarcodeNative } from '../utils/nativeBarcode.js';
 import { decodeBarcodeFromImage, normalizeCodeFormat, resolveManualFormat } from '../services/imageBarcodeDecoder.js';
 import { is2DFormat, getFriendlyFormatLabel } from '../utils/barcodeRenderer.js';
-import { saveCard } from '../services/loyaltyCardService.js';
+import { saveCard, savePaybackCard } from '../services/loyaltyCardService.js';
 
 const props = defineProps({
   isOpen: {
@@ -20,6 +20,10 @@ const props = defineProps({
   existingCard: {
     type: Object,
     default: null
+  },
+  isPayback: {
+    type: Boolean,
+    default: false
   }
 });
 
@@ -172,7 +176,7 @@ const setManualType = (type) => {
 
 // 4. Save
 const handleSave = async () => {
-  if (!cardCode.value.trim() || !props.list?.id) {
+  if (!cardCode.value.trim() || (!props.isPayback && !props.list?.id)) {
     errorMessage.value = 'Bitte gib eine Kartennummer oder einen Code ein.';
     return;
   }
@@ -183,7 +187,9 @@ const handleSave = async () => {
   try {
     const token = localStorage.getItem('token');
     const finalFormat = currentFormat.value;
-    const saved = await saveCard(props.list.id, cardCode.value.trim(), finalFormat, token);
+    const saved = props.isPayback
+      ? await savePaybackCard(cardCode.value.trim(), finalFormat, token)
+      : await saveCard(props.list.id, cardCode.value.trim(), finalFormat, token);
     emit('saved', saved);
     emit('close');
   } catch (err) {
@@ -222,9 +228,9 @@ onUnmounted(() => {
           <!-- Header -->
           <div class="ks-modal-header">
             <div class="header-left">
-              <StoreLogo :name="list?.name || ''" :size="32" />
+              <StoreLogo :name="isPayback ? 'PAYBACK' : (list?.name || '')" :size="32" />
               <div>
-                <h3 class="modal-title">Bonuskarte: {{ list?.name || 'Liste' }}</h3>
+                <h3 class="modal-title">{{ isPayback ? 'PAYBACK-Karte (Global)' : `Bonuskarte: ${list?.name || 'Liste'}` }}</h3>
                 <p class="modal-subtitle">Scanne den Barcode oder gib die Nummer ein</p>
               </div>
             </div>
