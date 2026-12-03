@@ -505,7 +505,7 @@ const recomputeChipRows = () => {
   });
 };
 
-watch([sortedDetailChips, () => props.isOpen, () => selectedItem.value?.id, () => lastAddedItemId.value, () => query.value], () => {
+watch([sortedDetailChips, () => props.isOpen, () => selectedItem.value?.id, () => lastAddedItemId.value], () => {
   recomputeChipRows();
 });
 
@@ -1101,11 +1101,11 @@ const search = debounce((val) => {
   const parsed = parsedQuickInput.value;
   const searchTarget = (parsed?.has_modifiers && parsed?.core_query) ? parsed.core_query : val;
   if (searchTarget && searchTarget.trim().length >= 2) {
-    results.value = searchWithUserOverrides(searchTarget);
+    results.value = searchWithUserOverrides(searchTarget, 18);
   } else {
     results.value = [];
   }
-}, 200);
+}, 80);
 
 const hasPickedSuggestion = ref(false);
 
@@ -1352,7 +1352,33 @@ const confirmAddItem = async () => {
   });
 };
 
+let lastSearchInputTs = 0;
+
+const handleSearchBlur = (e) => {
+  const justTyped = Date.now() - lastSearchInputTs < 180;
+  if (
+    justTyped &&
+    props.isOpen &&
+    !isLongPressEditMode.value &&
+    !showCategorySelector.value &&
+    !showScanner.value &&
+    !e?.relatedTarget
+  ) {
+    // Guard against spurious Android WebView IME blur immediately after typing
+    isSearchFocused.value = true;
+    requestAnimationFrame(() => {
+      const el = inputRef.value;
+      if (el && props.isOpen && document.activeElement !== el) {
+        el.focus({ preventScroll: true });
+      }
+    });
+    return;
+  }
+  isSearchFocused.value = false;
+};
+
 const handleInput = (e) => {
+  lastSearchInputTs = Date.now();
   query.value = e.target.value;
   if (!isLongPressEditMode.value) {
     hasPickedSuggestion.value = false;
@@ -1702,22 +1728,13 @@ const lockBackgroundScroll = () => {
   savedScrollY = window.scrollY || window.pageYOffset || 0;
   document.documentElement.style.overflow = 'hidden';
   document.body.style.overflow = 'hidden';
-  document.body.style.position = 'fixed';
-  document.body.style.top = `-${savedScrollY}px`;
-  document.body.style.left = '0';
-  document.body.style.right = '0';
-  document.body.style.width = '100%';
+  document.body.style.overscrollBehavior = 'none';
 };
 
 const unlockBackgroundScroll = () => {
   document.documentElement.style.overflow = '';
   document.body.style.overflow = '';
-  document.body.style.position = '';
-  document.body.style.top = '';
-  document.body.style.left = '';
-  document.body.style.right = '';
-  document.body.style.width = '';
-  window.scrollTo(0, savedScrollY);
+  document.body.style.overscrollBehavior = '';
 };
 
 const handleRapidUndo = () => {
@@ -1936,6 +1953,7 @@ watch(() => props.editItem, (newVal) => {
       v-if="isOpen"
       class="modal-backdrop"
       :style="keyboardBottomInset > 0 ? { paddingBottom: keyboardBottomInset + 'px' } : null"
+      @touchmove.self.prevent
       @click="handleDismiss"
     >
       <div
@@ -1962,16 +1980,19 @@ watch(() => props.editItem, (newVal) => {
                   :value="query"
                   @input="handleInput($event); barcodeError = '';"
                   @focus="isSearchFocused = true"
-                  @blur="isSearchFocused = false"
+                  @blur="handleSearchBlur"
                   type="text"
+                  autocomplete="off"
                   class="add-search-input"
                   :placeholder="lastAddedItemId ? 'Nächsten Artikel suchen...' : 'Artikel suchen oder hinzufügen...'"
                   @keyup.enter="confirmAddItem"
                 />
                 <button
-                  v-if="query.trim().length > 0"
                   type="button"
                   class="add-search-clear-btn"
+                  :class="{ 'is-visible': query.trim().length > 0 }"
+                  :disabled="query.trim().length === 0"
+                  tabindex="-1"
                   @mousedown.prevent
                   @click="clearAddQuery"
                   aria-label="Eingabe löschen"
@@ -1987,8 +2008,8 @@ watch(() => props.editItem, (newVal) => {
                 <span>{{ barcodeError }}</span>
               </div>
 
-              <!-- Search Suggestions: Style B (48 px Single-Column List) -->
-              <div v-if="query.trim().length > 0" class="add-suggestions-wrap add-suggestions-wrap--list">
+              <!-- Search Suggestions: Style C (3-Column Tiles) -->
+              <div v-show="query.trim().length > 0" class="add-suggestions-wrap add-suggestions-wrap--list">
                 <button
                   v-if="shouldShowQuickAddCard(parsedQuickInput)"
                   type="button"
@@ -2035,7 +2056,7 @@ watch(() => props.editItem, (newVal) => {
 
                   <div v-if="results.length > 0" class="search-results-grid">
                     <button
-                      v-for="item in results.slice(0, 15)"
+                      v-for="item in results.slice(0, 18)"
                       :key="item.id || item.name"
                       type="button"
                       class="search-result-tile"
@@ -2048,7 +2069,7 @@ watch(() => props.editItem, (newVal) => {
                       <span v-if="getOpenItemQuantity(item) > 0" class="search-tile-count">{{ getOpenItemQuantity(item) }}×</span>
                       <span v-else class="search-tile-plus" aria-hidden="true">+</span>
                       <div class="search-tile-icon">
-                        <CategoryIcon :name="item.name" :category="item.category" size="46" />
+                        <CategoryIcon :name="item.name" :category="item.category" size="44" />
                       </div>
                       <span class="search-tile-name" v-html="highlightText(item.name, query)"></span>
                     </button>
@@ -2078,7 +2099,7 @@ watch(() => props.editItem, (newVal) => {
               </div>
 
               <!-- Mode 2: Instant Mini-Editor (Immediately Available After Adding) -->
-              <div v-else-if="lastAddedItemId && selectedItem" class="instant-mini-editor">
+              <div v-if="query.trim().length === 0 && lastAddedItemId && selectedItem" class="instant-mini-editor">
                 <div class="mini-editor-header">
                   <div class="mini-editor-header-left">
                     <div class="just-added-icon" :style="{ color: getCategoryDef(selectedItem.category).color }">
@@ -2242,7 +2263,7 @@ watch(() => props.editItem, (newVal) => {
               </div>
 
               <!-- Idle State: Restock Suggestions ("Bald wieder leer") or Quiet Hint -->
-              <div v-else class="rapid-idle-area">
+              <div v-show="query.trim().length === 0 && !(lastAddedItemId && selectedItem)" class="rapid-idle-area">
                 <div v-if="visibleDueSuggestions.length > 0" class="restock-suggestions-section">
                   <div class="restock-section-header">
                     <div class="restock-title-wrapper">
@@ -3652,9 +3673,17 @@ watch(() => props.editItem, (newVal) => {
 
 /* CONTINUOUS RAPID ADD-ITEM STYLES */
 .modal-content.is-rapid-add {
-  height: min(470px, calc(100dvh - max(60px, env(safe-area-inset-top)) - 12px));
-  max-height: calc(100dvh - max(60px, env(safe-area-inset-top)) - 12px);
-  padding: 12px 14px max(12px, env(safe-area-inset-bottom));
+  height: calc(100dvh - max(52px, env(safe-area-inset-top)) - 4px);
+  max-height: calc(100dvh - max(52px, env(safe-area-inset-top)) - 4px);
+  padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+}
+
+.modal-content.is-rapid-add .ks-sheet__handle {
+  margin: 0 auto 8px auto;
+}
+
+.modal-content.is-rapid-add .streamlined-sheet {
+  gap: 8px;
 }
 
 .add-search-header,
@@ -4177,6 +4206,14 @@ watch(() => props.editItem, (newVal) => {
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+.add-search-clear-btn.is-visible {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .add-suggestions-wrap {
@@ -4229,29 +4266,24 @@ watch(() => props.editItem, (newVal) => {
   }
 }
 
-/* Style B: 56 px Single-Column Search Results & Mode 2 Instant Mini-Editor */
+/* Style C: 3-Column Search Result Tiles */
 .add-suggestions-wrap--list {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-  touch-action: pan-y;
+  flex: none;
 }
 
 .search-results-stack {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .search-results-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 9px;
+  gap: 8px;
 }
 
 .search-result-tile {
@@ -4260,9 +4292,9 @@ watch(() => props.editItem, (newVal) => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 108px;
-  padding: 12px 6px 10px;
+  gap: 5px;
+  min-height: 98px;
+  padding: 10px 6px 8px;
   border-radius: 14px;
   background: linear-gradient(180deg, color-mix(in srgb, var(--cat-color, #38bdf8) 10%, rgba(15, 23, 42, 0.92)) 0%, rgba(15, 23, 42, 0.88) 46%);
   border: 1px solid color-mix(in srgb, var(--cat-color, #38bdf8) 28%, rgba(148, 163, 184, 0.16));
@@ -4321,8 +4353,8 @@ watch(() => props.editItem, (newVal) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   flex-shrink: 0;
 }
 
@@ -4342,10 +4374,10 @@ watch(() => props.editItem, (newVal) => {
 .search-result-row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
-  min-height: 54px;
-  padding: 8px 12px;
+  min-height: 44px;
+  padding: 6px 10px;
   background: rgba(15, 23, 42, 0.72);
   border: 1px solid rgba(148, 163, 184, 0.16);
   border-radius: 14px;
@@ -4366,9 +4398,9 @@ watch(() => props.editItem, (newVal) => {
 }
 
 .search-result-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
   background: rgba(30, 41, 59, 0.9);
   display: flex;
   align-items: center;
@@ -4386,11 +4418,11 @@ watch(() => props.editItem, (newVal) => {
   flex-direction: column;
   min-width: 0;
   flex: 1;
-  gap: 2px;
+  gap: 1px;
 }
 
 .search-result-name {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   color: #f8fafc;
   white-space: nowrap;
