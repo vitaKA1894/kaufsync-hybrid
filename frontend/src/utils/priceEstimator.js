@@ -66,10 +66,23 @@ export function resolveArticlePriceKeys(item, findTaxFn = findTaxonomyItem) {
   };
 }
 
-export function getPriceSourceLabel(source) {
+export const MIN_CROWD_QUORUM = 1;
+const CROWD_WINDOW_MS = 120 * 24 * 60 * 60 * 1000;
+
+function isCrowdAggregateFresh(agg) {
+  if (!agg) return false;
+  const ts = agg.computed_at || agg.updated_at;
+  if (!ts) return true;
+  const parsed = Date.parse(ts);
+  if (!Number.isFinite(parsed)) return true;
+  return (Date.now() - parsed) <= CROWD_WINDOW_MS;
+}
+
+export function getPriceSourceLabel(source, crowdSource = null) {
   switch (source) {
     case 'user': return 'Eigener Preis';
-    case 'community': return 'Community';
+    case 'global_median': return 'Global-Median';
+    case 'community': return crowdSource === 'crowd' ? 'Global-Median' : 'Community';
     case 'reference': return 'Richtpreis';
     default: return 'Ohne Preis';
   }
@@ -78,9 +91,10 @@ export function getPriceSourceLabel(source) {
 /**
  * Resolves a single item's price strictly through the 4-tier cross-store waterfall:
  * 1. Personal User Price (barcode -> article)
- * 2. Anonymous Crowd Median / Cached Open Community Barcode Price
- * 3. Curated German Taxonomy Reference Price
- * 4. None
+ * 2. Global Cross-User Median (>= 1 valid contributor within 120 days)
+ * 3. External Open Community Barcode Price
+ * 4. Curated German Taxonomy Reference Price
+ * 5. None
  */
 export function resolveItemPrice(item, { userPricesMap = new Map(), crowdPricesMap = new Map(), findTaxFn = findTaxonomyItem } = {}) {
   const qty = Math.max(1, Number(item?.quantity) || 1);
@@ -110,29 +124,29 @@ export function resolveItemPrice(item, { userPricesMap = new Map(), crowdPricesM
     };
   }
 
-  // Tier 2 & 3: Community Crowd Median (>=3 contributors) or cached Open Prices barcode lookup
+  // Tier 2 & 3: Global Cross-User Median (>=1 contributor, <=120d) or cached Open Prices barcode lookup
   if (cleanCode.length >= 8 && crowdPricesMap.has(`barcode:${cleanCode}`)) {
     const agg = crowdPricesMap.get(`barcode:${cleanCode}`);
-    const isEligible = agg && (agg.source === 'external_open_prices' || Number(agg.contributor_count || 0) >= 3);
+    const isEligible = agg && isCrowdAggregateFresh(agg) && (agg.source === 'external_open_prices' || Number(agg.contributor_count || 0) >= MIN_CROWD_QUORUM);
     if (isEligible && Number.isFinite(Number(agg.median_price_eur)) && Number(agg.median_price_eur) > 0) {
       const cPrice = Number(agg.median_price_eur);
       return {
         unitPriceEur: cPrice,
         lineTotalEur: Math.round(cPrice * qty * 100) / 100,
         source: 'community',
-        sourceLabel: getPriceSourceLabel('community')
+        sourceLabel: getPriceSourceLabel('community', agg.source)
       };
     }
   }
 
   const crowdAgg = crowdPricesMap.get(`article:${primaryKey}`) ?? crowdPricesMap.get(`article:${lowerName}`);
-  if (crowdAgg && Number(crowdAgg.contributor_count || 0) >= 3 && Number.isFinite(Number(crowdAgg.median_price_eur)) && Number(crowdAgg.median_price_eur) > 0) {
+  if (crowdAgg && isCrowdAggregateFresh(crowdAgg) && Number(crowdAgg.contributor_count || 0) >= MIN_CROWD_QUORUM && Number.isFinite(Number(crowdAgg.median_price_eur)) && Number(crowdAgg.median_price_eur) > 0) {
     const cPrice = Number(crowdAgg.median_price_eur);
     return {
       unitPriceEur: cPrice,
       lineTotalEur: Math.round(cPrice * qty * 100) / 100,
       source: 'community',
-      sourceLabel: getPriceSourceLabel('community')
+      sourceLabel: getPriceSourceLabel('community', crowdAgg.source)
     };
   }
 

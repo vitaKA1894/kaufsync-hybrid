@@ -12,14 +12,29 @@ from sqlalchemy.orm import Session
 
 import models
 
-MIN_CROWD_QUORUM = 3
+MIN_CROWD_QUORUM = 1
 WINDOW_DAYS = 120
 MIN_PLAUSIBLE_EUR = 0.05
 MAX_PLAUSIBLE_EUR = 500.0
 EXTERNAL_CACHE_TTL_SEC = 6 * 3600
 
+_TAXONOMY_ITEMS: Optional[list] = None
 _TAXONOMY_PRICE_INDEX: Optional[Dict[str, float]] = None
 _EXTERNAL_BARCODE_CACHE: Dict[str, tuple[float, Optional[float]]] = {}
+
+
+def get_taxonomy_catalog() -> list:
+    global _TAXONOMY_ITEMS
+    if _TAXONOMY_ITEMS is not None:
+        return _TAXONOMY_ITEMS
+    tax_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "taxonomy.json")
+    try:
+        with open(tax_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        _TAXONOMY_ITEMS = data if isinstance(data, list) else []
+    except Exception:
+        _TAXONOMY_ITEMS = []
+    return _TAXONOMY_ITEMS
 
 
 def _load_taxonomy_price_index() -> Dict[str, float]:
@@ -28,23 +43,17 @@ def _load_taxonomy_price_index() -> Dict[str, float]:
         return _TAXONOMY_PRICE_INDEX
 
     idx: Dict[str, float] = {}
-    tax_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "taxonomy.json")
-    try:
-        with open(tax_path, "r", encoding="utf-8") as f:
-            items = json.load(f)
-        for it in items:
-            ref = it.get("reference_price_eur")
-            if isinstance(ref, (int, float)) and ref > 0:
-                if it.get("id"):
-                    idx[str(it["id"]).lower()] = float(ref)
-                if it.get("name"):
-                    idx[str(it["name"]).strip().lower()] = float(ref)
-                for alias in it.get("aliases") or []:
-                    a_key = str(alias).strip().lower()
-                    if a_key and a_key not in idx:
-                        idx[a_key] = float(ref)
-    except Exception:
-        idx = {}
+    for it in get_taxonomy_catalog():
+        ref = it.get("reference_price_eur")
+        if isinstance(ref, (int, float)) and ref > 0:
+            if it.get("id"):
+                idx[str(it["id"]).lower()] = float(ref)
+            if it.get("name"):
+                idx[str(it["name"]).strip().lower()] = float(ref)
+            for alias in it.get("aliases") or []:
+                a_key = str(alias).strip().lower()
+                if a_key and a_key not in idx:
+                    idx[a_key] = float(ref)
     _TAXONOMY_PRICE_INDEX = idx
     return idx
 
@@ -73,6 +82,28 @@ def _normalize_dt_naive(dt: datetime) -> datetime:
     return dt
 
 
+def is_aggregate_fresh(agg: models.CrowdPriceAggregate, now: Optional[datetime] = None) -> bool:
+    if not agg:
+        return False
+    now = now or datetime.now(timezone.utc)
+    cutoff_naive = _normalize_dt_naive(now) - timedelta(days=WINDOW_DAYS)
+    return _normalize_dt_naive(agg.computed_at) >= cutoff_naive
+
+
+def purge_expired_crowd_aggregates(db: Session, now: Optional[datetime] = None) -> int:
+    """Removes cached global/external aggregates older than WINDOW_DAYS (120 days)."""
+    now = now or datetime.now(timezone.utc)
+    cutoff_naive = _normalize_dt_naive(now) - timedelta(days=WINDOW_DAYS)
+    removed = 0
+    for agg in db.query(models.CrowdPriceAggregate).all():
+        if _normalize_dt_naive(agg.computed_at) < cutoff_naive:
+            db.delete(agg)
+            removed += 1
+    if removed:
+        db.flush()
+    return removed
+
+
 def recompute_crowd_aggregate(
     db: Session,
     price_key_type: str,
@@ -80,9 +111,9 @@ def recompute_crowd_aggregate(
     now: Optional[datetime] = None,
 ) -> Optional[models.CrowdPriceAggregate]:
     """
-    Recomputes the anonymized median crowd price for (price_key_type, price_key)
+    Recomputes the anonymized global median price for (price_key_type, price_key)
     using only non-bulk prices updated within the last 120 days, within plausibility
-    bounds, and only publishes once >= 3 distinct users have contributed.
+    bounds, active once >= MIN_CROWD_QUORUM (1) distinct users have contributed.
     """
     now = now or datetime.now(timezone.utc)
     cutoff_naive = _normalize_dt_naive(now) - timedelta(days=WINDOW_DAYS)
@@ -95,7 +126,7 @@ def recompute_crowd_aggregate(
         models.UserItemPrice.is_bulk_variant == False,
     ).all()
 
-    per_user_latest: Dict[str, float] = {}
+    per_user_latest: Dict[str, tuple[datetime, float]] = {}
     for row in rows:
         row_dt = _normalize_dt_naive(row.updated_at or row.created_at)
         if row_dt < cutoff_naive:
@@ -103,7 +134,9 @@ def recompute_crowd_aggregate(
         val = float(row.unit_price_eur or 0.0)
         if not is_plausible_crowd_price(val, ref_price):
             continue
-        per_user_latest[row.user_id] = val
+        prev = per_user_latest.get(row.user_id)
+        if prev is None or row_dt >= prev[0]:
+            per_user_latest[row.user_id] = (row_dt, val)
 
     distinct_users = len(per_user_latest)
     existing = db.query(models.CrowdPriceAggregate).filter(
@@ -112,19 +145,20 @@ def recompute_crowd_aggregate(
     ).first()
 
     if distinct_users < MIN_CROWD_QUORUM:
-        # Remove inactive crowd aggregate (keep external_open_prices if that was set)
+        # Remove inactive crowd aggregate (keep fresh external_open_prices if that was set)
         if existing and existing.source == "crowd":
             db.delete(existing)
             db.flush()
             return None
         return existing
 
-    median_val = round(float(statistics.median(per_user_latest.values())), 2)
+    latest_sample_dt = max(dt for dt, _ in per_user_latest.values()).replace(tzinfo=timezone.utc)
+    median_val = round(float(statistics.median(val for _, val in per_user_latest.values())), 2)
     if existing:
         existing.median_price_eur = median_val
         existing.contributor_count = distinct_users
         existing.source = "crowd"
-        existing.computed_at = now
+        existing.computed_at = latest_sample_dt
         db.flush()
         return existing
 
@@ -135,24 +169,54 @@ def recompute_crowd_aggregate(
         median_price_eur=median_val,
         contributor_count=distinct_users,
         source="crowd",
-        computed_at=now,
+        computed_at=latest_sample_dt,
     )
     db.add(agg)
     db.flush()
     return agg
 
 
-def lookup_external_open_price(barcode: str, timeout_sec: float = 2.5) -> Optional[float]:
+def recalculate_all_crowd_aggregates(db: Session, now: Optional[datetime] = None) -> dict:
+    """Recomputes all global medians from fresh user prices and purges expired aggregates."""
+    now = now or datetime.now(timezone.utc)
+    expired_purged = purge_expired_crowd_aggregates(db, now=now)
+
+    key_pairs = set(
+        db.query(models.UserItemPrice.price_key_type, models.UserItemPrice.price_key).distinct().all()
+    )
+    crowd_pairs = set(
+        db.query(models.CrowdPriceAggregate.price_key_type, models.CrowdPriceAggregate.price_key)
+        .filter(models.CrowdPriceAggregate.source == "crowd")
+        .distinct()
+        .all()
+    )
+    all_pairs = key_pairs | crowd_pairs
+
+    active_count = 0
+    for pk_type, pk_val in all_pairs:
+        agg = recompute_crowd_aggregate(db, pk_type, pk_val, now=now)
+        if agg and agg.source == "crowd":
+            active_count += 1
+    return {"recalculated": active_count, "expired_purged": expired_purged}
+
+
+def lookup_external_open_price(
+    barcode: str,
+    timeout_sec: float = 2.5,
+    ref_price: Optional[float] = None,
+) -> Optional[float]:
     """
     Best-effort lookup against Open Food Facts Open Prices API for Germany/EUR.
     Fails silently on timeouts, rate limits, or network errors.
+    Rejects outliers outside [0.25 * ref, 4.0 * ref] or (0.05, 500.0) EUR.
     """
     clean = "".join(ch for ch in (barcode or "") if ch.isdigit())
     if len(clean) < 8:
         return None
 
     now_ts = time.time()
-    cached = _EXTERNAL_BARCODE_CACHE.get(clean)
+    cache_key = f"{clean}:{ref_price or ''}"
+    cached = _EXTERNAL_BARCODE_CACHE.get(cache_key)
     if cached and (now_ts - cached[0]) < EXTERNAL_CACHE_TTL_SEC:
         return cached[1]
 
@@ -167,7 +231,7 @@ def lookup_external_open_price(barcode: str, timeout_sec: float = 2.5) -> Option
     try:
         with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
             if resp.status != 200:
-                _EXTERNAL_BARCODE_CACHE[clean] = (now_ts, None)
+                _EXTERNAL_BARCODE_CACHE[cache_key] = (now_ts, None)
                 return None
             payload = json.loads(resp.read().decode("utf-8"))
         items = payload.get("items") or []
@@ -176,11 +240,11 @@ def lookup_external_open_price(barcode: str, timeout_sec: float = 2.5) -> Option
             if (entry.get("currency") or "").upper() != "EUR":
                 continue
             p = entry.get("price")
-            if isinstance(p, (int, float)) and MIN_PLAUSIBLE_EUR <= float(p) <= MAX_PLAUSIBLE_EUR:
+            if isinstance(p, (int, float)) and is_plausible_crowd_price(float(p), ref_price):
                 prices.append(float(p))
         result = round(float(statistics.median(prices)), 2) if prices else None
-        _EXTERNAL_BARCODE_CACHE[clean] = (now_ts, result)
+        _EXTERNAL_BARCODE_CACHE[cache_key] = (now_ts, result)
         return result
     except Exception:
-        _EXTERNAL_BARCODE_CACHE[clean] = (now_ts, None)
+        _EXTERNAL_BARCODE_CACHE[cache_key] = (now_ts, None)
         return None

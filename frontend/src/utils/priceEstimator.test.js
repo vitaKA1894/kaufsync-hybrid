@@ -35,10 +35,11 @@ const userPricesMap = new Map([
   ['article:milch', 1.29],
   ['barcode:4001234567890', 2.99]
 ]);
+const oldIso = new Date(Date.now() - 125 * 24 * 60 * 60 * 1000).toISOString();
 const crowdPricesMap = new Map([
   ['article:milch', { median_price_eur: 1.19, contributor_count: 5, source: 'crowd' }],
-  ['article:butter', { median_price_eur: 2.19, contributor_count: 4, source: 'crowd' }],
-  ['article:too_few', { median_price_eur: 9.99, contributor_count: 2, source: 'crowd' }],
+  ['article:butter', { median_price_eur: 2.19, contributor_count: 1, source: 'crowd' }],
+  ['article:expired_item', { median_price_eur: 9.99, contributor_count: 2, source: 'crowd', computed_at: oldIso }],
   ['barcode:4009999999999', { median_price_eur: 1.89, contributor_count: 1, source: 'external_open_prices' }]
 ]);
 
@@ -66,14 +67,15 @@ const rExt = resolveItemPrice({ name: 'Unbekannt', quantity: 2, scanned_barcode:
 assert.strictEqual(rExt.source, 'community');
 assert.strictEqual(rExt.lineTotalEur, 3.78);
 
-// Crowd >= 3 beats taxonomy
+// Global median (>= 1 contributor) beats taxonomy and labels 'Global-Median'
 const rButter = resolveItemPrice({ name: 'Butter', quantity: 1 }, { userPricesMap, crowdPricesMap, findTaxFn: mockTax });
 assert.strictEqual(rButter.source, 'community');
+assert.strictEqual(rButter.sourceLabel, 'Global-Median');
 assert.strictEqual(rButter.unitPriceEur, 2.19);
 
-// Quorum < 3 ignored -> fallback none / taxonomy
-const rTooFew = resolveItemPrice({ name: 'too_few', quantity: 1 }, { userPricesMap, crowdPricesMap, findTaxFn: mockTax });
-assert.strictEqual(rTooFew.source, 'none');
+// Expired aggregate (> 120d) ignored -> fallback none / taxonomy
+const rExpired = resolveItemPrice({ name: 'expired_item', quantity: 1 }, { userPricesMap, crowdPricesMap, findTaxFn: mockTax });
+assert.strictEqual(rExpired.source, 'none');
 
 // Summary sums open + checked, excludes unavailable
 const summary = computeListCheckoutSummary([

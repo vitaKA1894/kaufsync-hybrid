@@ -503,16 +503,86 @@ def get_push_public_key():
 def get_admin_stats(db: Session = Depends(get_db), admin: models.User = Depends(get_admin_user)):
     list_count = db.query(models.List).count()
     user_count = db.query(models.User).count()
-    item_count = db.query(models.Item).count()
+    item_count = db.query(models.Item).filter(models.Item.is_deleted == False).count()
 
-    # Optional: fetch user list for the admin view to display beneath stats
-    users = db.query(models.User).all()
+    users = db.query(models.User).order_by(models.User.created_at.desc()).all()
+    push_user_ids = {
+        row[0] for row in db.query(models.PushSubscription.user_id).distinct().all() if row[0]
+    }
+    user_list_ids_map: Dict[str, set] = {}
+    for row in db.query(models.List.id, models.List.created_by).all():
+        if row[1]:
+            user_list_ids_map.setdefault(row[1], set()).add(row[0])
+    for row in db.execute(models.list_members.select()).fetchall():
+        uid, lid = row[0], row[1]
+        if uid and lid:
+            user_list_ids_map.setdefault(uid, set()).add(lid)
 
     return {
         "lists": list_count,
         "users": user_count,
         "items": item_count,
-        "user_list": [{"id": u.id, "email": u.email, "display_name": u.display_name, "is_admin": u.is_admin, "status": u.status} for u in users]
+        "user_list": [
+            {
+                "id": u.id,
+                "email": u.email,
+                "display_name": u.display_name,
+                "is_admin": u.is_admin,
+                "status": u.status,
+                "created_at": u.created_at.isoformat() if u.created_at else None,
+                "list_count": len(user_list_ids_map.get(u.id, set())),
+                "has_push": u.id in push_user_ids,
+            }
+            for u in users
+        ],
+    }
+
+class AdminUserCreate(BaseModel):
+    display_name: str
+    email: str
+    password: str
+    is_admin: bool = False
+
+@app.post("/api/admin/users")
+def admin_create_user(payload: AdminUserCreate, db: Session = Depends(get_db), admin: models.User = Depends(get_admin_user)):
+    clean_name = (payload.display_name or "").strip()
+    clean_email = (payload.email or "").strip().lower()
+    if len(clean_name) < 1:
+        raise HTTPException(status_code=400, detail="Bitte einen Anzeigenamen angeben.")
+    if "@" not in clean_email or "." not in clean_email.split("@")[-1]:
+        raise HTTPException(status_code=400, detail="Bitte eine gültige E-Mail-Adresse angeben.")
+    if not payload.password or len(payload.password) < 6:
+        raise HTTPException(status_code=400, detail="Das Initialpasswort muss mindestens 6 Zeichen lang sein.")
+
+    existing = db.query(models.User).filter(models.User.email.ilike(clean_email)).first()
+    if existing:
+        raise HTTPException(status_code=400, detail="E-Mail-Adresse wird bereits verwendet.")
+
+    new_user = models.User(
+        id=models.generate_uuid(),
+        display_name=clean_name,
+        email=clean_email,
+        password_hash=auth.get_password_hash(payload.password),
+        is_admin=bool(payload.is_admin),
+        status="active",
+        created_at=models.utc_now(),
+    )
+    db.add(new_user)
+    db.commit()
+    db.refresh(new_user)
+    return {
+        "status": "ok",
+        "message": f"Nutzer {new_user.display_name} wurde angelegt.",
+        "user": {
+            "id": new_user.id,
+            "email": new_user.email,
+            "display_name": new_user.display_name,
+            "is_admin": new_user.is_admin,
+            "status": new_user.status,
+            "created_at": new_user.created_at.isoformat() if new_user.created_at else None,
+            "list_count": 0,
+            "has_push": False,
+        },
     }
 
 class UserRoleUpdate(BaseModel):
@@ -525,11 +595,13 @@ def change_user_role(user_id: str, payload: UserRoleUpdate, db: Session = Depend
         raise HTTPException(status_code=404, detail="Benutzer nicht gefunden")
     if user.id == admin.id:
         raise HTTPException(status_code=400, detail="Du kannst deine eigenen Rechte nicht entziehen.")
+    if not payload.is_admin and user.is_admin:
+        admin_count = db.query(models.User).filter(models.User.is_admin == True).count()
+        if admin_count <= 1:
+            raise HTTPException(status_code=400, detail="Der letzte Administrator kann nicht herabgestuft werden.")
     user.is_admin = payload.is_admin
     db.commit()
     return {"status": "ok", "message": f"{user.display_name} ist nun {'Admin' if user.is_admin else 'kein Admin mehr'}."}
-
-from pydantic import BaseModel
 
 class UserStatusUpdate(BaseModel):
     status: str
@@ -546,6 +618,21 @@ def change_user_status(user_id: str, payload: UserStatusUpdate, db: Session = De
     user.status = payload.status
     db.commit()
     return {"status": "ok", "message": f"Status von {user.display_name} geändert auf {payload.status}."}
+
+@app.delete("/api/admin/users/{user_id}")
+def admin_delete_user(user_id: str, db: Session = Depends(get_db), admin: models.User = Depends(get_admin_user)):
+    target_user = db.query(models.User).filter(models.User.id == user_id).first()
+    if not target_user:
+        raise HTTPException(status_code=404, detail="Benutzer nicht gefunden")
+    if target_user.id == admin.id:
+        raise HTTPException(status_code=400, detail="Du kannst deinen eigenen Account hier nicht löschen.")
+    if target_user.is_admin:
+        admin_count = db.query(models.User).filter(models.User.is_admin == True).count()
+        if admin_count <= 1:
+            raise HTTPException(status_code=400, detail="Der letzte Administrator kann nicht gelöscht werden.")
+    display = target_user.display_name
+    _permanently_delete_user_account(db, target_user)
+    return {"status": "ok", "message": f"Nutzer {display} dauerhaft gelöscht."}
 
 @app.post("/api/admin/users/{user_id}/reset-password")
 def admin_generate_reset_token(user_id: str, db: Session = Depends(get_db), admin: models.User = Depends(get_admin_user)):
@@ -571,6 +658,356 @@ def admin_generate_reset_token(user_id: str, db: Session = Depends(get_db), admi
 
     # Der Link enthält nun die user_id und den Token
     return {"status": "ok", "reset_link": f"/reset-password?user_id={user.id}&token={plain_token}"}
+
+
+def _taxonomy_lookup_maps():
+    catalog = price_service.get_taxonomy_catalog()
+    by_id: Dict[str, dict] = {}
+    by_name: Dict[str, dict] = {}
+    all_names_and_aliases: set[str] = set()
+    for entry in catalog:
+        eid = str(entry.get("id") or "").strip().lower()
+        name = str(entry.get("name") or "").strip()
+        if eid:
+            by_id[eid] = entry
+        if name:
+            nl = name.lower()
+            by_name[nl] = entry
+            all_names_and_aliases.add(nl)
+        for alias in entry.get("aliases") or []:
+            al = str(alias).strip().lower()
+            if al:
+                all_names_and_aliases.add(al)
+                if al not in by_name:
+                    by_name[al] = entry
+    return catalog, by_id, by_name, all_names_and_aliases
+
+
+def _extract_item_attributes(raw_tags: Optional[str], raw_note: Optional[str]) -> list[str]:
+    meta_flags = {"dringend", "angebot", "wenn's passt", "wenns passt"}
+    labels: list[str] = []
+    if raw_tags:
+        parsed = None
+        try:
+            parsed = json.loads(raw_tags)
+        except Exception:
+            parsed = [part.strip() for part in str(raw_tags).split(",") if part.strip()]
+        if isinstance(parsed, dict):
+            for field in ("variants", "custom_notes", "attributes"):
+                vals = parsed.get(field)
+                if isinstance(vals, list):
+                    for v in vals:
+                        s = str(v).strip()
+                        if s and s.lower() not in meta_flags:
+                            labels.append(s)
+        elif isinstance(parsed, list):
+            for v in parsed:
+                s = str(v).strip()
+                if s and s.lower() not in meta_flags:
+                    labels.append(s)
+    if raw_note:
+        note_clean = str(raw_note).strip()
+        if note_clean and note_clean.lower() not in meta_flags and len(note_clean) <= 40:
+            labels.append(note_clean)
+    # Deduplicate per item preserving order
+    seen: set[str] = set()
+    out: list[str] = []
+    for lbl in labels:
+        kl = lbl.lower()
+        if kl not in seen:
+            seen.add(kl)
+            out.append(lbl)
+    return out
+
+
+@app.get("/api/admin/trends")
+def get_admin_trends(db: Session = Depends(get_db), admin: models.User = Depends(get_admin_user)):
+    """Purely global, anonymized trend & catalog expansion aggregations (zero user/list IDs)."""
+    from collections import Counter, defaultdict
+
+    _, tax_by_id, tax_by_name, all_known = _taxonomy_lookup_maps()
+
+    all_items = db.query(models.Item).filter(models.Item.is_deleted == False).all()
+    all_mappings = db.query(models.UserItemMapping).all()
+    all_purchases = db.query(models.PurchaseEvent).all()
+
+    # 1. Candidates for new icons & taxonomy (custom/non-taxonomy items appearing >= 2x)
+    missing_counts: Counter = Counter()
+    missing_display: Dict[str, str] = {}
+    missing_cats: Dict[str, Counter] = defaultdict(Counter)
+
+    for it in all_items:
+        clean_name = (it.name or "").strip()
+        kl = clean_name.lower()
+        if len(kl) < 2 or kl in all_known:
+            continue
+        missing_counts[kl] += 1
+        missing_display.setdefault(kl, clean_name)
+        missing_cats[kl][normalize_category(it.category, clean_name)] += 1
+
+    for m in all_mappings:
+        if m.mapping_type != "article":
+            continue
+        clean_name = (m.preferred_name or "").strip()
+        kl = clean_name.lower()
+        if len(kl) < 2 or kl in all_known:
+            continue
+        missing_counts[kl] += 1
+        missing_display.setdefault(kl, clean_name)
+        missing_cats[kl][normalize_category(m.preferred_category, clean_name)] += 1
+
+    missing_items = []
+    for kl, cnt in missing_counts.most_common(25):
+        if cnt < 2:
+            continue
+        suggested_cat = missing_cats[kl].most_common(1)[0][0] if missing_cats[kl] else DEFAULT_FALLBACK_CATEGORY
+        missing_items.append({
+            "name": missing_display[kl],
+            "count": int(cnt),
+            "suggested_category": suggested_cat,
+        })
+        if len(missing_items) >= 12:
+            break
+
+    # 2. Frequent category overrides on known taxonomy items
+    override_counts: Counter = Counter()
+    for m in all_mappings:
+        if m.mapping_type != "article":
+            continue
+        tax = None
+        if m.linked_taxonomy_id:
+            tax = tax_by_id.get(str(m.linked_taxonomy_id).strip().lower())
+        if not tax:
+            tax = tax_by_name.get((m.lookup_key or "").strip().lower()) or tax_by_name.get((m.preferred_name or "").strip().lower())
+        if not tax:
+            continue
+        default_cat = normalize_category(tax.get("category"), tax.get("name"))
+        target_cat = normalize_category(m.preferred_category, tax.get("name"))
+        if target_cat != default_cat:
+            override_counts[(tax.get("name") or m.preferred_name, default_cat, target_cat)] += 1
+
+    category_overrides = [
+        {
+            "item_name": item_name,
+            "default_category": default_cat,
+            "target_category": target_cat,
+            "count": int(cnt),
+        }
+        for (item_name, default_cat, target_cat), cnt in override_counts.most_common(12)
+    ]
+
+    # 3. Popular attributes, variants & notes per item
+    attr_counts_by_item: Dict[str, Counter] = defaultdict(Counter)
+    attr_label_display: Dict[tuple[str, str], str] = {}
+    attr_item_display: Dict[str, str] = {}
+    attr_item_cat: Dict[str, str] = {}
+
+    for it in all_items:
+        clean_name = (it.name or "").strip()
+        if not clean_name:
+            continue
+        attrs = _extract_item_attributes(it.tags, it.note)
+        if not attrs:
+            continue
+        kl = clean_name.lower()
+        attr_item_display.setdefault(kl, clean_name)
+        attr_item_cat.setdefault(kl, normalize_category(it.category, clean_name))
+        for lbl in attrs:
+            ll = lbl.lower()
+            attr_counts_by_item[kl][ll] += 1
+            attr_label_display.setdefault((kl, ll), lbl)
+
+    ranked_attr_items = sorted(
+        attr_counts_by_item.items(),
+        key=lambda kv: sum(kv[1].values()),
+        reverse=True,
+    )[:12]
+    popular_attributes = []
+    for kl, counter in ranked_attr_items:
+        popular_attributes.append({
+            "item_name": attr_item_display[kl],
+            "category": attr_item_cat[kl],
+            "attributes": [
+                {"label": attr_label_display[(kl, ll)], "count": int(c)}
+                for ll, c in counter.most_common(5)
+            ],
+        })
+
+    # 4. Top purchased & out-of-stock hotspots
+    purchased_counts: Counter = Counter()
+    purchased_meta: Dict[str, tuple[str, str]] = {}
+    seen_event_item_ids: set[str] = set()
+    for ev in all_purchases:
+        if ev.source_item_id:
+            seen_event_item_ids.add(ev.source_item_id)
+        clean_name = (ev.display_name or "").strip()
+        if not clean_name:
+            continue
+        kl = clean_name.lower()
+        purchased_counts[kl] += 1
+        purchased_meta.setdefault(kl, (clean_name, normalize_category(ev.category, clean_name)))
+
+    unavailable_counts: Counter = Counter()
+    unavailable_meta: Dict[str, tuple[str, str]] = {}
+    for it in all_items:
+        clean_name = (it.name or "").strip()
+        if not clean_name:
+            continue
+        kl = clean_name.lower()
+        if it.status == "completed" and it.id not in seen_event_item_ids:
+            purchased_counts[kl] += 1
+            purchased_meta.setdefault(kl, (clean_name, normalize_category(it.category, clean_name)))
+        elif it.status == "unavailable":
+            unavailable_counts[kl] += 1
+            unavailable_meta.setdefault(kl, (clean_name, normalize_category(it.category, clean_name)))
+
+    top_purchased = [
+        {"name": purchased_meta[kl][0], "category": purchased_meta[kl][1], "count": int(cnt)}
+        for kl, cnt in purchased_counts.most_common(10)
+    ]
+    top_unavailable = [
+        {"name": unavailable_meta[kl][0], "category": unavailable_meta[kl][1], "count": int(cnt)}
+        for kl, cnt in unavailable_counts.most_common(10)
+    ]
+
+    return {
+        "missing_items": missing_items,
+        "category_overrides": category_overrides,
+        "popular_attributes": popular_attributes,
+        "top_purchased": top_purchased,
+        "top_unavailable": top_unavailable,
+    }
+
+
+def _build_admin_prices_overview(db: Session, purge_expired: bool = True) -> dict:
+    from collections import Counter
+
+    now = datetime.now(timezone.utc)
+    if purge_expired:
+        purged = price_service.purge_expired_crowd_aggregates(db, now=now)
+        if purged > 0:
+            db.commit()
+
+    catalog, tax_by_id, tax_by_name, _ = _taxonomy_lookup_maps()
+
+    # Build display-name lookup for barcodes from user barcode mappings & items
+    barcode_names: Dict[str, str] = {}
+    for m in db.query(models.UserItemMapping).filter(models.UserItemMapping.mapping_type == "barcode").all():
+        if m.lookup_key and m.preferred_name and m.lookup_key not in barcode_names:
+            barcode_names[m.lookup_key] = m.preferred_name
+    for it in db.query(models.Item).filter(models.Item.scanned_barcode != None, models.Item.is_deleted == False).all():
+        clean_bc = "".join(ch for ch in (it.scanned_barcode or "") if ch.isdigit())
+        if clean_bc and it.name and clean_bc not in barcode_names:
+            barcode_names[clean_bc] = it.name
+
+    aggregates = db.query(models.CrowdPriceAggregate).order_by(models.CrowdPriceAggregate.computed_at.desc()).all()
+    active_medians = []
+    active_article_keys: set[str] = set()
+    global_median_article_count = 0
+
+    for agg in aggregates:
+        if not price_service.is_aggregate_fresh(agg, now=now):
+            continue
+        if agg.source == "crowd" and int(agg.contributor_count or 0) < price_service.MIN_CROWD_QUORUM:
+            continue
+
+        pk_type = agg.price_key_type
+        pk = (agg.price_key or "").strip()
+        pk_lower = pk.lower()
+
+        if pk_type == "article":
+            tax = tax_by_id.get(pk_lower) or tax_by_name.get(pk_lower)
+            display_name = tax.get("name") if tax else pk.title()
+            if agg.source == "crowd":
+                active_article_keys.add(pk_lower)
+                if tax and tax.get("id"):
+                    active_article_keys.add(str(tax["id"]).lower())
+                if tax and tax.get("name"):
+                    active_article_keys.add(str(tax["name"]).strip().lower())
+                global_median_article_count += 1
+        else:
+            display_name = barcode_names.get(pk) or f"EAN {pk}"
+            if agg.source == "crowd":
+                global_median_article_count += 1
+
+        active_medians.append({
+            "price_key_type": pk_type,
+            "price_key": pk,
+            "display_name": display_name,
+            "median_price_eur": round(float(agg.median_price_eur), 2),
+            "contributor_count": int(agg.contributor_count or 0),
+            "source": agg.source,
+            "updated_at": agg.computed_at.isoformat() if agg.computed_at else None,
+        })
+
+    reference_only_count = 0
+    unpriced_tax_keys: set[str] = set()
+    for entry in catalog:
+        eid = str(entry.get("id") or "").strip().lower()
+        ename = str(entry.get("name") or "").strip().lower()
+        if eid in active_article_keys or ename in active_article_keys:
+            continue
+        ref = entry.get("reference_price_eur")
+        if isinstance(ref, (int, float)) and ref > 0:
+            reference_only_count += 1
+        else:
+            unpriced_tax_keys.add(ename)
+
+    # Usage counts across purchased & active items to surface unpriced top items
+    usage_counts: Counter = Counter()
+    usage_meta: Dict[str, tuple[str, str]] = {}
+    for ev in db.query(models.PurchaseEvent).all():
+        n = (ev.display_name or "").strip()
+        if n:
+            kl = n.lower()
+            usage_counts[kl] += 1
+            usage_meta.setdefault(kl, (n, normalize_category(ev.category, n)))
+    for it in db.query(models.Item).filter(models.Item.is_deleted == False).all():
+        n = (it.name or "").strip()
+        if n:
+            kl = n.lower()
+            usage_counts[kl] += 1
+            usage_meta.setdefault(kl, (n, normalize_category(it.category, n)))
+
+    unpriced_all_keys: set[str] = set(unpriced_tax_keys)
+    unpriced_top_items = []
+    for kl, cnt in usage_counts.most_common():
+        tax = tax_by_name.get(kl)
+        tax_id_lower = str(tax.get("id") or "").lower() if tax else ""
+        tax_name_lower = str(tax.get("name") or "").strip().lower() if tax else kl
+        has_global = (kl in active_article_keys) or (tax_id_lower in active_article_keys) or (tax_name_lower in active_article_keys)
+        ref = tax.get("reference_price_eur") if tax else None
+        has_ref = isinstance(ref, (int, float)) and ref > 0
+        if not has_global and not has_ref:
+            unpriced_all_keys.add(kl)
+            if len(unpriced_top_items) < 15:
+                name_disp, cat_disp = usage_meta[kl]
+                unpriced_top_items.append({
+                    "name": name_disp,
+                    "category": cat_disp,
+                    "usage_count": int(cnt),
+                })
+
+    return {
+        "global_median_count": global_median_article_count,
+        "reference_only_count": reference_only_count,
+        "unpriced_count": len(unpriced_all_keys),
+        "active_medians": active_medians,
+        "unpriced_top_items": unpriced_top_items,
+    }
+
+
+@app.get("/api/admin/prices")
+def get_admin_prices(db: Session = Depends(get_db), admin: models.User = Depends(get_admin_user)):
+    return _build_admin_prices_overview(db, purge_expired=True)
+
+
+@app.post("/api/admin/prices/recalculate")
+def admin_recalculate_prices(db: Session = Depends(get_db), admin: models.User = Depends(get_admin_user)):
+    summary = price_service.recalculate_all_crowd_aggregates(db)
+    db.commit()
+    overview = _build_admin_prices_overview(db, purge_expired=False)
+    return {**summary, **overview}
 
 class ResetPasswordConfirm(BaseModel):
     user_id: str
@@ -816,29 +1253,11 @@ def change_password(
     db.commit()
     return {"status": "ok", "message": "Passwort erfolgreich geändert"}
 
-@app.delete("/api/users/me")
-def delete_account(
-    req: schemas.DeleteAccountRequest,
-    db: Session = Depends(get_db),
-    current_user: models.User = Depends(auth.get_current_user)
-):
-    """Löscht das Benutzerkonto dauerhaft und unwiderruflich nach Passwortprüfung."""
-    # 1. Passwort prüfen
-    if not auth.verify_password(req.current_password, current_user.password_hash):
-        raise HTTPException(status_code=400, detail="Das eingegebene Passwort ist nicht korrekt.")
+def _permanently_delete_user_account(db: Session, target_user: models.User):
+    """Permanently removes a user account: transfers shared lists, deletes sole-owner lists, anonymizes logs, and cleans up all user-owned records."""
+    user_id = target_user.id
 
-    # 2. Schutz vor Löschung des einzigen Administrators
-    if current_user.is_admin:
-        admin_count = db.query(models.User).filter(models.User.is_admin == True).count()
-        if admin_count <= 1:
-            raise HTTPException(
-                status_code=400,
-                detail="Du bist der einzige Administrator. Bitte ernenne zuerst einen anderen Administrator, bevor du dein Konto löschst."
-            )
-
-    user_id = current_user.id
-
-    # 3. Eigene Listen behandeln (Übertragen oder Löschen)
+    # Eigene Listen behandeln (Übertragen oder Löschen)
     created_lists = db.query(models.List).filter(models.List.created_by == user_id).all()
     for l in created_lists:
         remaining_members = [m for m in l.members if m.id != user_id]
@@ -853,14 +1272,15 @@ def delete_account(
             db.query(models.ListInvitation).filter(models.ListInvitation.list_id == l.id).delete(synchronize_session=False)
             db.query(models.ListJoinRequest).filter(models.ListJoinRequest.list_id == l.id).delete(synchronize_session=False)
             db.query(models.ListLoyaltyCard).filter(models.ListLoyaltyCard.list_id == l.id).delete(synchronize_session=False)
+            db.query(models.ListPaybackLink).filter(models.ListPaybackLink.list_id == l.id).delete(synchronize_session=False)
             db.query(models.PurchaseEvent).filter(models.PurchaseEvent.list_id == l.id).delete(synchronize_session=False)
             db.query(models.SuggestionSnooze).filter(models.SuggestionSnooze.list_id == l.id).delete(synchronize_session=False)
             db.delete(l)
 
-    # 4. Nutzer aus allen Mitgliedschaften austragen
+    # Nutzer aus allen Mitgliedschaften austragen
     db.execute(models.list_members.delete().where(models.list_members.c.user_id == user_id))
 
-    # 5. Nutzer in verbleibenden Aktivitäts-Logs und Items anonymisieren
+    # Nutzer in verbleibenden Aktivitäts-Logs und Items anonymisieren
     db.query(models.ActivityLog).filter(models.ActivityLog.user_id == user_id).update(
         {models.ActivityLog.user_id: None}, synchronize_session=False
     )
@@ -868,7 +1288,7 @@ def delete_account(
         {models.Item.last_modified_by: None}, synchronize_session=False
     )
 
-    # 6. Verknüpfte Einträge des Nutzers löschen
+    # Verknüpfte Einträge des Nutzers löschen
     db.query(models.ListInvitation).filter(
         (models.ListInvitation.inviter_id == user_id) | (models.ListInvitation.invitee_id == user_id)
     ).delete(synchronize_session=False)
@@ -890,10 +1310,31 @@ def delete_account(
     for pk_type, pk_val in affected_price_keys:
         price_service.recompute_crowd_aggregate(db, pk_type, pk_val)
 
-    # 7. Nutzer löschen
-    db.delete(current_user)
+    db.delete(target_user)
     db.commit()
 
+
+@app.delete("/api/users/me")
+def delete_account(
+    req: schemas.DeleteAccountRequest,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.get_current_user)
+):
+    """Löscht das Benutzerkonto dauerhaft und unwiderruflich nach Passwortprüfung."""
+    # 1. Passwort prüfen
+    if not auth.verify_password(req.current_password, current_user.password_hash):
+        raise HTTPException(status_code=400, detail="Das eingegebene Passwort ist nicht korrekt.")
+
+    # 2. Schutz vor Löschung des einzigen Administrators
+    if current_user.is_admin:
+        admin_count = db.query(models.User).filter(models.User.is_admin == True).count()
+        if admin_count <= 1:
+            raise HTTPException(
+                status_code=400,
+                detail="Du bist der einzige Administrator. Bitte ernenne zuerst einen anderen Administrator, bevor du dein Konto löschst."
+            )
+
+    _permanently_delete_user_account(db, current_user)
     return {"status": "ok", "message": "Konto wurde dauerhaft gelöscht."}
     
 # --- GESCHÜTZTE DATEN-ENDPUNKTE ---
@@ -3419,13 +3860,19 @@ async def transfer_items(
 # --- USER PRICE & CROWD INTELLIGENCE ENDPOINTS (4.x) ---
 
 def _build_price_snapshot_for_user(db: Session, user_id: str):
+    now = datetime.now(timezone.utc)
+    purged = price_service.purge_expired_crowd_aggregates(db, now=now)
+    if purged > 0:
+        db.commit()
+
     user_prices = db.query(models.UserItemPrice).filter(
         models.UserItemPrice.user_id == user_id
     ).all()
-    crowd_prices = db.query(models.CrowdPriceAggregate).filter(
+    raw_crowd = db.query(models.CrowdPriceAggregate).filter(
         ((models.CrowdPriceAggregate.source == "crowd") & (models.CrowdPriceAggregate.contributor_count >= price_service.MIN_CROWD_QUORUM))
         | (models.CrowdPriceAggregate.source == "external_open_prices")
     ).all()
+    crowd_prices = [agg for agg in raw_crowd if price_service.is_aggregate_fresh(agg, now=now)]
     return {
         "user_prices": user_prices,
         "crowd_prices": crowd_prices,
@@ -3571,21 +4018,36 @@ def lookup_barcode_community_price(
     if len(clean) < 8:
         return {"found": False}
 
+    now = datetime.now(timezone.utc)
     existing = db.query(models.CrowdPriceAggregate).filter(
         models.CrowdPriceAggregate.price_key_type == "barcode",
         models.CrowdPriceAggregate.price_key == clean,
     ).first()
-    if existing and (existing.source == "external_open_prices" or existing.contributor_count >= price_service.MIN_CROWD_QUORUM):
-        return {
-            "found": True,
-            "aggregate": schemas.CrowdPriceAggregateResponse.model_validate(existing).model_dump()
-        }
+    if existing:
+        if price_service.is_aggregate_fresh(existing, now=now) and (
+            existing.source == "external_open_prices" or existing.contributor_count >= price_service.MIN_CROWD_QUORUM
+        ):
+            return {
+                "found": True,
+                "aggregate": schemas.CrowdPriceAggregateResponse.model_validate(existing).model_dump()
+            }
+        if not price_service.is_aggregate_fresh(existing, now=now):
+            db.delete(existing)
+            db.commit()
 
-    ext_price = price_service.lookup_external_open_price(clean)
-    if ext_price is None:
+    # Check if a reference price is known via barcode mapping
+    ref_price = None
+    mapped = db.query(models.UserItemMapping).filter(
+        models.UserItemMapping.mapping_type == "barcode",
+        models.UserItemMapping.lookup_key == clean,
+    ).first()
+    if mapped:
+        ref_price = price_service.get_taxonomy_reference_price(mapped.linked_taxonomy_id or mapped.preferred_name)
+
+    ext_price = price_service.lookup_external_open_price(clean, ref_price=ref_price)
+    if ext_price is None or not price_service.is_plausible_crowd_price(ext_price, ref_price):
         return {"found": False}
 
-    now = datetime.now(timezone.utc)
     agg = models.CrowdPriceAggregate(
         id=models.generate_uuid(),
         price_key_type="barcode",
