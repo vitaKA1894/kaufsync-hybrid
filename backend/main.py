@@ -265,9 +265,12 @@ def send_push_notification(subscription_info: dict, payload: dict):
         print("VAPID private key is missing; push notification skipped.")
         return
     try:
+        enriched_payload = dict(payload or {})
+        enriched_payload.setdefault("icon", "/kaufsync-icon-any-192.png")
+        enriched_payload.setdefault("badge", "/kaufsync-badge-96.png")
         webpush(
             subscription_info=subscription_info,
-            data=json.dumps(payload),
+            data=json.dumps(enriched_payload),
             vapid_private_key=VAPID_PRIVATE_KEY,
             vapid_claims=VAPID_CLAIMS
         )

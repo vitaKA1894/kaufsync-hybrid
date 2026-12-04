@@ -437,9 +437,7 @@ onUnmounted(() => {
       >
         <div class="ks-global-toast">
           <div class="ks-global-toast-icon">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
-            </svg>
+            <img src="/kaufsync-logo.png" alt="KaufSync Logo" class="ks-global-toast-logo" />
           </div>
           <div class="ks-global-toast-content">
             <div class="ks-global-toast-title">{{ activeToast.title }}</div>
@@ -561,14 +559,16 @@ onUnmounted(() => {
 .ks-global-toast-icon {
   width: 38px;
   height: 38px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(14, 165, 233, 0.3));
-  border: 1px solid rgba(56, 189, 248, 0.4);
-  color: #38bdf8;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+
+.ks-global-toast-logo {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
 }
 
 .ks-global-toast-content {

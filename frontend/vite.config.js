@@ -21,13 +21,24 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,png,svg,wasm}'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024
       },
-      includeAssets: ['favicon-32x32.png', 'android-chrome-192x192.png', 'android-chrome-512x512.png'],
+      includeAssets: [
+        'favicon.ico',
+        'favicon-16x16.png',
+        'favicon-32x32.png',
+        'apple-touch-icon-180.png',
+        'kaufsync-logo.png',
+        'kaufsync-icon-any-192.png',
+        'kaufsync-icon-any-512.png',
+        'kaufsync-icon-maskable-192.png',
+        'kaufsync-icon-maskable-512.png',
+        'kaufsync-badge-96.png'
+      ],
       manifest: {
         name: 'KaufSync',
         short_name: 'KaufSync',
         title: 'KaufSync',
-        theme_color: '#0f1115',
-        background_color: '#0f1115',
+        theme_color: '#0a0f1a',
+        background_color: '#0a0f1a',
         display: 'standalone',
         orientation: 'portrait',
         shortcuts: [
@@ -36,21 +47,21 @@ export default defineConfig({
             short_name: 'Hinzufügen',
             description: 'Direkt einen Artikel zur zuletzt geöffneten Liste hinzufügen',
             url: '/?shortcut=add',
-            icons: [{ src: '/android-chrome-192x192.png', sizes: '192x192', type: 'image/png' }]
+            icons: [{ src: '/kaufsync-icon-any-192.png', sizes: '192x192', type: 'image/png' }]
           },
           {
             name: 'Barcode scannen',
             short_name: 'Scannen',
             description: 'Direkt den Barcode-Scanner öffnen',
             url: '/?shortcut=scan',
-            icons: [{ src: '/android-chrome-192x192.png', sizes: '192x192', type: 'image/png' }]
+            icons: [{ src: '/kaufsync-icon-any-192.png', sizes: '192x192', type: 'image/png' }]
           },
           {
             name: 'Rezept importieren',
             short_name: 'Rezept',
             description: 'Zutaten per Link oder Text importieren',
             url: '/?shortcut=recipe',
-            icons: [{ src: '/android-chrome-192x192.png', sizes: '192x192', type: 'image/png' }]
+            icons: [{ src: '/kaufsync-icon-any-192.png', sizes: '192x192', type: 'image/png' }]
           }
         ],
         share_target: {
@@ -64,20 +75,28 @@ export default defineConfig({
         },
         icons: [
           {
-            src: '/android-chrome-192x192.png',
+            src: '/kaufsync-icon-any-192.png',
             sizes: '192x192',
-            type: 'image/png'
+            type: 'image/png',
+            purpose: 'any'
           },
           {
-            src: '/android-chrome-512x512.png',
-            sizes: '512x512',
-            type: 'image/png'
-          },
-          {
-            src: '/android-chrome-512x512.png',
+            src: '/kaufsync-icon-any-512.png',
             sizes: '512x512',
             type: 'image/png',
-            purpose: 'any maskable'
+            purpose: 'any'
+          },
+          {
+            src: '/kaufsync-icon-maskable-192.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'maskable'
+          },
+          {
+            src: '/kaufsync-icon-maskable-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable'
           }
         ]
       }

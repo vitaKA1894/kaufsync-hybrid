@@ -11,8 +11,8 @@ self.addEventListener('push', function(event) {
         const data = event.data.json();
         const options = {
             body: data.body,
-            icon: '/android-chrome-192x192.png',
-            badge: '/android-chrome-192x192.png',
+            icon: data.icon || '/kaufsync-icon-any-192.png',
+            badge: data.badge || '/kaufsync-badge-96.png',
             data: {
                 url: data.url || '/'
             }

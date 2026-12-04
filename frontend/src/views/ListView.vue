@@ -2237,7 +2237,7 @@ onUnmounted(() => {
 
     <header class="page-topbar list-topbar">
       <div class="list-topbar-left">
-        <img src="/android-chrome-512x512.png" alt="KaufSync Logo" class="list-topbar-logo">
+        <img src="/kaufsync-logo.png" alt="KaufSync Logo" class="list-topbar-logo">
         <button class="ks-icon-btn" @click.stop="router.push('/')" aria-label="Zurück">
           <svg viewBox="0 0 24 24"><path d="M11.175 19 4 12l7.175-7 1.425 1.4L7.85 11H20v2H7.85l4.75 4.6Z"/></svg>
         </button>

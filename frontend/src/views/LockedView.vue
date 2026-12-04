@@ -14,6 +14,9 @@ const logout = () => {
 <template>
   <div class="page-shell login-view">
     <div class="page-panel login-panel" style="text-align: center; padding: 48px 24px;">
+      <div class="status-brand-logo">
+        <img src="/kaufsync-logo.png" alt="KaufSync Logo" />
+      </div>
       <h1 style="color: var(--ks-error); margin-bottom: 16px;">Account gesperrt</h1>
       <p style="color: var(--ks-text); font-size: 16px; margin-bottom: 32px;">
         Dein Account wurde von einem Administrator gesperrt. Bitte wende dich an den Support.
@@ -32,5 +35,15 @@ const logout = () => {
 .login-panel {
   width: 100%;
   max-width: 400px;
+}
+.status-brand-logo {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 18px;
+}
+.status-brand-logo img {
+  width: 84px;
+  height: 84px;
+  object-fit: contain;
 }
 </style>

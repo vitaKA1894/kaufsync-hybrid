@@ -289,7 +289,7 @@ const formattedTime = computed(() => {
     <header class="public-header">
       <div class="brand-row">
         <div class="brand-badge">
-          <img src="/android-chrome-512x512.png" alt="KaufSync Logo" class="brand-logo-img" />
+          <img src="/kaufsync-logo.png" alt="KaufSync Logo" class="brand-logo-img" />
           <span class="brand-text">KaufSync</span>
         </div>
         <div class="badge-readonly">

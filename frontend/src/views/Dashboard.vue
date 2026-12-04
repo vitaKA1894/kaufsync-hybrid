@@ -969,7 +969,7 @@ onUnmounted(() => {
 
     <header class="page-topbar" style="justify-content: space-between;">
       <div style="display: flex; align-items: center; gap: 8px;">
-        <img src="/android-chrome-512x512.png" alt="Logo" style="height: 48px; object-fit: contain;" />
+        <img src="/kaufsync-logo.png" alt="KaufSync Logo" style="height: 48px; object-fit: contain;" />
         <h1 style="margin: 0; font-size: 22px;">Meine Listen</h1>
       </div>
       <div style="display: flex; align-items: center; gap: 8px;">

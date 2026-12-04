@@ -134,11 +134,7 @@ const executeAccountDeletion = async () => {
       <!-- HEADER & BRANDING -->
       <header class="delete-header">
         <div class="brand-badge">
-          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="9" cy="21" r="1" fill="currentColor"></circle>
-            <circle cx="20" cy="21" r="1" fill="currentColor"></circle>
-            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
-          </svg>
+          <img src="/kaufsync-logo.png" alt="KaufSync Logo" class="brand-logo-img" />
         </div>
         <h1 class="brand-title">KaufSync</h1>
         <p class="brand-subtitle">Konto & Daten dauerhaft löschen</p>
@@ -343,16 +339,18 @@ const executeAccountDeletion = async () => {
 }
 
 .brand-badge {
-  width: 54px;
-  height: 54px;
-  border-radius: 16px;
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(14, 165, 233, 0.4));
-  border: 1px solid rgba(56, 189, 248, 0.4);
+  width: 56px;
+  height: 56px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #38bdf8;
   margin-bottom: 4px;
+}
+
+.brand-logo-img {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
 }
 
 .brand-title {

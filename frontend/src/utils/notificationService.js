@@ -157,7 +157,9 @@ export async function showIncomingNotification({ title = 'KaufSync', body = '', 
             title,
             body,
             channelId: 'kaufsync_channel',
-            smallIcon: 'ic_launcher',
+            smallIcon: 'ic_stat_kaufsync',
+            largeIcon: 'ic_kaufsync_logo',
+            iconColor: '#0EA5E9',
             isExactNotification: false,
             isExactMandatory: false,
             extra: {
@@ -179,15 +181,15 @@ export async function showIncomingNotification({ title = 'KaufSync', body = '', 
         const reg = await navigator.serviceWorker.ready;
         reg.showNotification(title, {
           body,
-          icon: '/android-chrome-192x192.png',
-          badge: '/android-chrome-192x192.png',
+          icon: '/kaufsync-icon-any-192.png',
+          badge: '/kaufsync-badge-96.png',
           data: { url }
         });
         return true;
       } else {
         const n = new Notification(title, {
           body,
-          icon: '/android-chrome-192x192.png'
+          icon: '/kaufsync-icon-any-192.png'
         });
         if (url) {
           n.onclick = () => {
@@ -258,7 +260,9 @@ export async function triggerTestNotification({ title = 'KaufSync', body = 'Bena
             title,
             body,
             channelId: 'kaufsync_channel',
-            smallIcon: 'ic_launcher',
+            smallIcon: 'ic_stat_kaufsync',
+            largeIcon: 'ic_kaufsync_logo',
+            iconColor: '#0EA5E9',
             isExactNotification: false,
             isExactMandatory: false,
             extra: {
@@ -277,12 +281,15 @@ export async function triggerTestNotification({ title = 'KaufSync', body = 'Bena
         const reg = await navigator.serviceWorker.ready;
         reg.showNotification(title, {
           body,
-          icon: '/android-chrome-192x192.png',
-          badge: '/android-chrome-192x192.png'
+          icon: '/kaufsync-icon-any-192.png',
+          badge: '/kaufsync-badge-96.png'
         });
         sentLocally = true;
       } else {
-        new Notification(title, { body });
+        new Notification(title, {
+          body,
+          icon: '/kaufsync-icon-any-192.png'
+        });
         sentLocally = true;
       }
     } catch (e) {

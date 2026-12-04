@@ -177,8 +177,8 @@ const submitForm = async () => {
     <div class="page-panel login-panel">
       <div class="branding">
         <picture class="login-logo">
-          <source srcset="/android-chrome-512x512.png" media="(-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi)" />
-          <img src="/android-chrome-192x192.png" srcset="/android-chrome-512x512.png 2x" alt="KaufSync Logo" />
+          <source srcset="/kaufsync-logo.png" media="(-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi)" />
+          <img src="/kaufsync-icon-any-192.png" srcset="/kaufsync-logo.png 2x" alt="KaufSync Logo" />
         </picture>
         <h1>KaufSync</h1>
         <p>{{ isLogin ? 'Willkommen zurück!' : 'Konto erstellen' }}</p>
