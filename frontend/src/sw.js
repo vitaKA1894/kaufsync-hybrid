@@ -6,40 +6,78 @@ clientsClaim();
 cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST || []);
 
+const DEDUP_CACHE_NAME = 'ks-push-dedup-v1';
+const MAX_DEDUP_ENTRIES = 100;
+
+async function isDuplicatePushNotification(notificationId) {
+    if (!notificationId) return false;
+    try {
+        const cache = await caches.open(DEDUP_CACHE_NAME);
+        const keyUrl = new URL(`/__ks_notif_dedup/${encodeURIComponent(String(notificationId))}`, self.location.origin).href;
+        const existing = await cache.match(keyUrl);
+        if (existing) {
+            return true;
+        }
+        await cache.put(keyUrl, new Response(String(Date.now())));
+        const keys = await cache.keys();
+        if (keys.length > MAX_DEDUP_ENTRIES) {
+            const excess = keys.slice(0, keys.length - MAX_DEDUP_ENTRIES);
+            await Promise.all(excess.map(k => cache.delete(k)));
+        }
+        return false;
+    } catch {
+        return false;
+    }
+}
+
 self.addEventListener('push', function(event) {
     if (event.data) {
-        const data = event.data.json();
+        let data = {};
+        try {
+            data = event.data.json();
+        } catch {
+            data = { title: 'KaufSync', body: event.data.text() || '' };
+        }
+
+        const notifId = data.notification_id || data.id || null;
+        const tag = notifId ? `ks-notif-${String(notifId)}` : undefined;
         const options = {
-            body: data.body,
+            body: data.body || '',
             icon: data.icon || '/kaufsync-icon-any-192.png',
             badge: data.badge || '/kaufsync-badge-96.png',
+            tag,
+            renotify: false,
             data: {
-                url: data.url || '/'
+                url: data.url || '/',
+                notificationId: notifId
             }
         };
 
         event.waitUntil(
-            self.registration.showNotification(data.title, options)
+            isDuplicatePushNotification(notifId).then((isDup) => {
+                if (isDup) return;
+                return self.registration.showNotification(data.title || 'KaufSync', options);
+            })
         );
     }
 });
 
 self.addEventListener('notificationclick', function(event) {
     event.notification.close();
+    const targetUrl = event.notification?.data?.url || '/';
     event.waitUntil(
-        clients.matchAll({ type: 'window' }).then(windowClients => {
-            if (event.notification.data.url) {
-                // Check if there is already a window/tab open with the target URL
-                for (var i = 0; i < windowClients.length; i++) {
-                    var client = windowClients[i];
-                    if (client.url.includes(event.notification.data.url) && 'focus' in client) {
-                        return client.focus();
+        clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windowClients => {
+            for (let i = 0; i < windowClients.length; i++) {
+                const client = windowClients[i];
+                if ('focus' in client) {
+                    if ('navigate' in client && !client.url.endsWith(targetUrl)) {
+                        return client.navigate(targetUrl).then(c => (c ? c.focus() : client.focus()));
                     }
+                    return client.focus();
                 }
-                // If not, open a new window
-                if (clients.openWindow) {
-                    return clients.openWindow(event.notification.data.url);
-                }
+            }
+            if (clients.openWindow) {
+                return clients.openWindow(targetUrl);
             }
         })
     );

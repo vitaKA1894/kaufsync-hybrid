@@ -1,6 +1,6 @@
 import { ref, computed } from 'vue';
-import { apiUrl } from '../config/api';
-import { isOnline } from '../services/syncService';
+import { apiUrl } from '../config/api.js';
+import { isOnline } from '../services/syncService.js';
 
 export const incomingJoinRequests = ref([]);
 export const pendingInvitations = ref([]);
@@ -61,12 +61,13 @@ export const unreadNotificationsCount = computed(() =>
   notifications.value.filter(n => !n.is_read).length
 );
 
+// Badge strictly reflects open/pending list join requests only (regular logs contribute 0)
 export const openRequestsCount = computed(() =>
-  incomingJoinRequests.value.length + pendingInvitations.value.length
+  incomingJoinRequests.value.length
 );
 
 export const totalBadgeCount = computed(() =>
-  openRequestsCount.value + unreadNotificationsCount.value
+  openRequestsCount.value
 );
 
 export const formattedBadgeCount = computed(() =>
@@ -74,6 +75,7 @@ export const formattedBadgeCount = computed(() =>
 );
 
 const ALERTED_IDS_KEY = 'ks_alerted_notif_ids';
+const MAX_ALERTED_IDS = 100;
 
 export function getAlertedNotifIds() {
   try {
@@ -90,9 +92,18 @@ export function markNotifAlertedLocally(id) {
   try {
     const set = getAlertedNotifIds();
     set.add(String(id));
-    const trimmed = Array.from(set).slice(-120);
+    const trimmed = Array.from(set).slice(-MAX_ALERTED_IDS);
     localStorage.setItem(ALERTED_IDS_KEY, JSON.stringify(trimmed));
   } catch {}
+}
+
+export function tryClaimNotificationDelivery(id) {
+  if (!id) return true;
+  const key = String(id);
+  const set = getAlertedNotifIds();
+  if (set.has(key)) return false;
+  markNotifAlertedLocally(key);
+  return true;
 }
 
 export async function refreshInbox({ includeNotifications = true } = {}) {
@@ -157,12 +168,12 @@ export async function markAllNotificationsRead() {
   } catch {}
 }
 
-export async function clearReadNotifications() {
-  notifications.value = notifications.value.filter(n => !n.is_read);
+export async function clearAllNotifications() {
+  notifications.value = [];
   const token = localStorage.getItem('token');
   if (!token || !isOnline.value) return;
   try {
-    await fetch(apiUrl('/api/notifications/clear-read'), {
+    await fetch(apiUrl('/api/notifications'), {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` }
     });

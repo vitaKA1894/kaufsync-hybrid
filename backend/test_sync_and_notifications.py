@@ -69,7 +69,8 @@ def test_sync_activity_logging_and_shopping_notifications():
         # Check: Did Vita receive a notification in db?
         notifs_vita = db.query(models.Notification).filter(models.Notification.user_id == vita.id).all()
         assert len(notifs_vita) == 1, f"Expected 1 notification for Vita, got {len(notifs_vita)}"
-        assert "🛒 Ich gehe einkaufen!" in notifs_vita[0].title
+        assert "Ich gehe einkaufen!" in notifs_vita[0].title
+        assert "🛒" not in notifs_vita[0].title and "🛒" not in notifs_vita[0].body
         assert "Karo" in notifs_vita[0].body
         print("✓ Verified: Member Vita received shopping notification.")
 
@@ -81,7 +82,7 @@ def test_sync_activity_logging_and_shopping_notifications():
         assert notif_resp.status_code == 200
         unread_data = notif_resp.json()
         assert len(unread_data) == 1
-        assert unread_data[0]["title"] == "🛒 Ich gehe einkaufen!"
+        assert unread_data[0]["title"] == "Ich gehe einkaufen!"
         print("✓ Verified: GET /api/notifications?unread_only=true returns unread notification.")
 
         # 4. Karo mutates items via POST /api/lists/{list_id}/sync
@@ -273,17 +274,26 @@ def test_notification_5_cap_dedup_and_join_request_protection():
         assert len(rows) == 5, f"Expected 5 notifications, got {len(rows)}"
         assert [r["title"] for r in rows] == ["Event 8", "Event 7", "Event 6", "Event 5", "Event 4"]
 
-        # Repeated KaufSync Test calls must deduplicate into 1 entry and still keep <= 5 total
+        # Legacy emoji test entries + repeated KaufSync Test calls must deduplicate into 1 emoji-free entry with fresh IDs
+        db.add(models.Notification(user_id=owner.id, title="🛒 KaufSync Test", body="Alt 🎉", action_url="/"))
+        db.commit()
+
+        test_ids = []
         for _ in range(3):
             t_resp = client.post("/api/push/test", headers={"Authorization": f"Bearer {token_owner}"})
             assert t_resp.status_code == 200
+            test_ids.append(t_resp.json().get("notification_id"))
+
+        assert len(set(test_ids)) == 3, "Each new test notification must yield a fresh unique notification_id"
 
         resp2 = client.get("/api/notifications", headers={"Authorization": f"Bearer {token_owner}"})
         assert resp2.status_code == 200
         rows2 = resp2.json()
         assert len(rows2) == 5
-        test_entries = [r for r in rows2 if r["title"] == "KaufSync Test"]
+        test_entries = [r for r in rows2 if "KaufSync Test" in r["title"]]
         assert len(test_entries) == 1, f"Expected 1 deduplicated KaufSync Test entry, got {len(test_entries)}"
+        assert test_entries[0]["title"] == "KaufSync Test"
+        assert "🎉" not in test_entries[0]["body"] and "🛒" not in test_entries[0]["title"]
 
         # Pending join request must remain completely untouched
         jr_resp = client.get("/api/join-requests/incoming", headers={"Authorization": f"Bearer {token_owner}"})

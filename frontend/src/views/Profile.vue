@@ -7,7 +7,11 @@ import { isOnline } from '../services/syncService';
 import {
   getNotificationPermissionStatus,
   requestNotificationPermission,
-  triggerTestNotification
+  triggerTestNotification,
+  syncNativeNotificationService,
+  stopNativeNotificationService,
+  getNativeServiceDiagnostics,
+  openAndroidBatterySettings
 } from '../utils/notificationService';
 import { isWakeLockSupported } from '../utils/wakeLockService';
 import { isHapticFeedbackEnabled, setHapticFeedbackEnabled, triggerLightHaptic } from '../utils/hapticsService';
@@ -50,13 +54,10 @@ import {
   incomingJoinRequests,
   pendingInvitations,
   notifications,
-  unreadNotificationsCount,
   totalBadgeCount,
   formattedBadgeCount,
   refreshInbox,
-  markNotificationRead,
-  markAllNotificationsRead,
-  clearReadNotifications,
+  clearAllNotifications,
   formatRelativeTime
 } from '../utils/inboxService';
 
@@ -168,9 +169,6 @@ const handleInvitationAction = async (inv, action) => {
 
 const openNotificationItem = async (notif) => {
   if (!notif) return;
-  if (!notif.is_read) {
-    await markNotificationRead(notif.id);
-  }
   const target = notif.action_url;
   if (target && !target.startsWith('/profile')) {
     router.push(target);
@@ -287,8 +285,16 @@ const showBonusCardsSheet = ref(false);
 const bonusCardsDrag = useBottomSheetDrag(() => { showBonusCardsSheet.value = false; });
 const bonusCardsCount = computed(() => Object.keys(loyaltyCardsMap.value).length);
 
+const nativeDiagnostics = ref({
+  isNative: false,
+  running: false,
+  batteryOptimizationIgnored: true,
+  permissionGranted: true
+});
+
 const checkPermissions = async () => {
   permissionStatus.value = await getNotificationPermissionStatus();
+  nativeDiagnostics.value = await getNativeServiceDiagnostics();
 };
 
 const loadUserProfile = async () => {
@@ -332,6 +338,8 @@ const loadUserProfile = async () => {
     setPriceEstimateEnabled(user.value.show_price_estimate);
     user.value.include_deposit_in_estimate = data.include_deposit_in_estimate ?? isDepositEstimateEnabled();
     setDepositEstimateEnabled(user.value.include_deposit_in_estimate);
+    await syncNativeNotificationService({ enabled: user.value.settings_push_async_events });
+    await checkPermissions();
   } catch (error) {
     console.error(error);
   }
@@ -402,7 +410,8 @@ const enableNotifications = async () => {
     await checkPermissions();
 
     if (granted || permissionStatus.value === 'granted') {
-      successMessage.value = 'Benachrichtigungen wurden erfolgreich aktiviert! 🎉';
+      successMessage.value = 'Benachrichtigungen wurden erfolgreich aktiviert!';
+      await syncNativeNotificationService({ enabled: true });
       await updateProfile(true);
     } else if (permissionStatus.value === 'denied') {
       errorMessage.value = 'Benachrichtigungen sind im Android-System deaktiviert. Bitte in den Handy-Einstellungen aktivieren.';
@@ -425,8 +434,8 @@ const sendTest = async () => {
   isTestingNotification.value = true;
   try {
     await triggerTestNotification({
-      title: '🛒 KaufSync Test',
-      body: 'Super! Deine Benachrichtigungen funktionieren einwandfrei.'
+      title: 'KaufSync Test',
+      body: 'Benachrichtigungen funktionieren einwandfrei!'
     });
     successMessage.value = 'Test-Benachrichtigung gesendet!';
     setTimeout(() => (successMessage.value = ''), 3000);
@@ -530,6 +539,7 @@ const confirmDeleteAccount = async () => {
     clearLocalUserMappings();
     clearLocalTemplates();
     clearLocalPrices();
+    await stopNativeNotificationService();
     await clearNativeWidgetOnLogout();
     await clearAllLocalData();
     router.push('/login?deleted=1');
@@ -545,6 +555,7 @@ const logout = async () => {
   clearLocalTemplates();
   clearLocalPrices();
   clearLocalPaybackState();
+  await stopNativeNotificationService();
   await clearNativeWidgetOnLogout();
   await clearAllLocalData();
   router.push('/login');
@@ -554,6 +565,20 @@ const goBack = () => router.push('/');
 
 // Keep Screen Awake
 const isWakeLockAvail = ref(isWakeLockSupported());
+
+const handleTogglePushAsync = async () => {
+  if (user.value.settings_push_async_events) {
+    if (permissionStatus.value !== 'granted') {
+      await requestNotificationPermission();
+    }
+    await syncNativeNotificationService({ enabled: true });
+  } else {
+    await syncNativeNotificationService({ enabled: false });
+    await stopNativeNotificationService();
+  }
+  await checkPermissions();
+  await updateProfile(true);
+};
 
 const handleToggleKeepScreenAwake = async () => {
   localStorage.setItem('ks_keep_screen_awake', String(user.value.keep_screen_awake));
@@ -1219,25 +1244,15 @@ onMounted(async () => {
         <section class="profile-group">
           <div class="profile-group-head-row">
             <span class="profile-group-label">MITTEILUNGEN</span>
-            <div style="display: flex; align-items: center; gap: 10px;">
-              <button
-                v-if="unreadNotificationsCount > 0"
-                type="button"
-                class="inbox-mark-all-btn"
-                @click="markAllNotificationsRead"
-              >
-                Alle gelesen
-              </button>
-              <button
-                v-if="notifications.some(n => n.is_read)"
-                type="button"
-                class="inbox-mark-all-btn"
-                style="color: #94a3b8;"
-                @click="clearReadNotifications"
-              >
-                Leeren
-              </button>
-            </div>
+            <button
+              v-if="notifications.length > 0"
+              type="button"
+              class="inbox-mark-all-btn"
+              style="color: #94a3b8;"
+              @click="clearAllNotifications"
+            >
+              Leeren
+            </button>
           </div>
           <div class="profile-group-card">
             <div v-if="notifications.length === 0" class="inbox-empty-row">
@@ -1248,10 +1263,9 @@ onMounted(async () => {
               :key="notif.id"
               type="button"
               class="inbox-notif-row"
-              :class="{ 'is-unread': !notif.is_read, 'has-border-top': idx > 0 }"
+              :class="{ 'has-border-top': idx > 0 }"
               @click="openNotificationItem(notif)"
             >
-              <span class="inbox-unread-dot" :class="{ active: !notif.is_read }"></span>
               <div class="inbox-notif-body">
                 <div class="inbox-notif-top">
                   <span class="inbox-notif-title">{{ notif.title }}</span>
@@ -1287,10 +1301,32 @@ onMounted(async () => {
                 </div>
               </div>
               <label class="ks-switch">
-                <input type="checkbox" v-model="user.settings_push_async_events" @change="() => updateProfile(true)" />
+                <input type="checkbox" v-model="user.settings_push_async_events" @change="handleTogglePushAsync" />
                 <span class="ks-switch-slider"></span>
               </label>
             </div>
+
+            <template v-if="user.settings_push_async_events && nativeDiagnostics.isNative && !nativeDiagnostics.batteryOptimizationIgnored">
+              <div class="profile-row-divider"></div>
+              <div class="profile-toggle-row">
+                <div class="profile-row-leading">
+                  <span class="profile-row-icon" style="color: #f59e0b;">
+                    <UiIcon name="ui-wenns-passt" :size="18" color="#f59e0b" />
+                  </span>
+                  <div class="profile-row-text">
+                    <span class="profile-row-title">Hintergrund-Zuverlässigkeit</span>
+                    <span class="profile-row-sub">Akku-Optimierung deaktivieren für sofortige Push-Zustellung</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="profile-inline-pill-btn"
+                  @click="openAndroidBatterySettings"
+                >
+                  Akku-Einstellungen
+                </button>
+              </div>
+            </template>
 
             <template v-if="user.settings_push_async_events">
               <div class="profile-row-divider"></div>
@@ -2846,24 +2882,6 @@ onMounted(async () => {
   border: none;
   text-align: left;
   cursor: pointer;
-}
-
-.inbox-notif-row.is-unread {
-  background: rgba(56, 189, 248, 0.06);
-}
-
-.inbox-unread-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 9999px;
-  margin-top: 5px;
-  flex-shrink: 0;
-  background: transparent;
-}
-
-.inbox-unread-dot.active {
-  background: #38bdf8;
-  box-shadow: 0 0 8px rgba(56, 189, 248, 0.65);
 }
 
 .inbox-notif-body {

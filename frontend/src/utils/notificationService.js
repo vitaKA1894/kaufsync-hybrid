@@ -1,10 +1,12 @@
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { apiUrl } from '../config/api';
+import { apiUrl, getApiBaseUrl } from '../config/api';
+import { tryClaimNotificationDelivery } from './inboxService';
 
-/**
- * Helper to convert a Base64 URL string to a Uint8Array for VAPID.
- */
+const KaufSyncNotifications = registerPlugin('KaufSyncNotifications');
+
+const NOTIF_ENABLED_PREF_KEY = 'ks_native_notifications_enabled';
+
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
   const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -16,14 +18,11 @@ function urlBase64ToUint8Array(base64String) {
   return outputArray;
 }
 
-/**
- * Initialize default Android notification channel.
- */
 export async function setupNotificationChannels() {
   if (Capacitor.isNativePlatform()) {
     try {
       await LocalNotifications.createChannel({
-        id: 'kaufsync_channel',
+        id: 'kaufsync_alerts_channel',
         name: 'KaufSync Mitteilungen',
         description: 'Benachrichtigungen über neue Artikel, Einkäufe und Listen-Aktivitäten',
         importance: 4, // HIGH
@@ -37,10 +36,80 @@ export async function setupNotificationChannels() {
   }
 }
 
-/**
- * Check permission state across Native and Web.
- * Returns: 'granted' | 'denied' | 'prompt'
- */
+export async function syncNativeNotificationService({ enabled = null } = {}) {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    const token = localStorage.getItem('token');
+    let userId = '';
+    try {
+      const u = JSON.parse(localStorage.getItem('user') || localStorage.getItem('cachedUser') || '{}');
+      if (u?.id) userId = String(u.id);
+    } catch {}
+
+    let effectiveEnabled = enabled;
+    if (effectiveEnabled === null) {
+      const saved = localStorage.getItem(NOTIF_ENABLED_PREF_KEY);
+      effectiveEnabled = saved === null ? true : saved !== 'false';
+    } else {
+      localStorage.setItem(NOTIF_ENABLED_PREF_KEY, String(Boolean(effectiveEnabled)));
+    }
+
+    await KaufSyncNotifications.syncAuthAndStart({
+      apiBaseUrl: getApiBaseUrl(),
+      token: token && token !== 'undefined' ? token : '',
+      userId,
+      enabled: Boolean(effectiveEnabled)
+    });
+  } catch (e) {
+    console.warn('Could not sync native notification service:', e);
+  }
+}
+
+export async function stopNativeNotificationService() {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await KaufSyncNotifications.stopService();
+  } catch (e) {
+    console.warn('Could not stop native notification service:', e);
+  }
+}
+
+export async function getNativeServiceDiagnostics() {
+  if (!Capacitor.isNativePlatform()) {
+    return {
+      isNative: false,
+      running: false,
+      batteryOptimizationIgnored: true,
+      permissionGranted: true
+    };
+  }
+  try {
+    const res = await KaufSyncNotifications.getServiceStatus();
+    return {
+      isNative: true,
+      running: Boolean(res?.running),
+      batteryOptimizationIgnored: Boolean(res?.batteryOptimizationIgnored),
+      permissionGranted: Boolean(res?.permissionGranted)
+    };
+  } catch (e) {
+    return {
+      isNative: true,
+      running: false,
+      batteryOptimizationIgnored: true,
+      permissionGranted: true
+    };
+  }
+}
+
+export async function openAndroidBatterySettings() {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await KaufSyncNotifications.openBatteryOptimizationSettings();
+  } catch (e) {
+    console.warn('Could not open battery optimization settings:', e);
+  }
+}
+
 export async function getNotificationPermissionStatus() {
   if (Capacitor.isNativePlatform()) {
     try {
@@ -63,9 +132,6 @@ export async function getNotificationPermissionStatus() {
   return 'denied';
 }
 
-/**
- * Request notification permissions from OS (Android runtime prompt or Web prompt).
- */
 export async function requestNotificationPermission() {
   let granted = false;
 
@@ -75,16 +141,19 @@ export async function requestNotificationPermission() {
       granted = res.display === 'granted';
       if (granted) {
         await setupNotificationChannels();
+        await syncNativeNotificationService({ enabled: true });
       }
     } catch (e) {
       console.error('Error requesting LocalNotifications permission:', e);
     }
-  } else if (typeof window !== 'undefined' && 'Notification' in window) {
+    return granted;
+  }
+
+  if (typeof window !== 'undefined' && 'Notification' in window) {
     const res = await Notification.requestPermission();
     granted = res === 'granted';
   }
 
-  // Also attempt Web Push subscription if supported
   if (granted) {
     await registerWebPushSubscription().catch(err => {
       console.warn('Web push subscription failed or not supported in this context:', err);
@@ -94,10 +163,8 @@ export async function requestNotificationPermission() {
   return granted;
 }
 
-/**
- * Register Web Push VAPID subscription with backend.
- */
 export async function registerWebPushSubscription() {
+  if (Capacitor.isNativePlatform()) return null;
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
     return null;
   }
@@ -142,54 +209,43 @@ export async function registerWebPushSubscription() {
 }
 
 /**
- * Display an incoming push / event notification across Native and Web.
+ * Single delivery owner per platform:
+ * - On Android native, the Foreground Service is the sole OS notification owner.
+ * - On PWA, Web Push handles background OS notifications; WebView never duplicates an already claimed notification_id.
  */
-export async function showIncomingNotification({ title = 'KaufSync', body = '', url = '/' } = {}) {
-  // 1. Native Android / iOS via Capacitor
+export async function showIncomingNotification({
+  notificationId = null,
+  title = 'KaufSync',
+  body = '',
+  url = '/'
+} = {}) {
   if (Capacitor.isNativePlatform()) {
-    try {
-      await setupNotificationChannels();
-      const notifId = Math.floor(Math.random() * 2147483647);
-      await LocalNotifications.schedule({
-        notifications: [
-          {
-            id: notifId,
-            title,
-            body,
-            channelId: 'kaufsync_channel',
-            smallIcon: 'ic_stat_kaufsync',
-            largeIcon: 'ic_kaufsync_logo',
-            iconColor: '#0EA5E9',
-            isExactNotification: false,
-            isExactMandatory: false,
-            extra: {
-              url
-            }
-          }
-        ]
-      });
-      return true;
-    } catch (e) {
-      console.warn('Could not schedule native local notification:', e);
-    }
+    return false;
   }
 
-  // 2. Browser / PWA: System Notification if permission is granted
+  if (notificationId && !tryClaimNotificationDelivery(notificationId)) {
+    return false;
+  }
+
   if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
     try {
+      const tag = notificationId ? `ks-notif-${String(notificationId)}` : undefined;
       if ('serviceWorker' in navigator) {
         const reg = await navigator.serviceWorker.ready;
-        reg.showNotification(title, {
+        await reg.showNotification(title, {
           body,
           icon: '/kaufsync-icon-any-192.png',
           badge: '/kaufsync-badge-96.png',
-          data: { url }
+          tag,
+          renotify: false,
+          data: { url, notificationId }
         });
         return true;
       } else {
         const n = new Notification(title, {
           body,
-          icon: '/kaufsync-icon-any-192.png'
+          icon: '/kaufsync-icon-any-192.png',
+          tag
         });
         if (url) {
           n.onclick = () => {
@@ -209,14 +265,15 @@ export async function showIncomingNotification({ title = 'KaufSync', body = '', 
   return false;
 }
 
-/**
- * Ensure push notification subscription is registered with backend.
- */
 export async function ensurePushSubscription() {
   const token = localStorage.getItem('token');
   if (!token) return;
 
   try {
+    if (Capacitor.isNativePlatform()) {
+      await syncNativeNotificationService();
+      return;
+    }
     const status = await getNotificationPermissionStatus();
     if (status === 'granted') {
       await registerWebPushSubscription();
@@ -226,10 +283,12 @@ export async function ensurePushSubscription() {
   }
 }
 
-/**
- * Setup global notification listeners (e.g. click handling).
- */
+let listenersRegistered = false;
+
 export function setupNotificationListeners(router) {
+  if (listenersRegistered) return;
+  listenersRegistered = true;
+
   if (Capacitor.isNativePlatform()) {
     try {
       LocalNotifications.addListener('localNotificationActionPerformed', (action) => {
@@ -244,73 +303,32 @@ export function setupNotificationListeners(router) {
   }
 }
 
-/**
- * Send an immediate test notification.
- */
-export async function triggerTestNotification({ title = 'KaufSync', body = 'Benachrichtigungen funktionieren einwandfrei! 🎉' } = {}) {
-  let sentLocally = false;
+export async function triggerTestNotification({ title = 'KaufSync Test', body = 'Benachrichtigungen funktionieren einwandfrei!' } = {}) {
+  let triggered = false;
+  const token = localStorage.getItem('token');
 
-  if (Capacitor.isNativePlatform()) {
+  if (token) {
     try {
-      await setupNotificationChannels();
-      await LocalNotifications.schedule({
-        notifications: [
-          {
-            id: Math.floor(Math.random() * 100000),
-            title,
-            body,
-            channelId: 'kaufsync_channel',
-            smallIcon: 'ic_stat_kaufsync',
-            largeIcon: 'ic_kaufsync_logo',
-            iconColor: '#0EA5E9',
-            isExactNotification: false,
-            isExactMandatory: false,
-            extra: {
-              url: '/'
-            }
-          }
-        ]
-      });
-      sentLocally = true;
-    } catch (e) {
-      console.error('Failed to schedule native local notification:', e);
-    }
-  } else if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-    try {
-      if ('serviceWorker' in navigator) {
-        const reg = await navigator.serviceWorker.ready;
-        reg.showNotification(title, {
-          body,
-          icon: '/kaufsync-icon-any-192.png',
-          badge: '/kaufsync-badge-96.png'
-        });
-        sentLocally = true;
-      } else {
-        new Notification(title, {
-          body,
-          icon: '/kaufsync-icon-any-192.png'
-        });
-        sentLocally = true;
-      }
-    } catch (e) {
-      console.warn('Failed to show web notification:', e);
-    }
-  }
-
-  // Also trigger backend test endpoint to test server push pipeline
-  try {
-    const token = localStorage.getItem('token');
-    if (token) {
-      await fetch(apiUrl('/api/push/test'), {
+      const res = await fetch(apiUrl('/api/push/test'), {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`
         }
       });
+      if (res.ok) {
+        const data = await res.json();
+        const notifId = data?.notification_id || null;
+        triggered = true;
+
+        // On Web/PWA without an active push subscription, show a deduplicated fallback OS notification
+        if (!Capacitor.isNativePlatform() && (!data?.subscriptions_count || data.subscriptions_count === 0)) {
+          await showIncomingNotification({ notificationId: notifId, title, body, url: '/' });
+        }
+      }
+    } catch (e) {
+      console.warn('Backend push test error:', e);
     }
-  } catch (e) {
-    console.warn('Backend push test error:', e);
   }
 
-  return sentLocally;
+  return triggered;
 }

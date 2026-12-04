@@ -60,16 +60,17 @@ assert.strictEqual(swSrc.includes('/android-chrome-'), false, 'sw.js must not re
 
 const notifSrc = fs.readFileSync(path.join(srcDir, 'utils/notificationService.js'), 'utf-8');
 assert.strictEqual(notifSrc.includes("smallIcon: 'ic_launcher'"), false, 'LocalNotifications must not use ic_launcher as smallIcon');
-assert.ok(notifSrc.includes("smallIcon: 'ic_stat_kaufsync'"), 'LocalNotifications must use monochrome ic_stat_kaufsync');
-assert.ok(notifSrc.includes("largeIcon: 'ic_kaufsync_logo'"), 'LocalNotifications must use full-color ic_kaufsync_logo as largeIcon');
-assert.ok(notifSrc.includes("iconColor: '#0EA5E9'"), 'LocalNotifications must use brand accent iconColor');
 assert.ok(notifSrc.includes('/kaufsync-icon-any-192.png'), 'Web Notification fallback must use transparent KaufSync icon');
 assert.ok(notifSrc.includes('/kaufsync-badge-96.png'), 'Web Notification fallback must use monochrome white badge');
 
-// 5. Verify In-App views & toast use transparent /kaufsync-logo.png and zero generic cart SVG
+const javaServiceSrc = fs.readFileSync(path.join(frontendDir, 'android/app/src/main/java/com/kaufsync/app/KaufSyncNotificationService.java'), 'utf-8');
+assert.ok(javaServiceSrc.includes('R.drawable.ic_stat_kaufsync'), 'Android Foreground Service must use monochrome ic_stat_kaufsync');
+assert.ok(javaServiceSrc.includes('R.drawable.ic_kaufsync_logo'), 'Android Foreground Service must use full-color ic_kaufsync_logo as largeIcon');
+assert.ok(javaServiceSrc.includes('R.color.notification_accent'), 'Android Foreground Service must use notification_accent');
+
+// 5. Verify In-App views use transparent /kaufsync-logo.png and zero generic cart SVG
 const appVue = fs.readFileSync(path.join(srcDir, 'App.vue'), 'utf-8');
-assert.ok(appVue.includes('/kaufsync-logo.png'), 'App.vue global notification toast must render transparent KaufSync logo');
-assert.strictEqual(appVue.includes('M3 3h2l.4 2M7 13h10'), false, 'App.vue toast must not render generic shopping-cart SVG');
+assert.strictEqual(appVue.includes('M3 3h2l.4 2M7 13h10'), false, 'App.vue must not render generic shopping-cart SVG');
 
 const deleteVue = fs.readFileSync(path.join(srcDir, 'views/DeleteAccount.vue'), 'utf-8');
 assert.ok(deleteVue.includes('/kaufsync-logo.png'), 'DeleteAccount.vue must render transparent KaufSync logo');

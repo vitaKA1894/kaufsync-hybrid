@@ -21,13 +21,16 @@ public class MainActivity extends BridgeActivity {
     private String pendingSharedImageData = null;
     private String pendingSharedImagePath = null;
     private String pendingShortcutUri = null;
+    private String pendingNotificationUrl = null;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(KaufSyncWidgetPlugin.class);
+        registerPlugin(KaufSyncNotificationPlugin.class);
         super.onCreate(savedInstanceState);
         handleSendIntent(getIntent());
         handleShortcutIntent(getIntent());
+        handleNotificationTapIntent(getIntent());
     }
 
     @Override
@@ -36,6 +39,39 @@ public class MainActivity extends BridgeActivity {
         setIntent(intent);
         handleSendIntent(intent);
         handleShortcutIntent(intent);
+        handleNotificationTapIntent(intent);
+    }
+
+    private void handleNotificationTapIntent(Intent intent) {
+        if (intent == null) return;
+        String url = intent.getStringExtra(KaufSyncNotificationService.EXTRA_NOTIFICATION_URL);
+        if (url != null && !url.trim().isEmpty()) {
+            pendingNotificationUrl = url.trim();
+            dispatchPendingNotificationUrl();
+        }
+    }
+
+    private void dispatchPendingNotificationUrl() {
+        if (pendingNotificationUrl == null) return;
+        if (this.bridge != null && this.bridge.getWebView() != null) {
+            final String urlToDispatch = pendingNotificationUrl;
+            pendingNotificationUrl = null;
+            this.bridge.getWebView().post(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        String quoted = JSONObject.quote(urlToDispatch);
+                        String js = "(function() {" +
+                            "window.__pendingNotificationUrl = " + quoted + ";" +
+                            "window.dispatchEvent(new CustomEvent('appNotificationNavigate', { detail: { url: " + quoted + " } }));" +
+                            "})();";
+                        bridge.getWebView().evaluateJavascript(js, null);
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                    }
+                }
+            });
+        }
     }
 
     private void handleShortcutIntent(Intent intent) {
@@ -203,6 +239,7 @@ public class MainActivity extends BridgeActivity {
             this.bridge.getWebView().getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
             dispatchPendingShare();
             dispatchPendingShortcut();
+            dispatchPendingNotificationUrl();
         }
     }
 }

@@ -503,6 +503,8 @@ def register(user_data: schemas.UserCreate, background_tasks: BackgroundTasks, d
                     }
                 }
                 payload = {
+                    "id": notification.id,
+                    "notification_id": notification.id,
                     "title": notification.title,
                     "body": notification.body,
                     "url": notification.action_url
@@ -1174,6 +1176,22 @@ def prune_user_notifications(db: Session, user_id: str, keep: int = MAX_NOTIFICA
         db.delete(old_notif)
     return len(rows) - keep
 
+def _strip_notification_emojis(text: str) -> str:
+    if not text:
+        return ""
+    cleaned_chars = []
+    for ch in text:
+        cp = ord(ch)
+        if (
+            0x1F300 <= cp <= 0x1FAFF
+            or 0x2600 <= cp <= 0x27BF
+            or cp in (0xFE0E, 0xFE0F, 0x200D)
+        ):
+            continue
+        cleaned_chars.append(ch)
+    return " ".join("".join(cleaned_chars).split())
+
+
 def create_and_prune_notification(
     db: Session,
     user_id: str,
@@ -1182,31 +1200,25 @@ def create_and_prune_notification(
     action_url: str | None = None,
     deduplicate: bool = True
 ) -> models.Notification:
-    """Create (or deduplicate) a notification for `user_id` and enforce the 5-notification cap."""
-    clean_title = (title or "").strip()
+    """Create (or replace/deduplicate) a notification for `user_id` with a fresh notification_id and enforce the 5-notification cap."""
+    clean_title = _strip_notification_emojis(title)
+    clean_body = _strip_notification_emojis(body)
     if deduplicate:
-        existing = (
-            db.query(models.Notification)
-            .filter(
-                models.Notification.user_id == user_id,
-                models.Notification.title == clean_title,
-                models.Notification.action_url == action_url,
-            )
-            .order_by(models.Notification.created_at.desc())
-            .first()
+        titles_to_replace = [clean_title]
+        if clean_title == "KaufSync Test":
+            titles_to_replace.append("🛒 KaufSync Test")
+        q = db.query(models.Notification).filter(
+            models.Notification.user_id == user_id,
+            models.Notification.title.in_(titles_to_replace),
         )
-        if existing:
-            existing.body = body
-            existing.is_read = False
-            existing.created_at = models.utc_now()
-            db.flush()
-            prune_user_notifications(db, user_id)
-            return existing
+        if clean_title != "KaufSync Test":
+            q = q.filter(models.Notification.action_url == action_url)
+        q.delete(synchronize_session=False)
 
     notif = models.Notification(
         user_id=user_id,
         title=clean_title,
-        body=body,
+        body=clean_body,
         action_url=action_url,
     )
     db.add(notif)
@@ -1249,6 +1261,16 @@ def clear_read_notifications(db: Session = Depends(get_db), current_user: models
     db.commit()
     return {"status": "ok", "deleted": deleted}
 
+@app.delete("/api/notifications")
+def clear_all_notifications(db: Session = Depends(get_db), current_user: models.User = Depends(auth.get_current_user)):
+    deleted = (
+        db.query(models.Notification)
+        .filter(models.Notification.user_id == current_user.id)
+        .delete(synchronize_session=False)
+    )
+    db.commit()
+    return {"status": "ok", "deleted": deleted}
+
 @app.post("/api/push/subscribe")
 def subscribe_push(sub_data: schemas.PushSubscriptionCreate, db: Session = Depends(get_db), current_user: models.User = Depends(auth.get_current_user)):
     # Check if subscription already exists for endpoint
@@ -1272,7 +1294,7 @@ def subscribe_push(sub_data: schemas.PushSubscriptionCreate, db: Session = Depen
     return {"status": "ok"}
 
 @app.post("/api/push/test")
-def test_push_notification(
+async def test_push_notification(
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(auth.get_current_user)
@@ -1281,7 +1303,7 @@ def test_push_notification(
         db,
         user_id=current_user.id,
         title="KaufSync Test",
-        body="Benachrichtigungen funktionieren einwandfrei! 🎉",
+        body="Benachrichtigungen funktionieren einwandfrei!",
         action_url="/"
     )
     db.commit()
@@ -1290,9 +1312,30 @@ def test_push_notification(
         background_tasks.add_task(
             send_push_notification,
             {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
-            {"title": notif.title, "body": notif.body, "url": notif.action_url}
+            {
+                "id": notif.id,
+                "notification_id": notif.id,
+                "title": notif.title,
+                "body": notif.body,
+                "url": notif.action_url
+            }
         )
-    return {"status": "ok", "subscriptions_count": len(subs), "message": "Testbenachrichtigung gesendet"}
+    await manager.broadcast_user(str(current_user.id), {
+        "event": "NEW_NOTIFICATION",
+        "payload": {
+            "id": notif.id,
+            "notification_id": notif.id,
+            "title": notif.title,
+            "body": notif.body,
+            "url": notif.action_url
+        }
+    })
+    return {
+        "status": "ok",
+        "notification_id": notif.id,
+        "subscriptions_count": len(subs),
+        "message": "Testbenachrichtigung gesendet"
+    }
 
 @app.put("/api/users/me/password")
 def change_password(
@@ -2375,18 +2418,27 @@ async def join_list(
                 background_tasks.add_task(
                     send_push_notification,
                     {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
-                    {"title": notif.title, "body": notif.body, "url": notif.action_url}
+                    {
+                        "id": notif.id,
+                        "notification_id": notif.id,
+                        "title": notif.title,
+                        "body": notif.body,
+                        "url": notif.action_url
+                    }
                 )
         await manager.broadcast_user(str(owner.id), {
             "event": "JOIN_REQUEST_RECEIVED",
             "payload": {
+                "id": notif.id,
+                "notification_id": notif.id,
                 "list_id": db_list.id,
                 "list_name": db_list.name,
                 "request_id": new_req.id,
                 "user_name": current_user.display_name,
                 "title": notif.title,
                 "body": notif.body,
-                "url": notif.action_url
+                "url": notif.action_url,
+                "push_enabled": is_user_push_enabled(owner, 'settings_push_members')
             }
         })
 
@@ -2514,8 +2566,25 @@ async def approve_join_request(
             background_tasks.add_task(
                 send_push_notification,
                 {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
-                {"title": notif.title, "body": notif.body, "url": notif.action_url}
+                {
+                    "id": notif.id,
+                    "notification_id": notif.id,
+                    "title": notif.title,
+                    "body": notif.body,
+                    "url": notif.action_url
+                }
             )
+        await manager.broadcast_user(str(target_user.id), {
+            "event": "NEW_NOTIFICATION",
+            "payload": {
+                "id": notif.id,
+                "notification_id": notif.id,
+                "title": notif.title,
+                "body": notif.body,
+                "url": notif.action_url,
+                "list_id": db_list.id
+            }
+        })
 
     await manager.broadcast_user(str(db_list.created_by), {
         "event": "LIST_UPDATED",
@@ -2674,16 +2743,25 @@ async def direct_grant_member(
             background_tasks.add_task(
                 send_push_notification,
                 {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
-                {"title": notif.title, "body": notif.body, "url": notif.action_url}
+                {
+                    "id": notif.id,
+                    "notification_id": notif.id,
+                    "title": notif.title,
+                    "body": notif.body,
+                    "url": notif.action_url
+                }
             )
 
     await manager.broadcast_user(str(target_user.id), {
         "event": "NEW_NOTIFICATION",
         "payload": {
+            "id": notif.id,
+            "notification_id": notif.id,
             "title": notif.title,
             "body": notif.body,
             "url": notif.action_url,
-            "list_id": db_list.id
+            "list_id": db_list.id,
+            "push_enabled": is_user_push_enabled(target_user, 'settings_push_members')
         }
     })
     await manager.broadcast_user(str(target_user.id), {"event": "LIST_UPDATED"})
@@ -2763,18 +2841,27 @@ async def invite_user(
             background_tasks.add_task(
                 send_push_notification,
                 {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
-                {"title": notif.title, "body": notif.body, "url": notif.action_url}
+                {
+                    "id": notif.id,
+                    "notification_id": notif.id,
+                    "title": notif.title,
+                    "body": notif.body,
+                    "url": notif.action_url
+                }
             )
 
     await manager.broadcast_user(str(invitee.id), {
         "event": "INVITATION_RECEIVED",
         "payload": {
+            "id": notif.id,
+            "notification_id": notif.id,
             "list_id": db_list.id,
             "list_name": db_list.name,
             "inviter_name": current_user.display_name,
             "title": notif.title,
             "body": notif.body,
-            "url": notif.action_url
+            "url": notif.action_url,
+            "push_enabled": is_user_push_enabled(invitee, 'settings_push_members')
         }
     })
 
@@ -2900,9 +2987,17 @@ async def create_item(
                     background_tasks.add_task(
                         send_push_notification,
                         {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
-                        {"title": notif.title, "body": notif.body, "url": notif.action_url}
+                        {
+                            "id": notif.id,
+                            "notification_id": notif.id,
+                            "title": notif.title,
+                            "body": notif.body,
+                            "url": notif.action_url
+                        }
                     )
                 item_ws_notifications.append((str(member.id), {
+                    "id": notif.id,
+                    "notification_id": notif.id,
                     "title": notif.title,
                     "body": notif.body,
                     "url": notif.action_url,
@@ -3123,9 +3218,17 @@ async def create_items_bulk(
                         background_tasks.add_task(
                             send_push_notification,
                             {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
-                            {"title": notif.title, "body": notif.body, "url": notif.action_url}
+                            {
+                                "id": notif.id,
+                                "notification_id": notif.id,
+                                "title": notif.title,
+                                "body": notif.body,
+                                "url": notif.action_url
+                            }
                         )
                     bulk_ws_notifications.append((str(member.id), {
+                        "id": notif.id,
+                        "notification_id": notif.id,
                         "title": notif.title,
                         "body": notif.body,
                         "url": notif.action_url,
@@ -3250,7 +3353,7 @@ async def start_shopping(
             notif = create_and_prune_notification(
                 db,
                 user_id=member.id,
-                title="🛒 Ich gehe einkaufen!",
+                title="Ich gehe einkaufen!",
                 body=f"{user_display} ist jetzt für „{db_list.name}“ einkaufen. Brauchst du noch etwas?",
                 action_url=f"/list/{db_list.id}"
             )
@@ -3260,19 +3363,25 @@ async def start_shopping(
                     background_tasks.add_task(
                         send_push_notification,
                         {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
-                        {"title": notif.title, "body": notif.body, "url": notif.action_url}
+                        {
+                            "id": notif.id,
+                            "notification_id": notif.id,
+                            "title": notif.title,
+                            "body": notif.body,
+                            "url": notif.action_url
+                        }
                     )
-            # Zusätzlich an den persönlichen WebSocket-Kanal des Mitglieds senden
-            await manager.broadcast_user(str(member.id), {
-                "event": "NEW_NOTIFICATION",
-                "payload": {
-                    "id": notif.id,
-                    "title": notif.title,
-                    "body": notif.body,
-                    "url": notif.action_url,
-                    "list_id": list_id
-                }
-            })
+                await manager.broadcast_user(str(member.id), {
+                    "event": "NEW_NOTIFICATION",
+                    "payload": {
+                        "id": notif.id,
+                        "notification_id": notif.id,
+                        "title": notif.title,
+                        "body": notif.body,
+                        "url": notif.action_url,
+                        "list_id": list_id
+                    }
+                })
     db.commit()
 
     # Live WebSocket Broadcast an alle aktiven Teilnehmer der Liste
@@ -3282,7 +3391,7 @@ async def start_shopping(
             "list_id": list_id,
             "user_id": current_user.id,
             "user_name": user_display,
-            "title": "🛒 Ich gehe einkaufen!",
+            "title": "Ich gehe einkaufen!",
             "body": f"{user_display} ist jetzt für „{db_list.name}“ einkaufen. Brauchst du noch etwas?",
             "url": f"/list/{db_list.id}"
         }
@@ -3317,7 +3426,7 @@ async def finish_shopping(
             notif = create_and_prune_notification(
                 db,
                 user_id=member.id,
-                title="✅ Einkauf abgeschlossen",
+                title="Einkauf abgeschlossen",
                 body=f"{user_display} hat den Einkauf für „{db_list.name}“ beendet.",
                 action_url=f"/list/{db_list.id}"
             )
@@ -3326,12 +3435,19 @@ async def finish_shopping(
                 background_tasks.add_task(
                     send_push_notification,
                     {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
-                    {"title": notif.title, "body": notif.body, "url": notif.action_url}
+                    {
+                        "id": notif.id,
+                        "notification_id": notif.id,
+                        "title": notif.title,
+                        "body": notif.body,
+                        "url": notif.action_url
+                    }
                 )
             await manager.broadcast_user(str(member.id), {
                 "event": "NEW_NOTIFICATION",
                 "payload": {
                     "id": notif.id,
+                    "notification_id": notif.id,
                     "title": notif.title,
                     "body": notif.body,
                     "url": notif.action_url,
@@ -3445,6 +3561,7 @@ async def update_item(
             db_list = db_item.shopping_list
             members_list = db_list.members + ([db_list.creator] if db_list.creator else [])
             members = {member.id: member for member in members_list if member}.values()
+            item_complete_ws = []
             for member in members:
                 if member.id != current_user.id and is_user_push_enabled(member, 'settings_push_completed_items'):
                     notif = create_and_prune_notification(
@@ -3459,9 +3576,28 @@ async def update_item(
                         background_tasks.add_task(
                             send_push_notification,
                             {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
-                            {"title": notif.title, "body": notif.body, "url": notif.action_url}
+                            {
+                                "id": notif.id,
+                                "notification_id": notif.id,
+                                "title": notif.title,
+                                "body": notif.body,
+                                "url": notif.action_url
+                            }
                         )
+                    item_complete_ws.append((str(member.id), {
+                        "id": notif.id,
+                        "notification_id": notif.id,
+                        "title": notif.title,
+                        "body": notif.body,
+                        "url": notif.action_url,
+                        "list_id": db_list.id
+                    }))
             db.commit()
+            for target_uid, ws_payload in item_complete_ws:
+                await manager.broadcast_user(target_uid, {
+                    "event": "NEW_NOTIFICATION",
+                    "payload": ws_payload
+                })
 
         await manager.broadcast(db_item.list_id, {
             "event": "CHANGELOG_UPDATED",
@@ -3748,12 +3884,19 @@ async def sync_list(
                     background_tasks.add_task(
                         send_push_notification,
                         {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
-                        {"title": notif.title, "body": notif.body, "url": notif.action_url}
+                        {
+                            "id": notif.id,
+                            "notification_id": notif.id,
+                            "title": notif.title,
+                            "body": notif.body,
+                            "url": notif.action_url
+                        }
                     )
                 await manager.broadcast_user(str(member.id), {
                     "event": "NEW_NOTIFICATION",
                     "payload": {
                         "id": notif.id,
+                        "notification_id": notif.id,
                         "title": notif.title,
                         "body": notif.body,
                         "url": notif.action_url,
@@ -3780,12 +3923,19 @@ async def sync_list(
                     background_tasks.add_task(
                         send_push_notification,
                         {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
-                        {"title": notif.title, "body": notif.body, "url": notif.action_url}
+                        {
+                            "id": notif.id,
+                            "notification_id": notif.id,
+                            "title": notif.title,
+                            "body": notif.body,
+                            "url": notif.action_url
+                        }
                     )
                 await manager.broadcast_user(str(member.id), {
                     "event": "NEW_NOTIFICATION",
                     "payload": {
                         "id": notif.id,
+                        "notification_id": notif.id,
                         "title": notif.title,
                         "body": notif.body,
                         "url": notif.action_url,
