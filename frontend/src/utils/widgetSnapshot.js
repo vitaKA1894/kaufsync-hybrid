@@ -3,43 +3,24 @@ import { findTaxonomyItem } from './search.js';
 import {
   CATEGORY_COLORS,
   DEFAULT_CATEGORY_ORDER,
-  normalizeCategory
+  getStorePresetOrder,
+  normalizeCategory,
+  normalizeCategoryOrder,
+  resolveStorePreset
 } from './categories.js';
 
 const DEFAULT_ORDER = [...DEFAULT_CATEGORY_ORDER];
 
-const DRUGSTORE_ORDER = [
-  'Drogerie & Pflege',
-  'Haushalt & Putzen',
-  'Tierbedarf',
-  'Sonstiges & Saison',
-  'Getränke',
-  'Süßigkeiten & Snacks',
-  'Frühstück & Kaffee',
-  'Trockenvorrat & Konserven',
-  'Öle, Saucen & Gewürze',
-  'Backen',
-  'Kühlregal & Molkerei',
-  'Tiefkühlkost',
-  'Brot & Backwaren',
-  'Obst & Gemüse',
-  'Fleisch, Wurst & Fisch'
-];
-
-export function inferStoreKey(listName) {
-  const lower = String(listName || '').toLowerCase();
-  const known = ['aldi', 'dm', 'edeka', 'kaufland', 'lidl', 'metro', 'müller', 'mueller', 'netto', 'penny', 'rewe', 'rossmann', 'selgros'];
-  for (const k of known) {
-    if (lower.includes(k)) return k === 'müller' ? 'mueller' : k;
-  }
-  return 'generic';
+export function inferStoreKey(listName, storePreset = null) {
+  return resolveStorePreset(storePreset, listName) || 'generic';
 }
 
-export function getDefaultCategoryOrderForList(listName, customOrder = null) {
-  if (Array.isArray(customOrder) && customOrder.length > 0) return customOrder;
-  const key = inferStoreKey(listName);
-  if (key === 'dm' || key === 'rossmann') return [...DRUGSTORE_ORDER];
-  return [...DEFAULT_ORDER];
+export function getDefaultCategoryOrderForList(listName, customOrder = null, storePreset = null) {
+  const presetOrder = getStorePresetOrder(storePreset, listName);
+  if (Array.isArray(customOrder) && customOrder.length > 0) {
+    return normalizeCategoryOrder(customOrder, presetOrder);
+  }
+  return presetOrder;
 }
 
 function mapLegacyCategory(catName, itemName = '') {
@@ -124,7 +105,11 @@ export function buildWidgetSnapshot({
   for (const list of (lists || [])) {
     if (!list || !list.id) continue;
     const rawItems = itemsByListId[list.id] || list.items || [];
-    const order = getDefaultCategoryOrderForList(list.name, customCategoryOrders[list.id]);
+    const order = getDefaultCategoryOrderForList(
+      list.name,
+      customCategoryOrders[list.id] || list.category_order,
+      list.store_preset || null
+    );
     const sorted = sortItemsByAisleOrder(rawItems, order)
       .filter(it => !pendingSet.has(`${list.id}:${it.id}`) && !pendingSet.has(it.id));
 
@@ -147,7 +132,7 @@ export function buildWidgetSnapshot({
     listsSummary.push({
       id: list.id,
       name: list.name,
-      store_key: inferStoreKey(list.name),
+      store_key: inferStoreKey(list.name, list.store_preset || null),
       open_count: widgetItems.length
     });
     serializedItemsByList[list.id] = widgetItems;

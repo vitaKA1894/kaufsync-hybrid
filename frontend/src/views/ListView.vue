@@ -29,8 +29,14 @@ import {
   CATEGORIES,
   DEFAULT_CATEGORY_ORDER,
   DEFAULT_FALLBACK_CATEGORY,
-  normalizeCategory
+  STORE_TEMPLATE_OPTIONS,
+  getStorePresetLabel,
+  getStorePresetOrder,
+  normalizeCategory,
+  normalizeCategoryOrder,
+  resolveStorePreset
 } from '../utils/categories';
+import { syncListCategoryOrderCache } from '../utils/marketPassHelpers';
 import { isValid15CategoryOrder } from '../utils/clientMigration';
 import { useBottomSheetDrag } from '../utils/useBottomSheetDrag';
 import SyncStatusBadge from '../components/SyncStatusBadge.vue';
@@ -712,94 +718,124 @@ watch(metaTagCounts, (newCounts) => {
   }
 }, { deep: true });
 
-// --- MARKT SPEZIFISCHE DEFAULTS (JSON-Konfiguration) ---
-const DRUGSTORE_DEFAULT_ORDER = [
-  'Drogerie & Pflege',
-  'Haushalt & Putzen',
-  'Tierbedarf',
-  'Sonstiges & Saison',
-  'Getränke',
-  'Süßigkeiten & Snacks',
-  'Frühstück & Kaffee',
-  'Trockenvorrat & Konserven',
-  'Öle, Saucen & Gewürze',
-  'Backen',
-  'Kühlregal & Molkerei',
-  'Tiefkühlkost',
-  'Brot & Backwaren',
-  'Obst & Gemüse',
-  'Fleisch, Wurst & Fisch'
-];
-
-const chainsConfig = {
-  aldi: { marketType: "discounter", defaultOrder: [...DEFAULT_CATEGORY_ORDER] },
-  lidl: { marketType: "discounter", defaultOrder: [...DEFAULT_CATEGORY_ORDER] },
-  netto: { marketType: "discounter", defaultOrder: [...DEFAULT_CATEGORY_ORDER] },
-  penny: { marketType: "discounter", defaultOrder: [...DEFAULT_CATEGORY_ORDER] },
-  rewe: { marketType: "supermarket", defaultOrder: [...DEFAULT_CATEGORY_ORDER] },
-  edeka: { marketType: "supermarket", defaultOrder: [...DEFAULT_CATEGORY_ORDER] },
-  kaufland: { marketType: "supermarket", defaultOrder: [...DEFAULT_CATEGORY_ORDER] },
-  dm: {
-    marketType: "drugstore",
-    defaultOrder: [...DRUGSTORE_DEFAULT_ORDER],
-    categoryMeta: { "Obst & Gemüse": { deprioritized: true }, "Fleisch, Wurst & Fisch": { deprioritized: true }, "Brot & Backwaren": { deprioritized: true }, "Kühlregal & Molkerei": { deprioritized: true }, "Tiefkühlkost": { deprioritized: true } }
-  },
-  rossmann: {
-    marketType: "drugstore",
-    defaultOrder: [...DRUGSTORE_DEFAULT_ORDER],
-    categoryMeta: { "Obst & Gemüse": { deprioritized: true }, "Fleisch, Wurst & Fisch": { deprioritized: true }, "Brot & Backwaren": { deprioritized: true }, "Kühlregal & Molkerei": { deprioritized: true }, "Tiefkühlkost": { deprioritized: true } }
-  },
-  metro: { marketType: "wholesale", defaultOrder: [...DEFAULT_CATEGORY_ORDER] },
-  selgros: { marketType: "wholesale", defaultOrder: [...DEFAULT_CATEGORY_ORDER] }
-};
-
 const selectedCategory = ref(predefinedCategories[predefinedCategories.length - 1]); // Default: Sonstiges & Saison
-const categoryOrder = ref([]); 
-const isCustomOrder = ref(false); // Flag, um zu wissen ob der User überschrieben hat
+const categoryOrder = ref([...DEFAULT_CATEGORY_ORDER]);
+const selectedStoreTemplate = ref('default');
 
-// Ermittelt anhand des Listennamens die zugehörige Kette (z.B. "dm Einkauf" -> "dm")
 const currentChainKey = computed(() => {
   if (!currentList.value) return null;
-  const name = currentList.value.name.toLowerCase();
-  return Object.keys(chainsConfig).find(key => name.includes(key)) || null;
+  return resolveStorePreset(currentList.value.store_preset, currentList.value.name);
+});
+
+const isCustomOrder = computed(() => {
+  if (!categoryOrder.value || categoryOrder.value.length === 0) return false;
+  const storeDefault = getStorePresetOrder(currentList.value?.store_preset, currentList.value?.name);
+  return JSON.stringify(categoryOrder.value) !== JSON.stringify(storeDefault);
 });
 
 const currentMarketAccent = computed(() =>
   getStoreMonogramMeta(currentList.value?.name || '').accent
 );
 
-// Lädt Sortierung: Prio 1 = User Override (LocalStorage), Prio 2 = Markt-Default, Prio 3 = Fallback
+// Lädt Sortierung: Prio 1 = pending Offline-Edit (LocalStorage), Prio 2 = Server-Order, Prio 3 = Markt-Default
 const loadCategoryOrder = () => {
+  const listDefault = getStorePresetOrder(currentList.value?.store_preset, currentList.value?.name);
+  selectedStoreTemplate.value = resolveStorePreset(currentList.value?.store_preset, currentList.value?.name) || 'default';
+
+  const isDirtyLocal = localStorage.getItem(`ks_sort_dirty_${listId}`) === '1';
   const saved = localStorage.getItem(`ks_sort_${listId}`);
+
+  if (isDirtyLocal && saved) {
+    try {
+      const parsed = JSON.parse(saved);
+      if (isValid15CategoryOrder(parsed)) {
+        categoryOrder.value = parsed;
+        return;
+      }
+    } catch {}
+  }
+
+  if (currentList.value && Array.isArray(currentList.value.category_order) && currentList.value.category_order.length > 0) {
+    const normalized = normalizeCategoryOrder(currentList.value.category_order, listDefault);
+    categoryOrder.value = normalized;
+    localStorage.setItem(`ks_sort_${listId}`, JSON.stringify(normalized));
+    return;
+  }
+
   if (saved) {
     try {
       const parsed = JSON.parse(saved);
       if (isValid15CategoryOrder(parsed)) {
         categoryOrder.value = parsed;
-        isCustomOrder.value = true;
         return;
       }
-      // Stale legacy 8-category order: remove so market resets cleanly to 15-category default
       localStorage.removeItem(`ks_sort_${listId}`);
     } catch (e) {}
   }
 
-  isCustomOrder.value = false;
-  const chainKey = currentChainKey.value;
-  if (chainKey && chainsConfig[chainKey]) {
-    categoryOrder.value = [...chainsConfig[chainKey].defaultOrder];
-  } else {
-    categoryOrder.value = predefinedCategories.map(c => c.name);
-  }
+  categoryOrder.value = listDefault;
 };
 
 // Synchrone Initialisierung direkt beim Laden der Komponente
 loadCategoryOrder();
 
-const saveCategoryOrder = () => {
-  localStorage.setItem(`ks_sort_${listId}`, JSON.stringify(categoryOrder.value));
-  isCustomOrder.value = true;
+const persistAisleOrderToBackend = async (bodyPayload) => {
+  const token = localStorage.getItem('token');
+  if (!token || !isOnline.value) {
+    localStorage.setItem(`ks_sort_dirty_${listId}`, '1');
+    return null;
+  }
+  try {
+    const res = await fetchWithTimeout(apiUrl(`/api/lists/${listId}/aisle-order`), {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify(bodyPayload)
+    });
+    if (res.ok) {
+      const updatedList = await res.json();
+      localStorage.removeItem(`ks_sort_dirty_${listId}`);
+      currentList.value = { ...(currentList.value || {}), ...updatedList };
+      syncListCategoryOrderCache(updatedList);
+      try {
+        const cached = JSON.parse(localStorage.getItem('cachedLists') || '[]');
+        if (Array.isArray(cached)) {
+          const nextCached = cached.map(l => (l.id === listId ? { ...l, ...updatedList } : l));
+          localStorage.setItem('cachedLists', JSON.stringify(nextCached));
+        }
+      } catch {}
+      return updatedList;
+    }
+  } catch (err) {
+    console.warn('Aisle order sync failed, kept local:', err);
+  }
+  localStorage.setItem(`ks_sort_dirty_${listId}`, '1');
+  return null;
+};
+
+const syncLocalAisleState = (orderArr, storePresetOverride = undefined) => {
+  const normalized = normalizeCategoryOrder(
+    orderArr,
+    getStorePresetOrder(storePresetOverride !== undefined ? storePresetOverride : currentList.value?.store_preset, currentList.value?.name)
+  );
+  categoryOrder.value = normalized;
+  localStorage.setItem(`ks_sort_${listId}`, JSON.stringify(normalized));
+  if (currentList.value) {
+    currentList.value = {
+      ...currentList.value,
+      category_order: normalized,
+      ...(storePresetOverride !== undefined ? { store_preset: storePresetOverride } : {})
+    };
+  }
   scheduleWidgetSnapshotSync();
+  return normalized;
+};
+
+const saveCategoryOrder = () => {
+  const normalized = syncLocalAisleState(categoryOrder.value);
+  persistAisleOrderToBackend({ category_order: normalized });
 };
 
 const moveCategory = (index, delta) => {
@@ -813,10 +849,28 @@ const moveCategory = (index, delta) => {
   announceStatus(`„${catName}“ auf Position ${targetIdx + 1} von ${nextOrder.length} verschoben`);
 };
 
-const resetCategoryOrder = () => {
+const applyStoreTemplateFromSelect = async () => {
+  const templateKey = selectedStoreTemplate.value || 'default';
+  const resolvedPreset = templateKey === 'default' ? null : resolveStorePreset(templateKey);
+  const nextOrder = getStorePresetOrder(templateKey, null);
+  syncLocalAisleState(nextOrder, resolvedPreset);
+  triggerLightHaptic();
+  const label = getStorePresetLabel(templateKey);
+  successMessage.value = `Vorlage „${label}“ angewendet.`;
+  setTimeout(() => {
+    if (successMessage.value && successMessage.value.startsWith('Vorlage')) successMessage.value = '';
+  }, 3000);
+  await persistAisleOrderToBackend({ store_preset: templateKey });
+};
+
+const resetCategoryOrder = async () => {
   localStorage.removeItem(`ks_sort_${listId}`);
-  loadCategoryOrder();
-  scheduleWidgetSnapshotSync();
+  localStorage.removeItem(`ks_sort_dirty_${listId}`);
+  const resetPreset = resolveStorePreset(currentList.value?.store_preset, currentList.value?.name);
+  const defaultOrder = getStorePresetOrder(resetPreset, currentList.value?.name);
+  syncLocalAisleState(defaultOrder, resetPreset);
+  selectedStoreTemplate.value = resetPreset || 'default';
+  await persistAisleOrderToBackend({ reset_to_default: true });
   showSortSheet.value = false;
   successMessage.value = "Sortierung auf Markt-Standard zurückgesetzt.";
   setTimeout(() => successMessage.value = '', 3000);
@@ -901,10 +955,20 @@ const loadItems = async () => {
 
     localStorage.setItem('cachedLists', JSON.stringify(lists));
     allUserLists.value = lists;
+    lists.forEach(l => syncListCategoryOrderCache(l));
     await saveLocalLists(lists);
 
     currentList.value = lists.find(l => l.id === listId);
     if (currentList.value) items.value = currentList.value.items;
+    if (localStorage.getItem(`ks_sort_dirty_${listId}`) === '1' && isOnline.value) {
+      const pendingOrder = localStorage.getItem(`ks_sort_${listId}`);
+      if (pendingOrder) {
+        try {
+          const parsedOrder = JSON.parse(pendingOrder);
+          persistAisleOrderToBackend({ category_order: parsedOrder });
+        } catch {}
+      }
+    }
     
     // Also process any pending sync queue items
     processSyncQueue();
@@ -977,6 +1041,13 @@ const setupWebSocket = () => {
       } else if (data.event === 'MEMBER_JOINED' || data.event === 'LIST_UPDATED') {
         loadItems();
         if (showShareSheet.value) loadJoinRequests();
+      } else if (data.event === 'AISLE_ORDER_UPDATED') {
+        const p = data.payload;
+        if (p && p.list_id === listId && Array.isArray(p.category_order)) {
+          syncLocalAisleState(p.category_order, p.store_preset);
+          localStorage.removeItem(`ks_sort_dirty_${listId}`);
+          selectedStoreTemplate.value = resolveStorePreset(p.store_preset, currentList.value?.name) || 'default';
+        }
       } else if (data.event === 'JOIN_REQUEST_RECEIVED') {
         if (showShareSheet.value) loadJoinRequests();
       } else if (data.event === 'SHOPPING_STARTED') {
@@ -2372,7 +2443,21 @@ onUnmounted(() => {
             </button>
           </div>
         </div>
-        
+
+        <div class="sort-template-bar">
+          <label for="list-store-template-select" class="sort-template-label">Markt-Vorlage anwenden</label>
+          <select
+            id="list-store-template-select"
+            v-model="selectedStoreTemplate"
+            class="sort-template-select"
+            @change="applyStoreTemplateFromSelect"
+          >
+            <option v-for="opt in STORE_TEMPLATE_OPTIONS" :key="opt.id" :value="opt.id">
+              {{ opt.label }}
+            </option>
+          </select>
+        </div>
+
         <div class="sort-list sort-list--scrollable" ref="sortListRef">
           <div
             v-for="(catName, index) in categoryOrder"
@@ -4323,6 +4408,32 @@ onUnmounted(() => {
   flex-shrink: 0;
   padding-top: 12px;
   border-top: 1px solid rgba(148, 163, 184, 0.14);
+}
+.sort-template-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0 12px;
+  flex-shrink: 0;
+}
+.sort-template-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+.sort-template-select {
+  min-height: 44px;
+  max-width: 170px;
+  flex: 1 1 auto;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: #131b2e;
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  font-size: 14px;
+  font-weight: 600;
 }
 .sort-item {
   display: flex; align-items: center; justify-content: space-between;

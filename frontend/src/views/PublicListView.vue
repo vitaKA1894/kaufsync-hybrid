@@ -10,7 +10,9 @@ import {
   CATEGORIES,
   DEFAULT_CATEGORY_ORDER,
   DEFAULT_FALLBACK_CATEGORY,
-  normalizeCategory
+  getStorePresetOrder,
+  normalizeCategory,
+  normalizeCategoryOrder
 } from '../utils/categories';
 import { isItemUnavailable } from '../utils/itemTransfer';
 import { computeListCheckoutSummary } from '../utils/priceEstimator';
@@ -147,30 +149,16 @@ const getCategoryDef = (catName) => {
 };
 
 const effectiveCategoryOrder = computed(() => {
+  const fallback = getStorePresetOrder(list.value?.store_preset, list.value?.name);
   const raw = list.value?.category_order;
-  if (!raw) return DEFAULT_CATEGORY_ORDER;
+  if (!raw) return fallback;
   try {
     const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
     if (Array.isArray(parsed) && parsed.length > 0) {
-      const normalized = [];
-      const seen = new Set();
-      for (const entry of parsed) {
-        const mapped = normalizeCategory(entry);
-        if (!seen.has(mapped)) {
-          seen.add(mapped);
-          normalized.push(mapped);
-        }
-      }
-      for (const fallback of DEFAULT_CATEGORY_ORDER) {
-        if (!seen.has(fallback)) {
-          seen.add(fallback);
-          normalized.push(fallback);
-        }
-      }
-      return normalized;
+      return normalizeCategoryOrder(parsed, fallback);
     }
   } catch (e) {}
-  return DEFAULT_CATEGORY_ORDER;
+  return fallback;
 });
 
 const parseTags = (tagsStr) => {

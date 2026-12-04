@@ -36,6 +36,7 @@ class UserUpdate(BaseModel):
     show_restock_suggestions: Optional[bool] = None
     show_price_estimate: Optional[bool] = None
     include_deposit_in_estimate: Optional[bool] = None
+    route_learning_enabled: Optional[bool] = None
 
 # NEU: Für die Passwort-Änderung
 class PasswordUpdate(BaseModel):
@@ -69,6 +70,7 @@ class UserResponse(BaseModel):
     show_restock_suggestions: Optional[bool] = True
     show_price_estimate: Optional[bool] = True
     include_deposit_in_estimate: Optional[bool] = True
+    route_learning_enabled: Optional[bool] = False
 
     class Config:
         from_attributes = True
@@ -86,6 +88,8 @@ class NotificationResponse(BaseModel):
     body: str
     action_url: Optional[str] = None
     event_type: Optional[str] = "general"
+    list_id: Optional[str] = None
+    suggestion_id: Optional[str] = None
     is_read: bool
     created_at: UtcDatetime
     
@@ -98,6 +102,7 @@ class NotificationDetailResponse(BaseModel):
     body: str
     event_type: str = "general"
     list_id: Optional[str] = None
+    suggestion_id: Optional[str] = None
     deep_link_path: str = "/"
     created_at: UtcDatetime
 
@@ -137,6 +142,7 @@ class ItemUpdate(BaseModel):
     category: Optional[str] = None
     tags: Optional[str] = None
     scanned_barcode: Optional[str] = None
+    checked_at: Optional[str] = None
 
 class ItemResponse(ItemBase):
     id: str
@@ -173,7 +179,8 @@ class ListBase(BaseModel):
     icon_name: Optional[str] = "mdi-cart"
 
 class ListCreate(ListBase):
-    pass
+    store_preset: Optional[str] = None
+    category_order: Optional[List[str]] = None
 
 class ListResponse(ListBase):
     id: str
@@ -183,6 +190,8 @@ class ListResponse(ListBase):
     share_code: str
     readonly_token: Optional[str] = None
     readonly_enabled: Optional[bool] = False
+    store_preset: Optional[str] = None
+    category_order: Optional[List[str]] = None
     active_shoppers: List[dict] = []
     members: List[UserResponse] = []
     creator: Optional[UserResponse] = None
@@ -526,6 +535,31 @@ class CrowdPriceAggregateResponse(BaseModel):
 class PriceSnapshotResponse(BaseModel):
     user_prices: List[UserItemPriceResponse] = []
     crowd_prices: List[CrowdPriceAggregateResponse] = []
+
+
+# --- AISLE ORDER & ROUTE LEARNING SCHEMAS ---
+class ListAisleOrderUpdate(BaseModel):
+    category_order: Optional[List[str]] = None
+    store_preset: Optional[str] = None
+    reset_to_default: Optional[bool] = False
+
+
+class RouteOptimizationSuggestionResponse(BaseModel):
+    id: str
+    suggestion_id: str
+    list_id: str
+    list_name: str
+    store_preset: Optional[str] = None
+    owner_user_id: str
+    proposed_order: List[str]
+    current_order_snapshot: List[str]
+    sample_sessions_count: int
+    status: str
+    created_at: UtcDatetime
+    resolved_at: Optional[UtcDatetime] = None
+
+    class Config:
+        from_attributes = True
 
 
 

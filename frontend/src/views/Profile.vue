@@ -56,14 +56,19 @@ import {
   incomingJoinRequests,
   pendingInvitations,
   notifications,
+  pendingRouteOptimizations,
+  optimizationsById,
   totalBadgeCount,
   formattedBadgeCount,
   refreshInbox,
   clearAllNotifications,
+  applyRouteOptimization,
+  dismissRouteOptimization,
   formatRelativeTime,
   removeIncomingJoinRequest,
   removePendingInvitation
 } from '../utils/inboxService';
+import { CATEGORY_COLORS } from '../utils/categories';
 import { fetchWithTimeout, extractErrorDetail } from '../utils/httpClient';
 
 const router = useRouter();
@@ -78,14 +83,21 @@ const scrollToTop = () => {
 };
 
 watch(
-  () => route.query.tab,
-  (tab) => {
+  () => [route.query.tab, route.query.optimization],
+  async ([tab, optId]) => {
     if (tab === 'notifications' || tab === 'security' || tab === 'profile') {
       activeTab.value = tab;
       if (tab === 'notifications') {
         scrollToTop();
-        refreshInbox();
+        await refreshInbox();
+        if (optId) {
+          openRouteSuggestionModal(String(optId));
+        }
       }
+    } else if (optId) {
+      activeTab.value = 'notifications';
+      await refreshInbox();
+      openRouteSuggestionModal(String(optId));
     }
   }
 );
@@ -186,8 +198,130 @@ const handleInvitationAction = async (inv, action) => {
   }
 };
 
+const showRouteReviewModal = ref(false);
+const activeRouteSuggestion = ref(null);
+const isResolvingOptimization = ref(false);
+
+const displayedNotifications = computed(() => {
+  const result = [];
+  const coveredSugIds = new Set();
+  const pendingMap = optimizationsById.value;
+  let regularCount = 0;
+
+  for (const n of notifications.value) {
+    if (!n) continue;
+    if (n.event_type === 'route_optimization') {
+      if (n.suggestion_id && pendingMap[n.suggestion_id]) {
+        result.push(n);
+        coveredSugIds.add(String(n.suggestion_id));
+      }
+    } else if (regularCount < 5) {
+      result.push(n);
+      regularCount++;
+    }
+  }
+
+  for (const sug of pendingRouteOptimizations.value) {
+    if (!sug?.id || coveredSugIds.has(String(sug.id))) continue;
+    result.unshift({
+      id: `opt-${sug.id}`,
+      title: `Laufweg-Optimierung für „${sug.list_name}“`,
+      body: 'Basierend auf deinen letzten Einkäufen wurde eine kürzere Kategorie-Reihenfolge erkannt.',
+      event_type: 'route_optimization',
+      list_id: sug.list_id,
+      suggestion_id: sug.id,
+      created_at: sug.created_at,
+      is_read: false
+    });
+  }
+  return result;
+});
+
+const hasClearableNotifications = computed(() =>
+  notifications.value.some(n => n?.event_type !== 'route_optimization')
+);
+
+const routeComparisonRows = computed(() => {
+  const sug = activeRouteSuggestion.value;
+  if (!sug || !Array.isArray(sug.proposed_order)) return [];
+  const currentArr = Array.isArray(sug.current_order_snapshot) ? sug.current_order_snapshot : [];
+  const currentPosMap = new Map();
+  currentArr.forEach((cat, idx) => currentPosMap.set(cat, idx));
+
+  return sug.proposed_order.map((cat, newIdx) => {
+    const oldIdx = currentPosMap.has(cat) ? currentPosMap.get(cat) : newIdx;
+    const shift = oldIdx - newIdx; // >0 moved earlier (up), <0 moved later (down)
+    return {
+      name: cat,
+      color: CATEGORY_COLORS[cat] || '#94A3B8',
+      newPos: newIdx + 1,
+      oldPos: oldIdx + 1,
+      shift,
+      moved: oldIdx !== newIdx
+    };
+  });
+});
+
+const movedCategoriesCount = computed(() =>
+  routeComparisonRows.value.filter(r => r.moved).length
+);
+
+const openRouteSuggestionModal = (suggestionOrId) => {
+  const sug = typeof suggestionOrId === 'object' && suggestionOrId !== null
+    ? suggestionOrId
+    : pendingRouteOptimizations.value.find(
+        s => String(s.id) === String(suggestionOrId) || String(s.list_id) === String(suggestionOrId)
+      );
+  if (!sug) return;
+  activeRouteSuggestion.value = sug;
+  showRouteReviewModal.value = true;
+};
+
+const closeRouteSuggestionModal = () => {
+  if (isResolvingOptimization.value) return;
+  showRouteReviewModal.value = false;
+  activeRouteSuggestion.value = null;
+};
+
+const handleApplyRouteOptimization = async () => {
+  const sug = activeRouteSuggestion.value;
+  if (!sug || isResolvingOptimization.value) return;
+  isResolvingOptimization.value = true;
+  try {
+    await applyRouteOptimization(sug.id);
+    showRouteReviewModal.value = false;
+    activeRouteSuggestion.value = null;
+    toastSuccess(`Neuer Laufweg für „${sug.list_name}“ übernommen.`);
+    loadShoppingListsAndCards().catch(() => {});
+  } catch (err) {
+    toastError(err?.message || 'Laufweg konnte nicht übernommen werden.');
+  } finally {
+    isResolvingOptimization.value = false;
+  }
+};
+
+const handleDismissRouteOptimization = async () => {
+  const sug = activeRouteSuggestion.value;
+  if (!sug || isResolvingOptimization.value) return;
+  isResolvingOptimization.value = true;
+  try {
+    await dismissRouteOptimization(sug.id);
+    showRouteReviewModal.value = false;
+    activeRouteSuggestion.value = null;
+    toastInfo('Vorschlag verworfen.');
+  } catch (err) {
+    toastError(err?.message || 'Vorschlag konnte nicht verworfen werden.');
+  } finally {
+    isResolvingOptimization.value = false;
+  }
+};
+
 const openNotificationItem = async (notif) => {
   if (!notif) return;
+  if (notif.event_type === 'route_optimization') {
+    openRouteSuggestionModal(notif.suggestion_id || notif.list_id);
+    return;
+  }
   const target = notif.action_url;
   if (target && !target.startsWith('/profile')) {
     router.push(target);
@@ -212,6 +346,7 @@ const user = ref({
   show_restock_suggestions: isRestockSuggestionsEnabled(),
   show_price_estimate: isPriceEstimateEnabled(),
   include_deposit_in_estimate: isDepositEstimateEnabled(),
+  route_learning_enabled: Boolean(_cachedUserInit.route_learning_enabled ?? false),
   settings_push_async_events: true, // Master Switch
   settings_push_new_items: true,
   settings_push_completed_items: true,
@@ -349,6 +484,7 @@ const loadUserProfile = async () => {
     setPriceEstimateEnabled(user.value.show_price_estimate);
     user.value.include_deposit_in_estimate = data.include_deposit_in_estimate ?? isDepositEstimateEnabled();
     setDepositEstimateEnabled(user.value.include_deposit_in_estimate);
+    user.value.route_learning_enabled = Boolean(data.route_learning_enabled ?? false);
     await checkPermissions();
   } catch (error) {
     console.error(error);
@@ -389,11 +525,17 @@ const updateProfile = async (silent = false) => {
         haptic_feedback_enabled: user.value.haptic_feedback_enabled,
         show_restock_suggestions: user.value.show_restock_suggestions,
         show_price_estimate: user.value.show_price_estimate,
-        include_deposit_in_estimate: user.value.include_deposit_in_estimate
+        include_deposit_in_estimate: user.value.include_deposit_in_estimate,
+        route_learning_enabled: Boolean(user.value.route_learning_enabled)
       })
     });
 
     if (!response.ok) throw new Error('Fehler beim Speichern der Einstellungen');
+    try {
+      const updatedUser = await response.json();
+      localStorage.setItem('user', JSON.stringify(updatedUser));
+      localStorage.setItem('cachedUser', JSON.stringify(updatedUser));
+    } catch {}
 
     if (!silent) {
       successMessage.value = 'Einstellungen erfolgreich gespeichert!';
@@ -692,6 +834,13 @@ const handleToggleDepositEstimate = async () => {
   await updateProfile(true);
 };
 
+const handleToggleRouteLearning = async () => {
+  await updateProfile(true);
+  if (!user.value.route_learning_enabled) {
+    await refreshInbox();
+  }
+};
+
 // Loyalty Cards & Lists
 const shoppingLists = ref([]);
 const loyaltyCardsMap = ref({});
@@ -838,6 +987,10 @@ onMounted(async () => {
     const synced = await syncTemplates();
     templatesCount.value = synced.length;
   } catch {}
+  if (route.query.optimization) {
+    activeTab.value = 'notifications';
+    openRouteSuggestionModal(String(route.query.optimization));
+  }
 });
 </script>
 
@@ -1236,6 +1389,28 @@ onMounted(async () => {
                 <span class="ks-switch-slider"></span>
               </label>
             </div>
+
+            <div class="profile-row-divider"></div>
+
+            <div class="profile-toggle-row">
+              <div class="profile-row-leading">
+                <span class="profile-row-icon" style="color: #38bdf8;">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="6" cy="18" r="2.5"></circle>
+                    <circle cx="18" cy="6" r="2.5"></circle>
+                    <path d="M8.5 18h5.5a3 3 0 0 0 0-6H10a3 3 0 0 1 0-6h5.5"></path>
+                  </svg>
+                </span>
+                <div class="profile-row-text">
+                  <span class="profile-row-title">Laufweg automatisch lernen</span>
+                  <span class="profile-row-sub">Analysiert deine Abhak-Reihenfolge beim Einkaufen und schlägt dir als Listen-Ersteller regelmäßig Laufweg-Optimierungen vor (nur bei Einzel-Einkäufen).</span>
+                </div>
+              </div>
+              <label class="ks-switch">
+                <input type="checkbox" v-model="user.route_learning_enabled" @change="handleToggleRouteLearning" />
+                <span class="ks-switch-slider"></span>
+              </label>
+            </div>
           </div>
         </section>
       </div>
@@ -1332,7 +1507,7 @@ onMounted(async () => {
           <div class="profile-group-head-row">
             <span class="profile-group-label">MITTEILUNGEN</span>
             <button
-              v-if="notifications.length > 0"
+              v-if="hasClearableNotifications"
               type="button"
               class="inbox-mark-all-btn"
               style="color: #94a3b8;"
@@ -1342,16 +1517,21 @@ onMounted(async () => {
             </button>
           </div>
           <div class="profile-group-card">
-            <div v-if="notifications.length === 0" class="inbox-empty-row">
+            <div v-if="displayedNotifications.length === 0" class="inbox-empty-row">
               Keine aktuellen Mitteilungen
             </div>
-            <button
-              v-for="(notif, idx) in notifications.slice(0, 5)"
+            <div
+              v-for="(notif, idx) in displayedNotifications"
               :key="notif.id"
-              type="button"
-              class="inbox-notif-row"
-              :class="{ 'has-border-top': idx > 0 }"
+              class="inbox-notif-row inbox-notif-row--wrap"
+              :class="{
+                'has-border-top': idx > 0,
+                'inbox-notif-row--route-opt': notif.event_type === 'route_optimization'
+              }"
+              role="button"
+              tabindex="0"
               @click="openNotificationItem(notif)"
+              @keyup.enter="openNotificationItem(notif)"
             >
               <div class="inbox-notif-body">
                 <div class="inbox-notif-top">
@@ -1359,8 +1539,17 @@ onMounted(async () => {
                   <span class="inbox-notif-time">{{ formatRelativeTime(notif.created_at) }}</span>
                 </div>
                 <div class="inbox-notif-text">{{ notif.body }}</div>
+                <div v-if="notif.event_type === 'route_optimization'" class="inbox-route-opt-actions">
+                  <button
+                    type="button"
+                    class="inbox-route-review-btn"
+                    @click.stop="openRouteSuggestionModal(notif.suggestion_id || notif.list_id)"
+                  >
+                    Vorschlag prüfen
+                  </button>
+                </div>
               </div>
-            </button>
+            </div>
           </div>
         </section>
 
@@ -1876,6 +2065,94 @@ onMounted(async () => {
       @applied="handleTemplateApplied"
       @saved="handleTemplateSaved"
     />
+
+    <!-- ROUTE OPTIMIZATION COMPARISON MODAL -->
+    <teleport to="body">
+      <div
+        v-if="showRouteReviewModal && activeRouteSuggestion"
+        class="ks-route-modal-overlay"
+        @click.self="closeRouteSuggestionModal"
+      >
+        <div class="ks-route-modal-card" role="dialog" aria-modal="true" aria-labelledby="route-review-title">
+          <div class="ks-route-modal-header">
+            <div class="ks-route-modal-header-main">
+              <div class="ks-route-modal-icon">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="6" cy="18" r="2.5"></circle>
+                  <circle cx="18" cy="6" r="2.5"></circle>
+                  <path d="M8.5 18h5.5a3 3 0 0 0 0-6H10a3 3 0 0 1 0-6h5.5"></path>
+                </svg>
+              </div>
+              <div>
+                <h3 id="route-review-title" class="ks-route-modal-title">Laufweg-Optimierung</h3>
+                <p class="ks-route-modal-subtitle">
+                  {{ activeRouteSuggestion.list_name }} · {{ activeRouteSuggestion.sample_sessions_count }} Einzel-Einkäufe
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="ks-route-close-btn"
+              :disabled="isResolvingOptimization"
+              @click="closeRouteSuggestionModal"
+              aria-label="Schließen"
+            >
+              <UiIcon name="ui-schliessen" :size="18" color="#cbd5e1" />
+            </button>
+          </div>
+
+          <div class="ks-route-summary-banner">
+            <span>{{ movedCategoriesCount }} Kategorien verschoben · vorgeschlagene Reihenfolge für den Markt</span>
+          </div>
+
+          <div class="ks-route-compare-list">
+            <div
+              v-for="row in routeComparisonRows"
+              :key="row.name"
+              class="ks-route-compare-row"
+              :class="{ 'is-moved': row.moved }"
+            >
+              <span class="ks-route-pos">{{ row.newPos }}</span>
+              <span class="ks-route-color-bar" :style="{ backgroundColor: row.color }"></span>
+              <span class="ks-route-cat-name">{{ row.name }}</span>
+              <span v-if="row.moved" class="ks-route-delta-pill">
+                vorher Pos. {{ row.oldPos }}
+              </span>
+              <span v-else class="ks-route-unchanged-pill">unverändert</span>
+            </div>
+          </div>
+
+          <div class="ks-route-modal-actions">
+            <button
+              type="button"
+              class="ks-route-btn-primary"
+              :disabled="isResolvingOptimization || !isOnline"
+              @click="handleApplyRouteOptimization"
+            >
+              {{ isResolvingOptimization ? 'Wird übernommen…' : 'Laufweg übernehmen' }}
+            </button>
+            <div class="ks-route-btn-row">
+              <button
+                type="button"
+                class="ks-route-btn-dismiss"
+                :disabled="isResolvingOptimization || !isOnline"
+                @click="handleDismissRouteOptimization"
+              >
+                Verwerfen
+              </button>
+              <button
+                type="button"
+                class="ks-route-btn-later"
+                :disabled="isResolvingOptimization"
+                @click="closeRouteSuggestionModal"
+              >
+                Später
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </teleport>
   </div>
 </template>
 
@@ -3084,6 +3361,231 @@ onMounted(async () => {
   font-size: 12px;
   color: #94a3b8;
   line-height: 1.35;
+}
+
+.inbox-notif-row--route-opt {
+  background: rgba(56, 189, 248, 0.06);
+}
+
+.inbox-route-opt-actions {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+}
+
+.inbox-route-review-btn {
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 9999px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.16);
+  color: #38bdf8;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ks-route-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(10, 15, 26, 0.86);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.ks-route-modal-card {
+  width: 100%;
+  max-width: 440px;
+  max-height: 88dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 20px;
+  background: #0f172a;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.65);
+}
+
+.ks-route-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ks-route-modal-header-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ks-route-modal-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: rgba(56, 189, 248, 0.14);
+  color: #38bdf8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ks-route-modal-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.ks-route-modal-subtitle {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.ks-route-close-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 9999px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: #131b2e;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ks-route-summary-banner {
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: #131b2e;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  font-size: 12px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.ks-route-compare-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 2px;
+}
+
+.ks-route-compare-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: #131b2e;
+  border: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.ks-route-compare-row.is-moved {
+  border-color: rgba(56, 189, 248, 0.42);
+  background: rgba(56, 189, 248, 0.08);
+}
+
+.ks-route-pos {
+  width: 22px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #94a3b8;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.ks-route-color-bar {
+  width: 4px;
+  height: 18px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.ks-route-cat-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ks-route-delta-pill {
+  font-size: 11px;
+  font-weight: 700;
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.14);
+  padding: 3px 8px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.ks-route-unchanged-pill {
+  font-size: 11px;
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.ks-route-modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.ks-route-btn-primary {
+  width: 100%;
+  min-height: 46px;
+  border-radius: 9999px;
+  border: none;
+  background: #38bdf8;
+  color: #0a0f1a;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ks-route-btn-row {
+  display: flex;
+  gap: 8px;
+}
+
+.ks-route-btn-dismiss,
+.ks-route-btn-later {
+  flex: 1;
+  min-height: 44px;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ks-route-btn-dismiss {
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.32);
+  color: #fca5a5;
+}
+
+.ks-route-btn-later {
+  background: #131b2e;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: #cbd5e1;
 }
 
 .view-mini-preview-wrap {

@@ -92,6 +92,8 @@ export async function syncSnapshotToNativeWidget() {
         const rawOrder = localStorage.getItem(`ks_sort_${list.id}`);
         if (rawOrder) {
           customCategoryOrders[list.id] = JSON.parse(rawOrder);
+        } else if (Array.isArray(list.category_order) && list.category_order.length > 0) {
+          customCategoryOrders[list.id] = list.category_order;
         }
       } catch {}
     }

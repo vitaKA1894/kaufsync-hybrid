@@ -1,11 +1,13 @@
 import { ref, computed } from 'vue';
 import { apiUrl } from '../config/api.js';
 import { fetchWithTimeout } from './httpClient.js';
-import { isOnline } from '../services/syncService.js';
+import { isOnline, upsertLocalList } from '../services/syncService.js';
+import { syncListCategoryOrderCache } from './marketPassHelpers.js';
 
 export const incomingJoinRequests = ref([]);
 export const pendingInvitations = ref([]);
 export const notifications = ref([]);
+export const pendingRouteOptimizations = ref([]);
 export const knownContacts = ref([]);
 export const isLoadingInbox = ref(false);
 
@@ -62,13 +64,26 @@ export const unreadNotificationsCount = computed(() =>
   notifications.value.filter(n => !n.is_read).length
 );
 
-// Badge strictly reflects open/pending list join requests only (regular logs contribute 0)
+// Badge strictly counts open/pending list join requests + pending owner route optimizations.
+// Regular notifications remain excluded from the badge.
 export const openRequestsCount = computed(() =>
   incomingJoinRequests.value.length
 );
 
+export const pendingOptimizationsCount = computed(() =>
+  pendingRouteOptimizations.value.length
+);
+
+export const optimizationsById = computed(() => {
+  const map = {};
+  for (const sug of pendingRouteOptimizations.value) {
+    if (sug?.id) map[sug.id] = sug;
+  }
+  return map;
+});
+
 export const totalBadgeCount = computed(() =>
-  openRequestsCount.value
+  openRequestsCount.value + pendingOptimizationsCount.value
 );
 
 export const formattedBadgeCount = computed(() =>
@@ -114,15 +129,19 @@ export async function refreshInbox({ includeNotifications = true } = {}) {
   isLoadingInbox.value = true;
   try {
     const headers = { Authorization: `Bearer ${token}` };
-    const tasks = [
-      fetchWithTimeout(apiUrl('/api/join-requests/incoming'), { headers }, 9000),
-      fetchWithTimeout(apiUrl('/api/invitations'), { headers }, 9000)
-    ];
-    if (includeNotifications) {
-      tasks.push(fetchWithTimeout(apiUrl('/api/notifications?limit=5'), { headers }, 9000));
-    }
+    const reqPromise = fetchWithTimeout(apiUrl('/api/join-requests/incoming'), { headers }, 9000);
+    const invPromise = fetchWithTimeout(apiUrl('/api/invitations'), { headers }, 9000);
+    const optPromise = fetchWithTimeout(apiUrl('/api/route-optimizations'), { headers }, 9000);
+    const notifPromise = includeNotifications
+      ? fetchWithTimeout(apiUrl('/api/notifications?limit=10'), { headers }, 9000)
+      : Promise.resolve(null);
 
-    const [reqRes, invRes, notifRes] = await Promise.allSettled(tasks);
+    const [reqRes, invRes, optRes, notifRes] = await Promise.allSettled([
+      reqPromise,
+      invPromise,
+      optPromise,
+      notifPromise
+    ]);
 
     if (reqRes.status === 'fulfilled' && reqRes.value.ok) {
       const data = await reqRes.value.json();
@@ -132,9 +151,13 @@ export async function refreshInbox({ includeNotifications = true } = {}) {
       const data = await invRes.value.json();
       pendingInvitations.value = Array.isArray(data) ? data : [];
     }
-    if (notifRes && notifRes.status === 'fulfilled' && notifRes.value.ok) {
+    if (optRes.status === 'fulfilled' && optRes.value.ok) {
+      const data = await optRes.value.json();
+      pendingRouteOptimizations.value = Array.isArray(data) ? data : [];
+    }
+    if (notifRes.status === 'fulfilled' && notifRes.value && notifRes.value.ok) {
       const data = await notifRes.value.json();
-      notifications.value = Array.isArray(data) ? data.slice(0, 5) : [];
+      notifications.value = Array.isArray(data) ? data : [];
     }
   } catch (err) {
     console.warn('Error refreshing inbox:', err);
@@ -170,7 +193,10 @@ export async function markAllNotificationsRead() {
 }
 
 export async function clearAllNotifications() {
-  notifications.value = [];
+  const pendingSugIds = new Set(pendingRouteOptimizations.value.map(s => String(s.id)));
+  notifications.value = notifications.value.filter(
+    n => n?.event_type === 'route_optimization' && n?.suggestion_id && pendingSugIds.has(String(n.suggestion_id))
+  );
   const token = localStorage.getItem('token');
   if (!token || !isOnline.value) return;
   try {
@@ -179,6 +205,67 @@ export async function clearAllNotifications() {
       headers: { Authorization: `Bearer ${token}` }
     }, 9000);
   } catch {}
+}
+
+export async function applyRouteOptimization(suggestionId) {
+  if (!suggestionId) return null;
+  const token = localStorage.getItem('token');
+  if (!token || !isOnline.value) {
+    throw new Error('Keine Internetverbindung.');
+  }
+  const res = await fetchWithTimeout(apiUrl(`/api/route-optimizations/${suggestionId}/apply`), {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` }
+  }, 10000);
+  if (!res.ok) {
+    let detail = 'Laufweg konnte nicht übernommen werden.';
+    try {
+      const errData = await res.json();
+      if (errData?.detail) detail = String(errData.detail);
+    } catch {}
+    throw new Error(detail);
+  }
+  const updatedList = await res.json();
+  pendingRouteOptimizations.value = pendingRouteOptimizations.value.filter(s => s.id !== suggestionId);
+  notifications.value = notifications.value.filter(
+    n => !(n?.event_type === 'route_optimization' && String(n?.suggestion_id) === String(suggestionId))
+  );
+  syncListCategoryOrderCache(updatedList);
+  localStorage.removeItem(`ks_sort_dirty_${updatedList.id}`);
+  try {
+    const cached = JSON.parse(localStorage.getItem('cachedLists') || '[]');
+    if (Array.isArray(cached)) {
+      const next = cached.map(l => (l.id === updatedList.id ? { ...l, ...updatedList } : l));
+      localStorage.setItem('cachedLists', JSON.stringify(next));
+    }
+  } catch {}
+  upsertLocalList(updatedList).catch(() => {});
+  return updatedList;
+}
+
+export async function dismissRouteOptimization(suggestionId) {
+  if (!suggestionId) return false;
+  const token = localStorage.getItem('token');
+  if (!token || !isOnline.value) {
+    throw new Error('Keine Internetverbindung.');
+  }
+  const res = await fetchWithTimeout(apiUrl(`/api/route-optimizations/${suggestionId}/dismiss`), {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` }
+  }, 10000);
+  if (!res.ok) {
+    let detail = 'Vorschlag konnte nicht verworfen werden.';
+    try {
+      const errData = await res.json();
+      if (errData?.detail) detail = String(errData.detail);
+    } catch {}
+    throw new Error(detail);
+  }
+  pendingRouteOptimizations.value = pendingRouteOptimizations.value.filter(s => s.id !== suggestionId);
+  notifications.value = notifications.value.filter(
+    n => !(n?.event_type === 'route_optimization' && String(n?.suggestion_id) === String(suggestionId))
+  );
+  return true;
 }
 
 export function removeIncomingJoinRequest(requestId) {
@@ -195,4 +282,5 @@ export function clearInboxState() {
   incomingJoinRequests.value = [];
   pendingInvitations.value = [];
   notifications.value = [];
+  pendingRouteOptimizations.value = [];
 }

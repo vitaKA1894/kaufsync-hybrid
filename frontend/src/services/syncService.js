@@ -124,6 +124,8 @@ export async function saveLocalLists(lists) {
           share_code: list.share_code,
           readonly_token: list.readonly_token,
           readonly_enabled: list.readonly_enabled,
+          store_preset: list.store_preset ?? null,
+          category_order: Array.isArray(list.category_order) ? list.category_order : null,
           updated_at: list.created_at,
           members: list.members || [],
           items: list.items || []
@@ -170,6 +172,8 @@ export async function upsertLocalList(list) {
       share_code: list.share_code,
       readonly_token: list.readonly_token,
       readonly_enabled: list.readonly_enabled,
+      store_preset: list.store_preset ?? null,
+      category_order: Array.isArray(list.category_order) ? list.category_order : null,
       updated_at: list.created_at,
       members: list.members || [],
       items: list.items || []
@@ -216,6 +220,13 @@ export async function getLocalListItems(listId) {
  */
 export async function queueMutation({ listId, itemId, action, payload }) {
   const timestamp = new Date().toISOString();
+  const effectivePayload = { ...(payload || {}) };
+  if (
+    (action === 'TOGGLE_STATUS' || (action === 'UPDATE_ITEM' && 'status' in effectivePayload)) &&
+    !effectivePayload.checked_at
+  ) {
+    effectivePayload.checked_at = timestamp;
+  }
   
   // 1. Optimistic Local Database Update (instant UI!)
   try {
@@ -236,11 +247,11 @@ export async function queueMutation({ listId, itemId, action, payload }) {
       });
     } else if (action === 'UPDATE_ITEM') {
       if (itemId) {
-        await db.items.update(itemId, { ...payload, updated_at: timestamp });
+        await db.items.update(itemId, { ...effectivePayload, updated_at: timestamp });
       }
     } else if (action === 'TOGGLE_STATUS') {
       if (itemId) {
-        await db.items.update(itemId, { status: payload.status, updated_at: timestamp });
+        await db.items.update(itemId, { status: effectivePayload.status, updated_at: timestamp });
       }
     } else if (action === 'DELETE_ITEM') {
       if (itemId) {
@@ -269,7 +280,7 @@ export async function queueMutation({ listId, itemId, action, payload }) {
         .pop();
       if (existingUpdate && existingUpdate.id != null) {
         await db.syncQueue.update(existingUpdate.id, {
-          payload: { ...(existingUpdate.payload || {}), ...(payload || {}) },
+          payload: { ...(existingUpdate.payload || {}), ...effectivePayload },
           timestamp
         });
         coalesced = true;
@@ -280,7 +291,7 @@ export async function queueMutation({ listId, itemId, action, payload }) {
         list_id: listId,
         item_id: targetItemId,
         action,
-        payload: payload || {},
+        payload: effectivePayload,
         timestamp,
         status: 'pending'
       });

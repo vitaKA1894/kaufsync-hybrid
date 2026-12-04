@@ -19,8 +19,10 @@ const {
   incomingJoinRequests,
   pendingInvitations,
   notifications,
+  pendingRouteOptimizations,
   totalBadgeCount,
   openRequestsCount,
+  pendingOptimizationsCount,
   tryClaimNotificationDelivery
 } = await import('./inboxService.js');
 
@@ -34,14 +36,20 @@ notifications.value = [
 ];
 pendingInvitations.value = [{ id: 'inv-1', list_name: 'Aldi' }];
 incomingJoinRequests.value = [];
+pendingRouteOptimizations.value = [];
 assert.strictEqual(openRequestsCount.value, 0);
+assert.strictEqual(pendingOptimizationsCount.value, 0);
 assert.strictEqual(totalBadgeCount.value, 0, 'Regular notifications must contribute 0 to badge count');
 
 incomingJoinRequests.value = [{ id: 'jr-1', list_id: 'l1' }, { id: 'jr-2', list_id: 'l2' }];
 assert.strictEqual(totalBadgeCount.value, 2, 'Badge must equal pending join request count');
 
+pendingRouteOptimizations.value = [{ id: 'opt-1', list_id: 'l1', list_name: 'Aldi' }];
+assert.strictEqual(totalBadgeCount.value, 3, 'Badge must equal join requests + pending route optimizations');
+
 incomingJoinRequests.value = [];
-assert.strictEqual(totalBadgeCount.value, 0, 'Clearing join requests immediately clears badge');
+pendingRouteOptimizations.value = [];
+assert.strictEqual(totalBadgeCount.value, 0, 'Clearing join requests and optimizations immediately clears badge');
 
 // 2. Client delivery deduplication store (bounded to 100 IDs)
 assert.strictEqual(tryClaimNotificationDelivery('evt-100'), true);

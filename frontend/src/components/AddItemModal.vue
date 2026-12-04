@@ -68,6 +68,7 @@ import {
   VALID_CATEGORIES,
   normalizeCategory
 } from '../utils/categories';
+import { getCategoryOrderForList } from '../utils/marketPassHelpers';
 
 // --- KATEGORIE DEFINITIONEN ---
 const predefinedCategories = CATEGORIES.map(c => ({ name: c.name, color: c.color, bg: c.color }));
@@ -82,22 +83,19 @@ const getCategoryDef = (catName, itemName = '') => {
 };
 
 const orderedCategories = computed(() => {
-  try {
-    if (props.listId && typeof localStorage !== 'undefined') {
-      const saved = localStorage.getItem(`ks_sort_${props.listId}`);
-      if (saved) {
-        const order = JSON.parse(saved);
-        if (Array.isArray(order) && order.length > 0) {
-          return [...predefinedCategories].sort((a, b) => {
-            const ia = order.indexOf(a.name);
-            const ib = order.indexOf(b.name);
-            return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
-          });
-        }
-      }
-    }
-  } catch {}
-  return predefinedCategories;
+  const activeList = Array.isArray(props.availableLists)
+    ? props.availableLists.find(l => l && l.id === props.listId) || null
+    : null;
+  const order = getCategoryOrderForList(
+    props.listId,
+    typeof localStorage !== 'undefined' ? localStorage : null,
+    activeList
+  );
+  return [...predefinedCategories].sort((a, b) => {
+    const ia = order.indexOf(a.name);
+    const ib = order.indexOf(b.name);
+    return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+  });
 });
 
 const props = defineProps({

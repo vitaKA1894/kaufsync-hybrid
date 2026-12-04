@@ -108,7 +108,9 @@ const connectUserWs = async () => {
           msg.event === 'JOIN_REQUEST_RECEIVED' ||
           msg.event === 'JOIN_REQUEST_RESOLVED' ||
           msg.event === 'INVITATION_RECEIVED' ||
-          msg.event === 'LIST_UPDATED'
+          msg.event === 'LIST_UPDATED' ||
+          msg.event === 'ROUTE_OPTIMIZATION_CREATED' ||
+          msg.event === 'ROUTE_OPTIMIZATION_RESOLVED'
         ) {
           refreshInbox();
           window.dispatchEvent(new CustomEvent('ks-inbox-updated'));

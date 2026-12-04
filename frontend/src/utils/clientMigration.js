@@ -7,6 +7,7 @@ import {
 } from './categories.js';
 
 export const CLIENT_MIGRATION_15_CATEGORIES_KEY = 'ks_migration_15_categories_v1_done';
+export const CLIENT_MIGRATION_STORE_PRESETS_KEY = 'ks_migration_store_presets_v1_done';
 
 /**
  * Validates a saved category order array against the 15 target categories.
@@ -143,6 +144,41 @@ export async function runClient15CategoryMigration() {
 
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(CLIENT_MIGRATION_15_CATEGORIES_KEY, '1');
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * One-time idempotent client migration clearing legacy local sort overrides
+ * (`ks_sort_*`) so lists initialize to their store-specific backend presets.
+ */
+export async function runClientStorePresetMigration() {
+  try {
+    const alreadyDone =
+      typeof localStorage !== 'undefined' &&
+      localStorage.getItem(CLIENT_MIGRATION_STORE_PRESETS_KEY) === '1';
+    if (alreadyDone) return false;
+
+    if (typeof localStorage !== 'undefined') {
+      const sortKeys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('ks_sort_')) {
+          sortKeys.push(k);
+        }
+      }
+      for (const k of sortKeys) {
+        localStorage.removeItem(k);
+      }
+      localStorage.setItem(CLIENT_MIGRATION_STORE_PRESETS_KEY, '1');
+    }
+    try {
+      await db.metadata.put({ key: CLIENT_MIGRATION_STORE_PRESETS_KEY, value: true });
+    } catch {
+      // ignore if IndexedDB is unavailable in Node test environment
     }
     return true;
   } catch {

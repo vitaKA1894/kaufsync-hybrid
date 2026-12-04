@@ -1,4 +1,9 @@
-import { DEFAULT_CATEGORY_ORDER, normalizeCategory } from './categories.js';
+import {
+  DEFAULT_CATEGORY_ORDER,
+  getStorePresetOrder,
+  normalizeCategory,
+  normalizeCategoryOrder
+} from './categories.js';
 import { isItemUnavailable, isItemVisibleActive } from './itemTransfer.js';
 
 /**
@@ -60,34 +65,47 @@ export function getCardParticipants(list, currentUser = null, maxAvatars = 3) {
 }
 
 /**
- * Reads the persisted per-list aisle sort order if valid, falling back to DEFAULT_CATEGORY_ORDER.
+ * Reads the persisted per-list aisle sort order if valid, falling back to server list order
+ * or the matched store-specific default order.
  */
-export function getCategoryOrderForList(listId, storage = globalThis.localStorage) {
-  if (!listId || !storage) return [...DEFAULT_CATEGORY_ORDER];
-  try {
-    const raw = storage.getItem(`ks_sort_${listId}`);
-    if (!raw) return [...DEFAULT_CATEGORY_ORDER];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.length === 0) return [...DEFAULT_CATEGORY_ORDER];
+export function getCategoryOrderForList(listId, storage = globalThis.localStorage, list = null) {
+  const fallback = list
+    ? getStorePresetOrder(list.store_preset, list.name)
+    : [...DEFAULT_CATEGORY_ORDER];
+  if (!listId) return fallback;
+  if (storage) {
+    try {
+      const raw = storage.getItem(`ks_sort_${listId}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return normalizeCategoryOrder(parsed, fallback);
+        }
+      }
+    } catch {
+      // ignore malformed localStorage cache and fall back to server/store default
+    }
+  }
+  if (list && Array.isArray(list.category_order) && list.category_order.length > 0) {
+    return normalizeCategoryOrder(list.category_order, fallback);
+  }
+  return fallback;
+}
 
-    const seen = new Set();
-    const merged = [];
-    for (const cat of parsed) {
-      const norm = normalizeCategory(cat);
-      if (!seen.has(norm)) {
-        seen.add(norm);
-        merged.push(norm);
-      }
-    }
-    for (const def of DEFAULT_CATEGORY_ORDER) {
-      if (!seen.has(def)) {
-        seen.add(def);
-        merged.push(def);
-      }
-    }
-    return merged;
+/**
+ * Synchronizes a list's server-provided aisle order into localStorage cache (`ks_sort_<id>`).
+ */
+export function syncListCategoryOrderCache(list, storage = globalThis.localStorage) {
+  if (!list || !list.id || !storage) return;
+  if (!Array.isArray(list.category_order) || list.category_order.length === 0) return;
+  try {
+    const normalized = normalizeCategoryOrder(
+      list.category_order,
+      getStorePresetOrder(list.store_preset, list.name)
+    );
+    storage.setItem(`ks_sort_${list.id}`, JSON.stringify(normalized));
   } catch {
-    return [...DEFAULT_CATEGORY_ORDER];
+    // ignore storage errors
   }
 }
 

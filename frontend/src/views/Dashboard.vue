@@ -48,12 +48,22 @@ import {
 import {
   getCardParticipants,
   getCategoryOrderForList,
-  getCardOpenPreviewItems
+  getCardOpenPreviewItems,
+  syncListCategoryOrderCache
 } from '../utils/marketPassHelpers';
 import { getAllCards, syncPaybackState } from '../services/loyaltyCardService';
 import { getStoreMonogramMeta } from '../utils/storeMonogram';
 import { isSharedList } from '../utils/listSharing';
-import { CATEGORIES, DEFAULT_CATEGORY_ORDER, normalizeCategory } from '../utils/categories';
+import {
+  CATEGORIES,
+  DEFAULT_CATEGORY_ORDER,
+  STORE_TEMPLATE_OPTIONS,
+  getStorePresetLabel,
+  getStorePresetOrder,
+  normalizeCategory,
+  normalizeCategoryOrder,
+  resolveStorePreset
+} from '../utils/categories';
 import { reorderCategories } from '../utils/categoryOrder';
 import { computeFloatingMenuPosition } from '../utils/itemModalHelpers';
 import { triggerLightHaptic } from '../utils/hapticsService';
@@ -211,6 +221,7 @@ const shareTargetMarket = ref(null);
 const isTogglingMarketReadonly = ref(false);
 const showMarketSortSheet = ref(false);
 const sortTargetMarket = ref(null);
+const selectedMarketTemplate = ref('default');
 const sortRevision = ref(0);
 const marketCategoryOrder = ref([...DEFAULT_CATEGORY_ORDER]);
 const marketSortListRef = ref(null);
@@ -546,43 +557,66 @@ const openMarketSortSheet = (list) => {
   closeMarketContextMenu();
   if (!list) return;
   sortTargetMarket.value = list;
-  try {
-    const saved = localStorage.getItem(`ks_sort_${list.id}`);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        const seen = new Set();
-        const merged = [];
-        for (const c of parsed) {
-          const norm = normalizeCategory(c);
-          if (!seen.has(norm)) {
-            seen.add(norm);
-            merged.push(norm);
-          }
-        }
-        for (const def of DEFAULT_CATEGORY_ORDER) {
-          if (!seen.has(def)) {
-            seen.add(def);
-            merged.push(def);
-          }
-        }
-        marketCategoryOrder.value = merged;
-      } else {
-        marketCategoryOrder.value = [...DEFAULT_CATEGORY_ORDER];
-      }
-    } else {
-      marketCategoryOrder.value = [...DEFAULT_CATEGORY_ORDER];
-    }
-  } catch {
-    marketCategoryOrder.value = [...DEFAULT_CATEGORY_ORDER];
-  }
+  selectedMarketTemplate.value = resolveStorePreset(list.store_preset, list.name) || 'default';
+  marketCategoryOrder.value = getCategoryOrderForList(list.id, localStorage, list);
   showMarketSortSheet.value = true;
+};
+
+const persistMarketAisleOrder = async (targetList, payloadBody) => {
+  if (!targetList?.id) return;
+  const token = localStorage.getItem('token');
+  if (!token || !navigator.onLine) {
+    localStorage.setItem(`ks_sort_dirty_${targetList.id}`, '1');
+    return;
+  }
+  try {
+    const res = await fetchWithTimeout(apiUrl(`/api/lists/${targetList.id}/aisle-order`), {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify(payloadBody)
+    });
+    if (res.ok) {
+      const updated = await res.json();
+      localStorage.removeItem(`ks_sort_dirty_${targetList.id}`);
+      syncListCategoryOrderCache(updated);
+      const next = shoppingLists.value.map(l => (l.id === updated.id ? { ...l, ...updated } : l));
+      shoppingLists.value = next;
+      sortTargetMarket.value = { ...targetList, ...updated };
+      persistListsCache(next);
+    }
+  } catch (err) {
+    console.warn('Market aisle order sync failed:', err);
+  }
+};
+
+const syncLocalMarketOrder = (targetList, nextOrder, storePresetOverride = undefined) => {
+  if (!targetList?.id) return nextOrder;
+  const normalized = normalizeCategoryOrder(
+    nextOrder,
+    getStorePresetOrder(storePresetOverride !== undefined ? storePresetOverride : targetList.store_preset, targetList.name)
+  );
+  localStorage.setItem(`ks_sort_${targetList.id}`, JSON.stringify(normalized));
+  const updatedLocal = {
+    ...targetList,
+    category_order: normalized,
+    ...(storePresetOverride !== undefined ? { store_preset: storePresetOverride } : {})
+  };
+  sortTargetMarket.value = updatedLocal;
+  const next = shoppingLists.value.map(l => (l.id === updatedLocal.id ? updatedLocal : l));
+  shoppingLists.value = next;
+  persistListsCache(next);
+  sortRevision.value++;
+  return normalized;
 };
 
 const saveMarketCategoryOrder = () => {
   if (!sortTargetMarket.value) return;
-  localStorage.setItem(`ks_sort_${sortTargetMarket.value.id}`, JSON.stringify(marketCategoryOrder.value));
-  sortRevision.value++;
+  const target = sortTargetMarket.value;
+  const normalized = syncLocalMarketOrder(target, marketCategoryOrder.value);
+  persistMarketAisleOrder(target, { category_order: normalized });
 };
 
 const moveMarketCategory = (index, delta) => {
@@ -593,13 +627,32 @@ const moveMarketCategory = (index, delta) => {
   triggerLightHaptic();
 };
 
-const resetMarketCategoryOrder = () => {
-  if (!sortTargetMarket.value) return;
-  localStorage.removeItem(`ks_sort_${sortTargetMarket.value.id}`);
-  marketCategoryOrder.value = [...DEFAULT_CATEGORY_ORDER];
-  sortRevision.value++;
+const applyMarketStoreTemplate = async () => {
+  const target = sortTargetMarket.value;
+  if (!target) return;
+  const templateKey = selectedMarketTemplate.value || 'default';
+  const resolvedPreset = templateKey === 'default' ? null : resolveStorePreset(templateKey);
+  const nextOrder = getStorePresetOrder(templateKey, null);
+  marketCategoryOrder.value = nextOrder;
+  syncLocalMarketOrder(target, nextOrder, resolvedPreset);
+  triggerLightHaptic();
+  toastSuccess(`Vorlage „${getStorePresetLabel(templateKey)}“ angewendet.`);
+  await persistMarketAisleOrder(target, { store_preset: templateKey });
+};
+
+const resetMarketCategoryOrder = async () => {
+  const target = sortTargetMarket.value;
+  if (!target) return;
+  localStorage.removeItem(`ks_sort_${target.id}`);
+  localStorage.removeItem(`ks_sort_dirty_${target.id}`);
+  const resetPreset = resolveStorePreset(target.store_preset, target.name);
+  const defaultOrder = getStorePresetOrder(resetPreset, target.name);
+  marketCategoryOrder.value = defaultOrder;
+  selectedMarketTemplate.value = resetPreset || 'default';
+  syncLocalMarketOrder(target, defaultOrder, resetPreset);
+  await persistMarketAisleOrder(target, { reset_to_default: true });
   showMarketSortSheet.value = false;
-  toastSuccess('Sortierung zurückgesetzt');
+  toastSuccess('Auf Markt-Standard zurückgesetzt.');
 };
 
 watch(showMarketSortSheet, async (isOpen) => {
@@ -646,7 +699,7 @@ const confirmDeleteMarket = async () => {
 };
 
 const goToProfile = () => {
-  if (openRequestsCount.value > 0) {
+  if (totalBadgeCount.value > 0) {
     router.push('/profile?tab=notifications');
   } else {
     router.push('/profile');
@@ -659,6 +712,13 @@ const singleListFetchTimers = new Map();
 let appStateListenerHandle = null;
 
 const persistListsCache = (lists) => {
+  if (Array.isArray(lists)) {
+    lists.forEach((l) => {
+      if (l?.id && localStorage.getItem(`ks_sort_dirty_${l.id}`) !== '1') {
+        syncListCategoryOrderCache(l);
+      }
+    });
+  }
   try {
     localStorage.setItem('cachedLists', JSON.stringify(lists));
   } catch (e) {}
@@ -789,10 +849,7 @@ const loadLists = async () => {
     const data = await response.json();
     apiListsResolved = true;
     shoppingLists.value = data;
-    try {
-      localStorage.setItem('cachedLists', JSON.stringify(data));
-    } catch (e) {}
-    saveLocalLists(data).catch(() => {});
+    persistListsCache(data);
     if (isOnline.value && token) {
       getAllCards(token).catch(() => {});
     }
@@ -860,16 +917,25 @@ const createNewList = async () => {
       return;
     }
     const finalIcon = selectedIcon.value || fallbackCartIcon;
+    const resolvedPreset = resolveStorePreset(
+      finalIcon !== fallbackCartIcon ? finalIcon : null,
+      trimmedName
+    );
 
     const response = await fetchWithTimeout(apiUrl('/api/lists'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-      body: JSON.stringify({ name: trimmedName, icon_name: finalIcon })
+      body: JSON.stringify({
+        name: trimmedName,
+        icon_name: finalIcon,
+        store_preset: resolvedPreset
+      })
     });
     if (!response.ok) {
       throw new Error(await extractErrorDetail(response, 'Liste konnte nicht erstellt werden.'));
     }
     const created = await response.json();
+    syncListCategoryOrderCache(created);
     const existingIdx = shoppingLists.value.findIndex(l => l.id === created.id);
     if (existingIdx >= 0) {
       shoppingLists.value[existingIdx] = created;
@@ -981,7 +1047,7 @@ const cardMetaByListId = computed(() => {
   const map = Object.create(null);
   for (const list of shoppingLists.value) {
     if (!list) continue;
-    const categoryOrder = getCategoryOrderForList(list.id);
+    const categoryOrder = getCategoryOrderForList(list.id, localStorage, list);
     map[list.id] = {
       monogram: getStoreMonogramMeta(list.name),
       participants: getCardParticipants(list, user, 3),
@@ -1081,7 +1147,7 @@ onUnmounted(() => {
             {{ getInitial(currentUser.display_name) }}
           </div>
           <svg v-else viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 4c1.93 0 3.5 1.57 3.5 3.5S13.93 13 12 13s-3.5-1.57-3.5-3.5S10.07 6 12 6zm0 14c-2.03 0-4.43-.82-6.14-2.88C7.55 15.8 9.68 15 12 15s4.45.8 6.14 2.12C16.43 19.18 14.03 20 12 20z"/></svg>
-          <span v-if="totalBadgeCount > 0" class="profile-avatar-badge" aria-label="Offene Beitrittsanfragen">
+          <span v-if="totalBadgeCount > 0" class="profile-avatar-badge" aria-label="Ungelesene Mitteilungen">
             {{ formattedBadgeCount }}
           </span>
         </button>
@@ -1575,6 +1641,20 @@ onUnmounted(() => {
           </div>
         </div>
 
+        <div class="market-template-bar">
+          <label for="dashboard-store-template-select" class="market-template-label">Markt-Vorlage anwenden</label>
+          <select
+            id="dashboard-store-template-select"
+            v-model="selectedMarketTemplate"
+            class="market-template-select"
+            @change="applyMarketStoreTemplate"
+          >
+            <option v-for="opt in STORE_TEMPLATE_OPTIONS" :key="opt.id" :value="opt.id">
+              {{ opt.label }}
+            </option>
+          </select>
+        </div>
+
         <div ref="marketSortListRef" class="market-sort-list">
           <div v-for="(catName, idx) in marketCategoryOrder" :key="catName" class="market-sort-item">
             <div class="market-sort-left">
@@ -1592,7 +1672,7 @@ onUnmounted(() => {
         <div class="market-sort-footer">
           <button type="button" class="ks-btn-pill-primary full-width" @click="showMarketSortSheet = false">Fertig</button>
           <button type="button" class="ks-btn-pill-secondary full-width" style="margin-top: 8px; color: #fca5a5;" @click="resetMarketCategoryOrder">
-            Auf Standard zurücksetzen
+            Auf Markt-Standard zurücksetzen
           </button>
         </div>
       </div>
@@ -2230,6 +2310,33 @@ onUnmounted(() => {
 
 .ks-sheet--sort-header {
   flex-shrink: 0;
+}
+
+.market-template-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0 10px;
+  flex-shrink: 0;
+}
+.market-template-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+.market-template-select {
+  min-height: 44px;
+  max-width: 170px;
+  flex: 1 1 auto;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: #131b2e;
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .market-sort-list {

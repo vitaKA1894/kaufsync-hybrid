@@ -18,12 +18,16 @@ except ImportError:
     firebase_credentials = None
     firebase_messaging = None
 
-import models, schemas, auth, recipe_service, price_service
+import models, schemas, auth, recipe_service, price_service, route_learning
 from categories import (
     DEFAULT_FALLBACK_CATEGORY,
     MIGRATION_15_CATEGORIES_KEY,
+    MIGRATION_STORE_PRESETS_KEY,
+    get_store_preset_order,
     migrate_item_category,
     normalize_category,
+    normalize_category_order,
+    resolve_store_preset,
 )
 from database import engine, get_db, SessionLocal
 import json
@@ -58,6 +62,7 @@ def ensure_columns():
                 ("show_restock_suggestions", "BOOLEAN DEFAULT 1"),
                 ("show_price_estimate", "BOOLEAN DEFAULT 1"),
                 ("include_deposit_in_estimate", "BOOLEAN DEFAULT 1"),
+                ("route_learning_enabled", "BOOLEAN DEFAULT 0"),
             ]
             for col_name, col_type in cols_to_add:
                 if col_name not in existing_cols:
@@ -79,6 +84,8 @@ def ensure_columns():
             list_cols_to_add = [
                 ("readonly_token", "VARCHAR"),
                 ("readonly_enabled", "BOOLEAN DEFAULT 0"),
+                ("store_preset", "VARCHAR"),
+                ("category_order", "TEXT"),
             ]
             for col_name, col_type in list_cols_to_add:
                 if col_name not in existing_list_cols:
@@ -164,13 +171,20 @@ def ensure_columns():
             except Exception as bf_err:
                 print(f"Backfill purchase_events notice: {bf_err}")
 
-            # Notification event_type migration
+            # Notification event_type & route optimization link columns
             existing_notif_cols = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(notifications)").fetchall()]
-            if existing_notif_cols and "event_type" not in existing_notif_cols:
-                conn.exec_driver_sql("ALTER TABLE notifications ADD COLUMN event_type VARCHAR DEFAULT 'general'")
+            if existing_notif_cols:
+                if "event_type" not in existing_notif_cols:
+                    conn.exec_driver_sql("ALTER TABLE notifications ADD COLUMN event_type VARCHAR DEFAULT 'general'")
+                if "list_id" not in existing_notif_cols:
+                    conn.exec_driver_sql("ALTER TABLE notifications ADD COLUMN list_id VARCHAR")
+                if "suggestion_id" not in existing_notif_cols:
+                    conn.exec_driver_sql("ALTER TABLE notifications ADD COLUMN suggestion_id VARCHAR")
 
             # One-time idempotent migration to 15 aisle-optimized categories
             run_15_category_migration(conn)
+            # One-time idempotent migration of existing lists to store-specific aisle presets
+            run_store_aisle_presets_migration_v1(conn)
 
             conn.commit()
     except Exception as e:
@@ -242,6 +256,40 @@ def run_15_category_migration(conn) -> bool:
     conn.exec_driver_sql(
         "INSERT INTO schema_migrations (key, applied_at) VALUES (?, ?)",
         (MIGRATION_15_CATEGORIES_KEY, datetime.now(timezone.utc).isoformat()),
+    )
+    return True
+
+
+def run_store_aisle_presets_migration_v1(conn) -> bool:
+    """
+    Idempotent one-time startup migration updating existing lists to their matched
+    store-specific aisle preset order (or the updated generic fallback).
+    Subsequent restarts never overwrite manual customizations or adopted optimizations.
+    """
+    conn.exec_driver_sql(
+        "CREATE TABLE IF NOT EXISTS schema_migrations (key VARCHAR PRIMARY KEY, applied_at DATETIME)"
+    )
+    already = conn.exec_driver_sql(
+        "SELECT 1 FROM schema_migrations WHERE key = ?",
+        (MIGRATION_STORE_PRESETS_KEY,),
+    ).first()
+    if already:
+        return False
+
+    list_rows = conn.exec_driver_sql(
+        "SELECT id, name, store_preset FROM lists"
+    ).fetchall()
+    for row_id, name, existing_preset in list_rows:
+        resolved_preset = resolve_store_preset(existing_preset, name)
+        preset_order = get_store_preset_order(resolved_preset, name)
+        conn.exec_driver_sql(
+            "UPDATE lists SET store_preset = ?, category_order = ? WHERE id = ?",
+            (resolved_preset, json.dumps(preset_order, ensure_ascii=False), row_id),
+        )
+
+    conn.exec_driver_sql(
+        "INSERT INTO schema_migrations (key, applied_at) VALUES (?, ?)",
+        (MIGRATION_STORE_PRESETS_KEY, datetime.now(timezone.utc).isoformat()),
     )
     return True
 
@@ -781,6 +829,8 @@ def _build_list_summary_payload(
     payload = {
         "list_id": db_list.id,
         "list_name": db_list.name,
+        "store_preset": getattr(db_list, "store_preset", None),
+        "category_order": db_list.category_order,
         "action": action,
         "open_items_count": open_count,
         "checked_items_count": checked_count,
@@ -1564,6 +1614,7 @@ def update_user_profile(
     current_user: models.User = Depends(auth.get_current_user)
 ):
     """Aktualisiert das Profil des Nutzers."""
+    was_learning_enabled = bool(getattr(current_user, "route_learning_enabled", False))
     current_user.display_name = user_update.display_name
     fields = [
         'settings_push_async_events', 'settings_push_new_items', 'settings_push_completed_items',
@@ -1571,31 +1622,79 @@ def update_user_profile(
         'settings_push_members', 'settings_push_quiet_hours', 'settings_push_quiet_start',
         'settings_push_quiet_end', 'settings_sound_enabled', 'settings_vibration_enabled',
         'settings_push_admin_pending_users', 'keep_screen_awake', 'haptic_feedback_enabled',
-        'show_restock_suggestions', 'show_price_estimate', 'include_deposit_in_estimate'
+        'show_restock_suggestions', 'show_price_estimate', 'include_deposit_in_estimate',
+        'route_learning_enabled'
     ]
     for f in fields:
         val = getattr(user_update, f, None)
         if val is not None:
             setattr(current_user, f, val)
+
+    cleared_opt_lists: List[str] = []
+    is_learning_now = bool(getattr(current_user, "route_learning_enabled", False))
+    if was_learning_enabled and not is_learning_now:
+        cleared_opt_lists = route_learning.clear_pending_suggestions_for_owner(db, current_user.id)
+
     db.commit()
     db.refresh(current_user)
+    if was_learning_enabled and not is_learning_now:
+        manager.dispatch_user(str(current_user.id), {
+            "event": "ROUTE_OPTIMIZATION_RESOLVED",
+            "payload": {"list_ids": cleared_opt_lists, "reason": "learning_disabled"},
+        })
     return current_user
 
 MAX_NOTIFICATIONS_PER_USER = 5
 
+
+def _get_protected_route_opt_ids(db: Session, user_id: str, rows: List[models.Notification]) -> set[str]:
+    """
+    Identify active pending route_optimization notifications (at most 1 per list_id)
+    so they are never evicted by history pruning.
+    """
+    pending_suggestions = (
+        db.query(models.RouteOptimizationSuggestion)
+        .filter(
+            models.RouteOptimizationSuggestion.owner_user_id == user_id,
+            models.RouteOptimizationSuggestion.status == "pending",
+        )
+        .all()
+    )
+    pending_by_id = {str(s.id): str(s.list_id) for s in pending_suggestions}
+    if not pending_by_id:
+        return set()
+
+    protected_ids: set[str] = set()
+    seen_list_ids: set[str] = set()
+    for row in rows:
+        if getattr(row, "event_type", None) != "route_optimization":
+            continue
+        sug_id = str(getattr(row, "suggestion_id", None) or "")
+        if sug_id not in pending_by_id:
+            continue
+        lid = str(getattr(row, "list_id", None) or pending_by_id[sug_id])
+        if lid in seen_list_ids:
+            continue
+        seen_list_ids.add(lid)
+        protected_ids.add(str(row.id))
+    return protected_ids
+
+
 def prune_user_notifications(db: Session, user_id: str, keep: int = MAX_NOTIFICATIONS_PER_USER) -> int:
-    """Keep only the newest `keep` notifications for `user_id` and delete older ones."""
+    """Keep the newest `keep` regular notifications while preserving pending route_optimization notifications."""
     rows = (
         db.query(models.Notification)
         .filter(models.Notification.user_id == user_id)
         .order_by(models.Notification.created_at.desc(), models.Notification.id.desc())
         .all()
     )
-    if len(rows) <= keep:
+    protected_ids = _get_protected_route_opt_ids(db, user_id, rows)
+    unprotected_rows = [row for row in rows if str(row.id) not in protected_ids]
+    if len(unprotected_rows) <= keep:
         return 0
-    for old_notif in rows[keep:]:
+    for old_notif in unprotected_rows[keep:]:
         db.delete(old_notif)
-    return len(rows) - keep
+    return len(unprotected_rows) - keep
 
 def _strip_notification_emojis(text: str) -> str:
     if not text:
@@ -1669,11 +1768,20 @@ def get_notifications(unread_only: bool = False, db: Session = Depends(get_db), 
     q = db.query(models.Notification).filter(models.Notification.user_id == current_user.id)
     if unread_only:
         q = q.filter(models.Notification.is_read == False)
-    rows = q.order_by(models.Notification.created_at.desc(), models.Notification.id.desc()).limit(MAX_NOTIFICATIONS_PER_USER).all()
-    for row in rows:
+    all_rows = q.order_by(models.Notification.created_at.desc(), models.Notification.id.desc()).all()
+    protected_ids = _get_protected_route_opt_ids(db, current_user.id, all_rows)
+    selected_rows: List[models.Notification] = []
+    regular_count = 0
+    for row in all_rows:
+        if str(row.id) in protected_ids:
+            selected_rows.append(row)
+        elif regular_count < MAX_NOTIFICATIONS_PER_USER:
+            selected_rows.append(row)
+            regular_count += 1
+    for row in selected_rows:
         row.title = _normalize_notification_title(row.title)
         row.body = _strip_notification_emojis(row.body)
-    return rows
+    return selected_rows
 
 @app.get("/api/notifications/{notification_id}", response_model=schemas.NotificationDetailResponse)
 def get_notification_detail(notification_id: str, db: Session = Depends(get_db), current_user: models.User = Depends(auth.get_current_user)):
@@ -1689,7 +1797,8 @@ def get_notification_detail(notification_id: str, db: Session = Depends(get_db),
         "title": _normalize_notification_title(notification.title),
         "body": _strip_notification_emojis(notification.body),
         "event_type": getattr(notification, "event_type", None) or "general",
-        "list_id": _extract_list_id_from_action_url(deep_link),
+        "list_id": getattr(notification, "list_id", None) or _extract_list_id_from_action_url(deep_link),
+        "suggestion_id": getattr(notification, "suggestion_id", None),
         "deep_link_path": deep_link,
         "created_at": notification.created_at,
     }
@@ -1721,11 +1830,18 @@ def clear_read_notifications(db: Session = Depends(get_db), current_user: models
 
 @app.delete("/api/notifications")
 def clear_all_notifications(db: Session = Depends(get_db), current_user: models.User = Depends(auth.get_current_user)):
-    deleted = (
+    rows = (
         db.query(models.Notification)
         .filter(models.Notification.user_id == current_user.id)
-        .delete(synchronize_session=False)
+        .order_by(models.Notification.created_at.desc(), models.Notification.id.desc())
+        .all()
     )
+    protected_ids = _get_protected_route_opt_ids(db, current_user.id, rows)
+    deleted = 0
+    for row in rows:
+        if str(row.id) not in protected_ids:
+            db.delete(row)
+            deleted += 1
     db.commit()
     return {"status": "ok", "deleted": deleted}
 
@@ -1902,6 +2018,7 @@ def _permanently_delete_user_account(db: Session, target_user: models.User):
             # An das dienstälteste verbleibende Mitglied übertragen
             longest_standing = min(remaining_members, key=lambda u: u.created_at or datetime.max)
             l.created_by = longest_standing.id
+            route_learning.clear_pending_suggestions_for_owner(db, user_id, list_id=l.id)
         else:
             # Keine weiteren Mitglieder: Liste komplett löschen
             db.query(models.Item).filter(models.Item.list_id == l.id).delete(synchronize_session=False)
@@ -1912,6 +2029,9 @@ def _permanently_delete_user_account(db: Session, target_user: models.User):
             db.query(models.ListPaybackLink).filter(models.ListPaybackLink.list_id == l.id).delete(synchronize_session=False)
             db.query(models.PurchaseEvent).filter(models.PurchaseEvent.list_id == l.id).delete(synchronize_session=False)
             db.query(models.SuggestionSnooze).filter(models.SuggestionSnooze.list_id == l.id).delete(synchronize_session=False)
+            db.query(models.RouteCheckoffObservation).filter(models.RouteCheckoffObservation.list_id == l.id).delete(synchronize_session=False)
+            db.query(models.RouteOptimizationSuggestion).filter(models.RouteOptimizationSuggestion.list_id == l.id).delete(synchronize_session=False)
+            db.query(models.Notification).filter(models.Notification.list_id == l.id).delete(synchronize_session=False)
             db.delete(l)
 
     # Nutzer aus allen Mitgliedschaften austragen
@@ -1938,6 +2058,8 @@ def _permanently_delete_user_account(db: Session, target_user: models.User):
     db.query(models.ListPaybackLink).filter(models.ListPaybackLink.user_id == user_id).delete(synchronize_session=False)
     db.query(models.UserPaybackCard).filter(models.UserPaybackCard.user_id == user_id).delete(synchronize_session=False)
     db.query(models.UserItemMapping).filter(models.UserItemMapping.user_id == user_id).delete(synchronize_session=False)
+    db.query(models.RouteCheckoffObservation).filter(models.RouteCheckoffObservation.actor_user_id == user_id).delete(synchronize_session=False)
+    db.query(models.RouteOptimizationSuggestion).filter(models.RouteOptimizationSuggestion.owner_user_id == user_id).delete(synchronize_session=False)
     user_templates = db.query(models.ShoppingTemplate).filter(models.ShoppingTemplate.user_id == user_id).all()
     for tmpl in user_templates:
         db.delete(tmpl)
@@ -1995,10 +2117,20 @@ async def create_list(
     if existing_list:
         return existing_list
 
+    resolved_preset = resolve_store_preset(getattr(list_data, "store_preset", None), list_name)
+    default_order = get_store_preset_order(resolved_preset, list_name)
+    initial_order = (
+        normalize_category_order(list_data.category_order, default_order)
+        if getattr(list_data, "category_order", None)
+        else default_order
+    )
+
     new_list = models.List(
         name=list_name,
         icon_name=list_data.icon_name or "mdi-cart",
-        created_by=current_user.id # Liste an User binden
+        created_by=current_user.id,  # Liste an User binden
+        store_preset=resolved_preset,
+        category_order_json=json.dumps(initial_order, ensure_ascii=False),
     )
     db.add(new_list)
     db.commit()
@@ -2110,6 +2242,9 @@ async def delete_list(
     db.query(models.ListPaybackLink).filter(models.ListPaybackLink.list_id == list_id).delete(synchronize_session=False)
     db.query(models.PurchaseEvent).filter(models.PurchaseEvent.list_id == list_id).delete(synchronize_session=False)
     db.query(models.SuggestionSnooze).filter(models.SuggestionSnooze.list_id == list_id).delete(synchronize_session=False)
+    db.query(models.RouteCheckoffObservation).filter(models.RouteCheckoffObservation.list_id == list_id).delete(synchronize_session=False)
+    db.query(models.RouteOptimizationSuggestion).filter(models.RouteOptimizationSuggestion.list_id == list_id).delete(synchronize_session=False)
+    db.query(models.Notification).filter(models.Notification.list_id == list_id).delete(synchronize_session=False)
     db.delete(db_list)
     db.commit()
     _active_shoppers_by_list.pop(str(list_id), None)
@@ -2120,10 +2255,265 @@ async def delete_list(
             "payload": {"list_id": list_id, "action": "list_deleted"}
         })
         manager.dispatch_user(uid, {
+            "event": "ROUTE_OPTIMIZATION_RESOLVED",
+            "payload": {"list_id": list_id, "reason": "list_deleted"}
+        })
+        manager.dispatch_user(uid, {
             "event": "LIST_UPDATED"
         })
 
     return {"status": "ok", "message": "Liste erfolgreich gelöscht"}
+
+
+def _emit_route_learning_ws_events(
+    owner_user_id: Optional[str],
+    suggestion: Optional[models.RouteOptimizationSuggestion],
+    notif: Optional[models.Notification],
+    invalidated_pending: bool,
+    list_id: str,
+):
+    """
+    Notify the list owner in real time via WebSocket ONLY when an optimization suggestion is created
+    or retracted. Strictly NEVER dispatches OS/Android FCM or PWA Web Push notifications.
+    """
+    if not owner_user_id:
+        return
+    owner_id = str(owner_user_id)
+    if suggestion and notif:
+        manager.dispatch_user(owner_id, {
+            "event": "NEW_NOTIFICATION",
+            "payload": {
+                "id": notif.id,
+                "notification_id": notif.id,
+                "event_type": "route_optimization",
+                "list_id": list_id,
+                "suggestion_id": suggestion.id,
+                "title": notif.title,
+                "body": notif.body,
+                "url": notif.action_url,
+            },
+        })
+        manager.dispatch_user(owner_id, {
+            "event": "ROUTE_OPTIMIZATION_CREATED",
+            "payload": {
+                "suggestion_id": suggestion.id,
+                "list_id": list_id,
+            },
+        })
+    elif invalidated_pending:
+        manager.dispatch_user(owner_id, {
+            "event": "ROUTE_OPTIMIZATION_RESOLVED",
+            "payload": {
+                "list_id": list_id,
+                "reason": "session_invalidated",
+            },
+        })
+
+
+@app.put("/api/lists/{list_id}/aisle-order", response_model=schemas.ListResponse)
+def update_list_aisle_order(
+    list_id: str,
+    payload: schemas.ListAisleOrderUpdate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.get_current_user),
+):
+    """Update a list's aisle category order, apply a store template, or reset to market default."""
+    db_list = db.query(models.List).filter(models.List.id == list_id).first()
+    if not db_list:
+        raise HTTPException(status_code=404, detail="Liste nicht gefunden")
+    if db_list.created_by != current_user.id and current_user not in db_list.members:
+        raise HTTPException(status_code=403, detail="Keine Berechtigung für diese Liste")
+
+    is_template_or_reset = bool(payload.reset_to_default) or (
+        payload.store_preset is not None and not payload.category_order
+    )
+
+    if payload.reset_to_default:
+        if payload.store_preset is not None:
+            target_preset = resolve_store_preset(payload.store_preset)
+            new_order = get_store_preset_order(target_preset, None)
+        else:
+            target_preset = resolve_store_preset(db_list.store_preset, db_list.name)
+            new_order = get_store_preset_order(target_preset, db_list.name)
+        db_list.store_preset = target_preset
+    elif payload.store_preset is not None and not payload.category_order:
+        target_preset = resolve_store_preset(payload.store_preset)
+        new_order = get_store_preset_order(target_preset, None)
+        db_list.store_preset = target_preset
+    elif payload.category_order:
+        if payload.store_preset is not None:
+            db_list.store_preset = resolve_store_preset(payload.store_preset)
+        new_order = normalize_category_order(payload.category_order, db_list.category_order)
+    else:
+        new_order = db_list.category_order
+
+    saved_order = db_list.set_category_order(new_order)
+    invalidated = route_learning.resolve_pending_suggestion_on_manual_order_change(
+        db,
+        db_list,
+        saved_order,
+        force_invalidate=is_template_or_reset,
+    )
+    db.commit()
+    db.refresh(db_list)
+    _attach_list_realtime_metadata(db_list)
+
+    ws_payload = {
+        "list_id": db_list.id,
+        "store_preset": db_list.store_preset,
+        "category_order": saved_order,
+    }
+    manager.dispatch(db_list.id, {"event": "AISLE_ORDER_UPDATED", "payload": ws_payload})
+    dispatch_list_summary_to_members(db, db_list, action="aisle_order_updated")
+    if invalidated and db_list.created_by:
+        manager.dispatch_user(str(db_list.created_by), {
+            "event": "ROUTE_OPTIMIZATION_RESOLVED",
+            "payload": {"list_id": db_list.id, "reason": "manual_update"},
+        })
+    return db_list
+
+
+def _serialize_route_suggestion(
+    sug: models.RouteOptimizationSuggestion,
+    db_list: models.List,
+) -> dict:
+    return {
+        "id": sug.id,
+        "suggestion_id": sug.id,
+        "list_id": sug.list_id,
+        "list_name": db_list.name,
+        "store_preset": getattr(db_list, "store_preset", None),
+        "owner_user_id": sug.owner_user_id,
+        "proposed_order": sug.proposed_order,
+        "current_order_snapshot": sug.current_order_snapshot,
+        "sample_sessions_count": int(sug.sample_sessions_count or 0),
+        "status": sug.status,
+        "created_at": sug.created_at,
+        "resolved_at": sug.resolved_at,
+    }
+
+
+@app.get("/api/route-optimizations", response_model=List[schemas.RouteOptimizationSuggestionResponse])
+def get_pending_route_optimizations(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.get_current_user),
+):
+    """Return pending route optimization suggestions owned by the authenticated user."""
+    if not getattr(current_user, "route_learning_enabled", False):
+        return []
+
+    rows = (
+        db.query(models.RouteOptimizationSuggestion, models.List)
+        .join(models.List, models.List.id == models.RouteOptimizationSuggestion.list_id)
+        .filter(
+            models.RouteOptimizationSuggestion.owner_user_id == current_user.id,
+            models.RouteOptimizationSuggestion.status == "pending",
+            models.List.created_by == current_user.id,
+        )
+        .order_by(models.RouteOptimizationSuggestion.created_at.desc())
+        .all()
+    )
+    return [_serialize_route_suggestion(sug, lst) for sug, lst in rows]
+
+
+@app.post("/api/route-optimizations/{suggestion_id}/apply", response_model=schemas.ListResponse)
+def apply_route_optimization(
+    suggestion_id: str,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.get_current_user),
+):
+    """Apply a pending route optimization suggestion (strictly restricted to the list owner)."""
+    sug = (
+        db.query(models.RouteOptimizationSuggestion)
+        .filter(models.RouteOptimizationSuggestion.id == suggestion_id)
+        .first()
+    )
+    if not sug:
+        raise HTTPException(status_code=404, detail="Optimierungsvorschlag nicht gefunden")
+
+    db_list = db.query(models.List).filter(models.List.id == sug.list_id).first()
+    if not db_list:
+        raise HTTPException(status_code=404, detail="Liste nicht gefunden")
+
+    if db_list.created_by != current_user.id or sug.owner_user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Nur der Listen-Ersteller darf diesen Laufweg übernehmen")
+
+    saved_order = db_list.set_category_order(sug.proposed_order)
+    sug.status = "applied"
+    sug.resolved_at = models.utc_now()
+
+    db.query(models.Notification).filter(
+        models.Notification.user_id == current_user.id,
+        models.Notification.event_type == "route_optimization",
+        models.Notification.suggestion_id == sug.id,
+    ).delete(synchronize_session=False)
+
+    db.commit()
+    db.refresh(db_list)
+    _attach_list_realtime_metadata(db_list)
+
+    manager.dispatch(db_list.id, {
+        "event": "AISLE_ORDER_UPDATED",
+        "payload": {
+            "list_id": db_list.id,
+            "store_preset": db_list.store_preset,
+            "category_order": saved_order,
+        },
+    })
+    dispatch_list_summary_to_members(db, db_list, action="aisle_order_updated")
+    manager.dispatch_user(str(current_user.id), {
+        "event": "ROUTE_OPTIMIZATION_RESOLVED",
+        "payload": {
+            "suggestion_id": sug.id,
+            "list_id": db_list.id,
+            "status": "applied",
+        },
+    })
+    return db_list
+
+
+@app.post("/api/route-optimizations/{suggestion_id}/dismiss")
+def dismiss_route_optimization(
+    suggestion_id: str,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.get_current_user),
+):
+    """Dismiss a pending route optimization suggestion and start per-list cooldown (owner-only)."""
+    sug = (
+        db.query(models.RouteOptimizationSuggestion)
+        .filter(models.RouteOptimizationSuggestion.id == suggestion_id)
+        .first()
+    )
+    if not sug:
+        raise HTTPException(status_code=404, detail="Optimierungsvorschlag nicht gefunden")
+
+    db_list = db.query(models.List).filter(models.List.id == sug.list_id).first()
+    if not db_list:
+        raise HTTPException(status_code=404, detail="Liste nicht gefunden")
+
+    if db_list.created_by != current_user.id or sug.owner_user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Nur der Listen-Ersteller darf diesen Vorschlag verwerfen")
+
+    sug.status = "dismissed"
+    sug.resolved_at = models.utc_now()
+
+    db.query(models.Notification).filter(
+        models.Notification.user_id == current_user.id,
+        models.Notification.event_type == "route_optimization",
+        models.Notification.suggestion_id == sug.id,
+    ).delete(synchronize_session=False)
+
+    db.commit()
+
+    manager.dispatch_user(str(current_user.id), {
+        "event": "ROUTE_OPTIMIZATION_RESOLVED",
+        "payload": {
+            "suggestion_id": sug.id,
+            "list_id": db_list.id,
+            "status": "dismissed",
+        },
+    })
+    return {"status": "ok", "suggestion_id": sug.id}
 
 # --- LOYALTY CARDS ENDPOINTS ---
 
@@ -2882,7 +3272,7 @@ def get_public_list(
         "id": db_list.id,
         "name": db_list.name,
         "icon_name": db_list.icon_name,
-        "category_order": db_list.category_order,
+        "category_order": json.dumps(db_list.category_order, ensure_ascii=False),
         "created_at": db_list.created_at,
         "items": active_items
     }
@@ -4218,17 +4608,37 @@ async def update_item(
 
     # LOG ACTIVITY (if status changed) - never record PurchaseEvent for unavailable
     if item_data.status is not None and old_status != new_status_norm:
+        route_sug = None
+        route_notif = None
+        route_invalidated = False
         if new_status_norm == "completed":
             action = "completed"
             record_purchase_event(db, db_item.list_id, db_item.name, db_item.category, db_item.id)
+            obs_ts = route_learning.parse_client_timestamp(getattr(item_data, "checked_at", None))
+            route_sug, route_notif, route_invalidated = route_learning.record_route_observation(
+                db,
+                db_item.shopping_list,
+                current_user.id,
+                db_item.id,
+                db_item.category,
+                checked_at=obs_ts,
+            )
         elif new_status_norm == "unavailable":
             action = "unavailable"
             if old_status == "completed":
                 retract_purchase_event(db, db_item.list_id, db_item.id)
+                if route_learning.retract_route_observation(db, db_item.list_id, db_item.id):
+                    route_sug, route_notif, route_invalidated = route_learning.evaluate_route_learning_for_list(
+                        db, db_item.shopping_list
+                    )
         else:
             action = "reactivated"
             if old_status == "completed":
                 retract_purchase_event(db, db_item.list_id, db_item.id)
+                if route_learning.retract_route_observation(db, db_item.list_id, db_item.id):
+                    route_sug, route_notif, route_invalidated = route_learning.evaluate_route_learning_for_list(
+                        db, db_item.shopping_list
+                    )
         log_entry = models.ActivityLog(
             list_id=db_item.list_id,
             user_id=current_user.id,
@@ -4237,6 +4647,14 @@ async def update_item(
         )
         db.add(log_entry)
         db.commit()
+        if db_item.shopping_list:
+            _emit_route_learning_ws_events(
+                db_item.shopping_list.created_by,
+                route_sug,
+                route_notif,
+                route_invalidated,
+                db_item.list_id,
+            )
 
         # Push Notification an Mitglieder nur bei Abhaken
         if new_status_norm == "completed":
@@ -4383,8 +4801,9 @@ async def sync_list(
     activity_logs_to_add = []
     new_item_names = []
     completed_item_names = []
+    route_events_batch: List[tuple[datetime, int, str, str, str]] = []
 
-    for mut in sync_data.mutations:
+    for mut_idx, mut in enumerate(sync_data.mutations):
         action = mut.action
         item_id = mut.item_id
         payload = mut.payload or {}
@@ -4456,18 +4875,25 @@ async def sync_list(
                     item.updated_at = now
                     item.last_modified_by = current_user.id
                     if "status" in payload and item.status != old_status:
+                        client_checked_ts = route_learning.parse_client_timestamp(
+                            payload.get("checked_at") or mut.client_timestamp,
+                            fallback=now,
+                        )
                         if item.status == "completed":
                             log_action = "completed"
                             record_purchase_event(db, list_id, item.name, item.category, item.id)
                             completed_item_names.append(item.name)
+                            route_events_batch.append((client_checked_ts, mut_idx, "check", item.id, item.category))
                         elif item.status == "unavailable":
                             log_action = "unavailable"
                             if old_status == "completed":
                                 retract_purchase_event(db, list_id, item.id)
+                                route_events_batch.append((client_checked_ts, mut_idx, "uncheck", item.id, item.category))
                         else:
                             log_action = "reactivated"
                             if old_status == "completed":
                                 retract_purchase_event(db, list_id, item.id)
+                                route_events_batch.append((client_checked_ts, mut_idx, "uncheck", item.id, item.category))
                         activity_logs_to_add.append(models.ActivityLog(
                             list_id=list_id,
                             user_id=current_user.id,
@@ -4487,18 +4913,25 @@ async def sync_list(
                     item.updated_at = now
                     item.last_modified_by = current_user.id
                     if new_status != old_status:
+                        client_checked_ts = route_learning.parse_client_timestamp(
+                            payload.get("checked_at") or mut.client_timestamp,
+                            fallback=now,
+                        )
                         if new_status == "completed":
                             log_action = "completed"
                             record_purchase_event(db, list_id, item.name, item.category, item.id)
                             completed_item_names.append(item.name)
+                            route_events_batch.append((client_checked_ts, mut_idx, "check", item.id, item.category))
                         elif new_status == "unavailable":
                             log_action = "unavailable"
                             if old_status == "completed":
                                 retract_purchase_event(db, list_id, item.id)
+                                route_events_batch.append((client_checked_ts, mut_idx, "uncheck", item.id, item.category))
                         else:
                             log_action = "reactivated"
                             if old_status == "completed":
                                 retract_purchase_event(db, list_id, item.id)
+                                route_events_batch.append((client_checked_ts, mut_idx, "uncheck", item.id, item.category))
                         activity_logs_to_add.append(models.ActivityLog(
                             list_id=list_id,
                             user_id=current_user.id,
@@ -4542,7 +4975,40 @@ async def sync_list(
     for log_entry in activity_logs_to_add:
         db.add(log_entry)
 
+    latest_route_sug = None
+    latest_route_notif = None
+    any_route_invalidated = False
+    if route_events_batch:
+        route_events_batch.sort(key=lambda entry: (entry[0], entry[1]))
+        for ev_ts, _, ev_kind, ev_item_id, ev_cat in route_events_batch:
+            if ev_kind == "check":
+                route_learning.record_route_observation(
+                    db,
+                    db_list,
+                    current_user.id,
+                    ev_item_id,
+                    ev_cat,
+                    checked_at=ev_ts,
+                    evaluate=False,
+                )
+            else:
+                route_learning.retract_route_observation(
+                    db, list_id, ev_item_id, retracted_at=ev_ts
+                )
+        latest_route_sug, latest_route_notif, any_route_invalidated = (
+            route_learning.evaluate_route_learning_for_list(db, db_list)
+        )
+
     db.commit()
+
+    if route_events_batch:
+        _emit_route_learning_ws_events(
+            db_list.created_by,
+            latest_route_sug,
+            latest_route_notif,
+            any_route_invalidated,
+            list_id,
+        )
 
     if processed > 0:
         manager.dispatch(list_id, {

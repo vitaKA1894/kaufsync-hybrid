@@ -1,4 +1,5 @@
 import { countActiveItems } from './itemTransfer.js';
+import { syncListCategoryOrderCache } from './marketPassHelpers.js';
 
 export function getListDisplayActiveCount(list) {
   if (list && typeof list._realtime_open_count === 'number') {
@@ -102,6 +103,25 @@ export function applyDashboardRealtimeEvent(lists, msg) {
     return { lists: next, changed: true, reloadListId: null, reloadAll: false };
   }
 
+  if (event === 'AISLE_ORDER_UPDATED') {
+    if (!listId) {
+      return { lists: safeLists, changed: false, reloadListId: null, reloadAll: false };
+    }
+    const idx = safeLists.findIndex((l) => l && l.id === listId);
+    if (idx === -1) {
+      return { lists: safeLists, changed: false, reloadListId: null, reloadAll: false };
+    }
+    const nextList = {
+      ...safeLists[idx],
+      store_preset: payload?.store_preset !== undefined ? payload.store_preset : safeLists[idx].store_preset,
+      category_order: Array.isArray(payload?.category_order) ? payload.category_order : safeLists[idx].category_order
+    };
+    syncListCategoryOrderCache(nextList);
+    const next = [...safeLists];
+    next[idx] = nextList;
+    return { lists: next, changed: true, reloadListId: null, reloadAll: false };
+  }
+
   if (event === 'LIST_SUMMARY_UPDATED') {
     if (!listId) {
       return { lists: safeLists, changed: false, reloadListId: null, reloadAll: false };
@@ -149,9 +169,14 @@ export function applyDashboardRealtimeEvent(lists, msg) {
     const nextList = {
       ...target,
       items: updatedItems,
+      store_preset: payload.store_preset !== undefined ? payload.store_preset : target.store_preset,
+      category_order: Array.isArray(payload.category_order) ? payload.category_order : target.category_order,
       updated_at: payload.updated_at || target.updated_at,
       active_shoppers: Array.isArray(payload.active_shoppers) ? payload.active_shoppers : target.active_shoppers
     };
+    if (Array.isArray(payload.category_order)) {
+      syncListCategoryOrderCache(nextList);
+    }
     if (needsFetch && expectedOpen !== null) {
       nextList._realtime_open_count = expectedOpen;
     } else if (!needsFetch) {

@@ -1,5 +1,6 @@
-from sqlalchemy import Column, String, Integer, Float, ForeignKey, DateTime, Table, Boolean, and_, UniqueConstraint
+from sqlalchemy import Column, String, Integer, Float, Text, ForeignKey, DateTime, Table, Boolean, and_, UniqueConstraint
 import json
+from categories import get_store_preset_order, normalize_category_order
 from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
 import uuid
@@ -51,6 +52,7 @@ class User(Base):
     show_restock_suggestions = Column(Boolean, default=True)
     show_price_estimate = Column(Boolean, default=True)
     include_deposit_in_estimate = Column(Boolean, default=True)
+    route_learning_enabled = Column(Boolean, default=False)
     created_at = Column(DateTime, default=utc_now)
 
 class PasswordResetToken(Base):
@@ -70,6 +72,8 @@ class Notification(Base):
     body = Column(String)
     action_url = Column(String, nullable=True)
     event_type = Column(String, default="general")
+    list_id = Column(String, nullable=True, index=True)
+    suggestion_id = Column(String, nullable=True, index=True)
     is_read = Column(Boolean, default=False)
     created_at = Column(DateTime, default=utc_now)
 
@@ -101,11 +105,32 @@ class List(Base):
     share_code = Column(String, unique=True, index=True, default=generate_share_code)
     readonly_token = Column(String, unique=True, index=True, nullable=True)
     readonly_enabled = Column(Boolean, default=False)
+    store_preset = Column(String, nullable=True)
+    category_order_json = Column("category_order", Text, nullable=True)
     
     # Beziehungen
     items = relationship("Item", back_populates="shopping_list", primaryjoin="and_(List.id==Item.list_id, Item.is_deleted==False)", cascade="all, delete-orphan")
     members = relationship("User", secondary=list_members, backref="shared_lists")
     creator = relationship("User", foreign_keys=[created_by])
+
+    @property
+    def category_order(self):
+        fallback = get_store_preset_order(self.store_preset, self.name)
+        if not self.category_order_json:
+            return fallback
+        try:
+            parsed = json.loads(self.category_order_json)
+            if isinstance(parsed, list) and len(parsed) > 0:
+                return normalize_category_order(parsed, fallback)
+        except Exception:
+            pass
+        return fallback
+
+    def set_category_order(self, order):
+        fallback = get_store_preset_order(self.store_preset, self.name)
+        normalized = normalize_category_order(order, fallback)
+        self.category_order_json = json.dumps(normalized, ensure_ascii=False)
+        return normalized
 
 class ActivityLog(Base):
     __tablename__ = "activity_logs"
@@ -349,5 +374,55 @@ class CrowdPriceAggregate(Base):
     contributor_count = Column(Integer, default=0, nullable=False)
     source = Column(String, default="crowd", nullable=False)  # "crowd" | "external_open_prices"
     computed_at = Column(DateTime, default=utc_now)
+
+
+class RouteCheckoffObservation(Base):
+    __tablename__ = "route_checkoff_observations"
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    list_id = Column(String, ForeignKey("lists.id", ondelete="CASCADE"), index=True, nullable=False)
+    actor_user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    item_id = Column(String, index=True, nullable=True)
+    category = Column(String, nullable=False)
+    checked_at = Column(DateTime, default=utc_now, index=True, nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False)
+
+    shopping_list = relationship("List", backref="route_observations")
+
+
+class RouteOptimizationSuggestion(Base):
+    __tablename__ = "route_optimization_suggestions"
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    list_id = Column(String, ForeignKey("lists.id", ondelete="CASCADE"), index=True, nullable=False)
+    owner_user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    proposed_order_json = Column(Text, nullable=False)
+    current_order_snapshot_json = Column(Text, nullable=False)
+    sample_sessions_count = Column(Integer, default=0, nullable=False)
+    status = Column(String, default="pending", index=True, nullable=False)  # "pending" | "applied" | "dismissed"
+    created_at = Column(DateTime, default=utc_now, nullable=False)
+    resolved_at = Column(DateTime, nullable=True)
+
+    shopping_list = relationship("List", backref="route_suggestions")
+
+    @property
+    def proposed_order(self):
+        try:
+            parsed = json.loads(self.proposed_order_json)
+            if isinstance(parsed, list):
+                return normalize_category_order(parsed)
+        except Exception:
+            pass
+        return []
+
+    @property
+    def current_order_snapshot(self):
+        try:
+            parsed = json.loads(self.current_order_snapshot_json)
+            if isinstance(parsed, list):
+                return normalize_category_order(parsed)
+        except Exception:
+            pass
+        return []
 
 
