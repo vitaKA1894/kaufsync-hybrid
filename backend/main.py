@@ -1,5 +1,6 @@
 import os
 import asyncio
+import inspect
 import logging
 from fastapi import FastAPI, Depends, HTTPException, WebSocket, WebSocketDisconnect, Response, BackgroundTasks, Query, Body
 from fastapi.middleware.cors import CORSMiddleware
@@ -246,7 +247,18 @@ def run_15_category_migration(conn) -> bool:
 
 ensure_columns()
 
-app = FastAPI(title="Kaufpilot API", version="1.0.0")
+_fastapi_kwargs: Dict[str, Any] = {"title": "Kaufpilot API", "version": "1.0.0"}
+if "telemetry" in inspect.signature(FastAPI.__init__).parameters:
+    # Disable FastAPI's automatic OpenTelemetry ASGI middleware so transitive
+    # opentelemetry-api upgrades from firebase-admin cannot crash HTTP requests.
+    _fastapi_kwargs["telemetry"] = {
+        "tracing": False,
+        "metrics": False,
+        "logs": False,
+        "operation_spans": False,
+        "auto_configure": False,
+    }
+app = FastAPI(**_fastapi_kwargs)
 
 VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY")
 VAPID_PUBLIC_KEY = os.getenv("VAPID_PUBLIC_KEY")
