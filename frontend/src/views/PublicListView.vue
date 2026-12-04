@@ -646,8 +646,8 @@ const formattedTime = computed(() => {
   z-index: 40;
   padding: max(14px, env(safe-area-inset-top)) 16px 10px;
   background: linear-gradient(180deg, rgba(10, 15, 26, 0.96) 0%, rgba(10, 15, 26, 0.88) 100%);
-  backdrop-filter: blur(18px) saturate(150%);
   -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
 }
 
 .public-header::after {

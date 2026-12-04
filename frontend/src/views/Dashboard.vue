@@ -24,6 +24,8 @@ const getShareBaseUrl = () => (
 import RecipeImportModal from '../components/RecipeImportModal.vue';
 import SyncStatusBadge from '../components/SyncStatusBadge.vue';
 import StoreLogo from '../components/StoreLogo.vue';
+import CategoryIcon from '../components/CategoryIcon.vue';
+import CulinaryBackdrop from '../components/CulinaryBackdrop.vue';
 import UiIcon from '../components/UiIcon.vue';
 import ConfirmModal from '../components/ConfirmModal.vue';
 import { useBottomSheetDrag } from '../utils/useBottomSheetDrag';
@@ -33,6 +35,11 @@ import { syncSnapshotToNativeWidget } from '../services/widgetBridgeService';
 import { clearListNoteHistory } from '../utils/articleNoteHistory';
 import { clearListConsumptionData } from '../services/consumptionService';
 import { countActiveItems } from '../utils/itemTransfer';
+import {
+  getCardParticipants,
+  getCategoryOrderForList,
+  getCardOpenPreviewItems
+} from '../utils/marketPassHelpers';
 import { getAllCards, syncPaybackState } from '../services/loyaltyCardService';
 import { getStoreMonogramMeta } from '../utils/storeMonogram';
 import { isSharedList } from '../utils/listSharing';
@@ -193,6 +200,7 @@ const shareTargetMarket = ref(null);
 const isTogglingMarketReadonly = ref(false);
 const showMarketSortSheet = ref(false);
 const sortTargetMarket = ref(null);
+const sortRevision = ref(0);
 const marketCategoryOrder = ref([...DEFAULT_CATEGORY_ORDER]);
 const marketSortListRef = ref(null);
 let marketSortable = null;
@@ -542,6 +550,7 @@ const openMarketSortSheet = (list) => {
 const saveMarketCategoryOrder = () => {
   if (!sortTargetMarket.value) return;
   localStorage.setItem(`ks_sort_${sortTargetMarket.value.id}`, JSON.stringify(marketCategoryOrder.value));
+  sortRevision.value++;
 };
 
 const moveMarketCategory = (index, delta) => {
@@ -556,6 +565,7 @@ const resetMarketCategoryOrder = () => {
   if (!sortTargetMarket.value) return;
   localStorage.removeItem(`ks_sort_${sortTargetMarket.value.id}`);
   marketCategoryOrder.value = [...DEFAULT_CATEGORY_ORDER];
+  sortRevision.value++;
   showMarketSortSheet.value = false;
   toastSuccess('Sortierung zurückgesetzt');
 };
@@ -708,11 +718,12 @@ const updateOnlineStatus = () => {
 };
 
 const loadLists = async () => {
+  let apiListsResolved = false;
   // 1. Instant local-first render (0 ms)
   try {
     const local = await getLocalLists();
-    if (local && local.length > 0) {
-      if (shoppingLists.value.length === 0) {
+    if (!apiListsResolved && local && local.length > 0) {
+      if (shoppingLists.value.length === 0 || !navigator.onLine) {
         shoppingLists.value = local;
       }
     }
@@ -732,6 +743,7 @@ const loadLists = async () => {
     }
     if (!response.ok) throw new Error('Fehler beim Laden');
     const data = await response.json();
+    apiListsResolved = true;
     shoppingLists.value = data;
     try {
       localStorage.setItem('cachedLists', JSON.stringify(data));
@@ -876,6 +888,22 @@ const getActiveCount = (list) => {
   return countActiveItems(list);
 };
 
+const cardMetaByListId = computed(() => {
+  void sortRevision.value;
+  const user = currentUser.value;
+  const map = Object.create(null);
+  for (const list of shoppingLists.value) {
+    if (!list) continue;
+    const categoryOrder = getCategoryOrderForList(list.id);
+    map[list.id] = {
+      monogram: getStoreMonogramMeta(list.name),
+      participants: getCardParticipants(list, user, 3),
+      preview: getCardOpenPreviewItems(list, categoryOrder, 3)
+    };
+  }
+  return map;
+});
+
 const loadUserProfile = async () => {
   try {
     const token = localStorage.getItem('token');
@@ -936,7 +964,8 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="page-shell" @click="closeActionSheet">
+  <div class="page-shell dashboard-pass-page" @click="closeActionSheet">
+    <CulinaryBackdrop variant="dashboard" accent="#38bdf8" secondary-accent="#f59e0b" />
 
     <header class="page-topbar" style="justify-content: space-between;">
       <div style="display: flex; align-items: center; gap: 8px;">
@@ -986,10 +1015,12 @@ onUnmounted(() => {
     <h3 v-if="invitations.length > 0 && shoppingLists.length > 0" class="section-title mt-4">Meine Listen</h3>
 
     <div class="list-stack">
-      <button 
+      <button
+        type="button"
         v-for="list in sortedShoppingLists" :key="list.id"
-        class="market-card-m"
+        class="market-card-m market-pass-card"
         :class="{ 'is-context-elevated': marketContextMenu.open && marketContextMenu.list?.id === list.id }"
+        :style="{ '--card-accent': (cardMetaByListId[list.id]?.monogram || getStoreMonogramMeta(list.name)).accent }"
         @click="handleMarketCardClick(list)"
         @mousedown="startMarketPress(list, $event)"
         @touchstart="startMarketPress(list, $event)"
@@ -1002,47 +1033,90 @@ onUnmounted(() => {
         <span
           class="market-glow-bar"
           :style="{
-            backgroundColor: getStoreMonogramMeta(list.name).accent,
-            boxShadow: `0 0 12px ${getStoreMonogramMeta(list.name).accent}99`
+            backgroundColor: (cardMetaByListId[list.id]?.monogram || getStoreMonogramMeta(list.name)).accent,
+            boxShadow: `0 0 12px ${(cardMetaByListId[list.id]?.monogram || getStoreMonogramMeta(list.name)).accent}99`
           }"
           aria-hidden="true"
         ></span>
 
-        <StoreLogo :name="list.name" :size="44" />
+        <div class="market-pass-top">
+          <StoreLogo :name="list.name" :size="44" />
 
-        <div class="market-card-main">
-          <div class="market-card-title-row">
-            <span class="market-card-title">{{ list.name }}</span>
+          <div class="market-card-main">
+            <div class="market-card-title-row">
+              <span class="market-card-title">{{ list.name }}</span>
+            </div>
+            <div class="market-card-sub-row">
+              <span class="market-item-count">{{ getActiveCount(list) }} Artikel</span>
+            </div>
           </div>
-          <div class="market-card-sub-row">
-            <span class="market-item-count">{{ getActiveCount(list) }} Artikel</span>
-            <div class="member-indicators" v-if="list.creator || (list.members && list.members.length > 0)">
-              <div class="member-avatar creator" v-if="list.creator" :title="list.creator.display_name">
-                {{ getInitial(list.creator.display_name) }}
-              </div>
-              <div class="member-avatar" v-for="member in list.members" :key="member.id" :title="member.display_name">
-                {{ getInitial(member.display_name) }}
-              </div>
+
+          <div class="market-card-right">
+            <span
+              v-if="(requestsByListId[list.id]?.length || 0) > 0"
+              class="banner-request-badge"
+              role="button"
+              tabindex="0"
+              @click.stop="openMarketShareSheet(list)"
+              @mousedown.stop
+              @touchstart.stop
+            >
+              <span class="banner-request-dot"></span>
+              <span>{{ requestsByListId[list.id].length }} {{ requestsByListId[list.id].length === 1 ? 'Anfrage' : 'Anfragen' }}</span>
+            </span>
+
+            <div
+              class="pass-avatar-stack"
+              v-if="cardMetaByListId[list.id]?.participants?.totalCount > 0"
+            >
+              <span
+                v-for="person in cardMetaByListId[list.id].participants.visible"
+                :key="person.key"
+                :class="['pass-avatar', { 'is-creator': person.isCreator }]"
+                :title="person.displayName"
+              >
+                {{ person.initial }}
+              </span>
+              <span
+                v-if="cardMetaByListId[list.id].participants.overflowCount > 0"
+                class="pass-avatar pass-avatar--overflow"
+                :title="`${cardMetaByListId[list.id].participants.totalCount} Mitglieder`"
+              >
+                +{{ cardMetaByListId[list.id].participants.overflowCount }}
+              </span>
+            </div>
+
+            <div class="options-trigger market-options-btn" @click.stop="openOptions(list, $event)">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="#94a3b8"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
             </div>
           </div>
         </div>
 
-        <div class="market-card-right">
-          <span
-            v-if="(requestsByListId[list.id]?.length || 0) > 0"
-            class="banner-request-badge"
-            role="button"
-            tabindex="0"
-            @click.stop="openMarketShareSheet(list)"
-            @mousedown.stop
-            @touchstart.stop
-          >
-            <span class="banner-request-dot"></span>
-            <span>{{ requestsByListId[list.id].length }} {{ requestsByListId[list.id].length === 1 ? 'Anfrage' : 'Anfragen' }}</span>
+        <div class="market-pass-divider" aria-hidden="true"></div>
+
+        <div class="market-pass-preview">
+          <template v-if="cardMetaByListId[list.id]?.preview?.totalOpen > 0">
+            <span
+              v-for="item in cardMetaByListId[list.id].preview.items"
+              :key="item.id || item.name"
+              :class="['pass-preview-chip', { 'is-unavailable': item.isUnavailable }]"
+            >
+              <CategoryIcon :name="item.name" :category="item.category" :size="15" />
+              <span class="pass-preview-chip-name">{{ item.name }}</span>
+            </span>
+            <span
+              v-if="cardMetaByListId[list.id].preview.overflowCount > 0"
+              class="pass-preview-more"
+            >
+              +{{ cardMetaByListId[list.id].preview.overflowCount }}
+            </span>
+          </template>
+          <span v-else class="pass-preview-empty">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+              <path d="M9.55 17.3 4.8 12.55l1.4-1.4 3.35 3.35 7.25-7.25 1.4 1.4-8.65 8.65Z"/>
+            </svg>
+            <span>Alles erledigt</span>
           </span>
-          <div class="options-trigger market-options-btn" @click.stop="openOptions(list, $event)">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="#94a3b8"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
-          </div>
         </div>
       </button>
     </div>
@@ -1422,25 +1496,32 @@ onUnmounted(() => {
 }
 .list-card:hover { filter: brightness(1.1); }
 
-/* Size M (88 px) Trademark-Free Market Cards: Glow Bar + Monogram */
+/* Einkaufspass Market Cards (Warm Midnight-Slate + Glow Bar + Monogram) */
 .market-card-m {
   position: relative;
   display: flex;
-  align-items: center;
-  gap: 14px;
-  min-height: 88px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  min-height: 102px;
   width: 100%;
-  padding: 14px 12px 14px 16px;
-  border-radius: 18px;
-  background: rgba(20, 27, 41, 0.94);
-  border: 1px solid rgba(148, 163, 184, 0.14);
+  padding: 13px 12px 12px 17px;
+  border-radius: 20px;
+  background:
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--card-accent, #38bdf8) 9%, rgba(20, 27, 41, 0.96)) 0%,
+      rgba(15, 23, 42, 0.95) 55%
+    );
+  border: 1px solid color-mix(in srgb, var(--card-accent, #38bdf8) 18%, rgba(148, 163, 184, 0.16));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 22px rgba(2, 6, 23, 0.34);
   color: #f8fafc;
   text-align: left;
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
-  transition: transform 0.12s ease, border-color 0.15s ease;
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .market-card-m:active {
@@ -1463,12 +1544,21 @@ onUnmounted(() => {
   border-radius: 0 4px 4px 0;
 }
 
+.market-pass-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+
 .market-card-main {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 3px;
+  padding-top: 1px;
 }
 
 .market-card-title-row {
@@ -1479,8 +1569,9 @@ onUnmounted(() => {
 }
 
 .market-card-title {
-  font-size: 16px;
+  font-size: 16.5px;
   font-weight: 700;
+  letter-spacing: -0.01em;
   color: #f8fafc;
   white-space: nowrap;
   overflow: hidden;
@@ -1495,7 +1586,7 @@ onUnmounted(() => {
 }
 
 .market-item-count {
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
   color: #94a3b8;
 }
@@ -1505,15 +1596,124 @@ onUnmounted(() => {
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
+  margin-left: auto;
+}
+
+.pass-avatar-stack {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.pass-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(51, 65, 85, 0.95);
+  color: #e2e8f0;
+  font-size: 10.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid rgba(15, 23, 42, 0.95);
+  margin-left: -5px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.pass-avatar:first-child {
+  margin-left: 0;
+}
+
+.pass-avatar.is-creator {
+  background: var(--ks-primary, #38bdf8);
+  color: var(--ks-on-primary, #042f49);
+}
+
+.pass-avatar--overflow {
+  width: auto;
+  min-width: 22px;
+  padding: 0 5px;
+  border-radius: 9999px;
+  background: rgba(30, 41, 59, 0.95);
+  color: #cbd5e1;
+  font-size: 10px;
 }
 
 .market-options-btn {
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   border-radius: 10px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+.market-pass-divider {
+  height: 1px;
+  width: 100%;
+  background: linear-gradient(90deg, rgba(148, 163, 184, 0.14) 0%, rgba(148, 163, 184, 0.05) 100%);
+}
+
+.market-pass-preview {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 24px;
+  width: 100%;
+}
+
+.pass-preview-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 128px;
+  min-width: 0;
+  padding: 3px 8px 3px 6px;
+  border-radius: 9999px;
+  background: rgba(30, 41, 59, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  color: #e2e8f0;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.pass-preview-chip.is-unavailable {
+  border-color: rgba(245, 158, 11, 0.35);
+  background: rgba(245, 158, 11, 0.12);
+  color: #fde68a;
+}
+
+.pass-preview-chip-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pass-preview-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 8px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--card-accent, #38bdf8) 14%, rgba(30, 41, 59, 0.8));
+  border: 1px solid color-mix(in srgb, var(--card-accent, #38bdf8) 30%, rgba(148, 163, 184, 0.16));
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.pass-preview-empty {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .item-count-badge {

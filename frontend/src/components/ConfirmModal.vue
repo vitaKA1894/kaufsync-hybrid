@@ -72,8 +72,8 @@ const cancel = () => emit('cancel');
 
 .confirm-modal {
   background: rgba(15, 23, 42, 0.96);
-  backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 28px;
   width: 90%;

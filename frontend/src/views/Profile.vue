@@ -864,7 +864,7 @@ onMounted(async () => {
               <!-- Inline Mini-Preview (Option A) -->
               <div class="view-mini-preview-wrap" aria-hidden="true">
                 <div class="view-mini-preview-frame">
-                  <div v-if="globalViewMode !== 'compact'" class="view-mini-cat-header">
+                  <div v-if="globalViewMode === 'tiles'" class="view-mini-cat-header">
                     <span class="view-mini-cat-dot"></span>
                     <span>OBST &amp; GEMÜSE</span>
                   </div>
@@ -908,26 +908,32 @@ onMounted(async () => {
                       </div>
                     </div>
 
-                    <!-- Liste (Full-Width Rows) -->
-                    <div v-else key="rows" class="view-mini-rows">
-                      <div
-                        v-for="sample in [
-                          { n: 'Kartoffeln', sub: 'Bio · 2 kg', q: 1 },
-                          { n: 'Zwiebel', sub: 'Rot', q: 2 }
-                        ]"
-                        :key="sample.n"
-                        class="view-mini-row"
-                      >
-                        <CategoryIcon :name="sample.n" category="Obst & Gemüse" :size="16" />
-                        <div class="view-mini-row-text">
-                          <span class="view-mini-row-title">{{ sample.n }}</span>
-                          <span class="view-mini-row-sub">{{ sample.sub }}</span>
+                    <!-- Liste (Grouped Glass Card with Integrated Category Band & Hairline Rows) -->
+                    <div v-else key="rows" class="view-mini-rows-group">
+                      <div class="view-mini-rows-header">
+                        <span class="view-mini-cat-dot"></span>
+                        <span>OBST &amp; GEMÜSE</span>
+                      </div>
+                      <div class="view-mini-rows">
+                        <div
+                          v-for="sample in [
+                            { n: 'Kartoffeln', sub: 'Bio · 2 kg', q: 1 },
+                            { n: 'Zwiebel', sub: 'Rot', q: 2 }
+                          ]"
+                          :key="sample.n"
+                          class="view-mini-row"
+                        >
+                          <CategoryIcon :name="sample.n" category="Obst & Gemüse" :size="16" />
+                          <div class="view-mini-row-text">
+                            <span class="view-mini-row-title">{{ sample.n }}</span>
+                            <span class="view-mini-row-sub">{{ sample.sub }}</span>
+                          </div>
+                          <span class="view-mini-row-stepper">
+                            <span>−</span>
+                            <span>{{ sample.q }}</span>
+                            <span class="view-mini-row-plus">+</span>
+                          </span>
                         </div>
-                        <span class="view-mini-row-stepper">
-                          <span>−</span>
-                          <span>{{ sample.q }}</span>
-                          <span class="view-mini-row-plus">+</span>
-                        </span>
                       </div>
                     </div>
                   </transition>
@@ -1764,8 +1770,8 @@ onMounted(async () => {
   gap: 14px;
   padding: 18px 20px;
   background: rgba(30, 41, 59, 0.45);
-  backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 20px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
@@ -2298,8 +2304,8 @@ onMounted(async () => {
   inset: 0;
   z-index: 9999;
   background: rgba(0, 0, 0, 0.72);
-  backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3091,22 +3097,47 @@ onMounted(async () => {
   background: var(--mini-accent, #38bdf8);
 }
 
+.view-mini-rows-group {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border-radius: 11px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  margin: auto 0;
+}
+
+.view-mini-rows-header {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #4ade80;
+  background: rgba(34, 197, 94, 0.09);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+}
+
 .view-mini-rows {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  flex: 1;
-  justify-content: center;
+  gap: 0;
 }
 
 .view-mini-row {
-  background: rgba(30, 41, 59, 0.65);
-  border: 1px solid rgba(148, 163, 184, 0.14);
-  border-radius: 9px;
-  padding: 5px 8px;
+  background: transparent;
+  padding: 6px 8px;
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.view-mini-row + .view-mini-row {
+  border-top: 1px solid rgba(148, 163, 184, 0.11);
 }
 
 .view-mini-row-text {

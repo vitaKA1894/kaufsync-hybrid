@@ -2557,8 +2557,8 @@ watch(() => props.editItem, (newVal) => {
 
 .modal-content {
   background: rgba(15, 23, 42, 0.74);
-  backdrop-filter: blur(24px) saturate(165%);
   -webkit-backdrop-filter: blur(24px) saturate(165%);
+  backdrop-filter: blur(24px) saturate(165%);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-bottom: none;
   width: 100%;

@@ -3,6 +3,9 @@ import vue from '@vitejs/plugin-vue';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  build: {
+    cssTarget: ['chrome100', 'safari15', 'ios15']
+  },
   optimizeDeps: {
     exclude: ['@undecaf/zbar-wasm']
   },

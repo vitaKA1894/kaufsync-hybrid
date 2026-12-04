@@ -4,9 +4,11 @@ import { useRoute, useRouter } from 'vue-router';
 import { apiUrl, wsUrl } from '../config/api';
 import CategoryIcon from '../components/CategoryIcon.vue';
 import StoreLogo from '../components/StoreLogo.vue';
+import CulinaryBackdrop from '../components/CulinaryBackdrop.vue';
 import AddItemModal from '../components/AddItemModal.vue';
 import UiIcon from '../components/UiIcon.vue';
 import ConfirmModal from '../components/ConfirmModal.vue';
+import { getStoreMonogramMeta } from '../utils/storeMonogram';
 import { Capacitor } from '@capacitor/core';
 import { computeFloatingMenuPosition } from '../utils/itemModalHelpers';
 import RecipeImportModal from '../components/RecipeImportModal.vue';
@@ -760,6 +762,10 @@ const currentChainKey = computed(() => {
   return Object.keys(chainsConfig).find(key => name.includes(key)) || null;
 });
 
+const currentMarketAccent = computed(() =>
+  getStoreMonogramMeta(currentList.value?.name || '').accent
+);
+
 // Lädt Sortierung: Prio 1 = User Override (LocalStorage), Prio 2 = Markt-Default, Prio 3 = Fallback
 const loadCategoryOrder = () => {
   const saved = localStorage.getItem(`ks_sort_${listId}`);
@@ -844,7 +850,7 @@ watch(showSortSheet, async (newVal) => {
 const updateOnlineStatus = () => {
   isOnline.value = navigator.onLine;
   if (isOnline.value) {
-    processOfflineQueue();
+    processSyncQueue();
     if (!ws || ws.readyState !== WebSocket.OPEN) setupWebSocket();
   }
 };
@@ -2144,7 +2150,7 @@ onMounted(() => {
   loadItems(); // loadItems ruft am Ende loadCategoryOrder() auf
   loadCurrentUser();
   setupWebSocket();
-  processOfflineQueue();
+  processSyncQueue();
   syncPurchases(listId);
   syncUserMappings();
   syncTemplates();
@@ -2226,6 +2232,7 @@ onUnmounted(() => {
 
 <template>
   <div class="page-shell list-view-layout" :class="{ 'modal-open': isAddModalOpen, 'has-meta-filters': hasAnyMetaTags }" @click="showSortSheet = false; showChangelogSheet = false;">
+    <CulinaryBackdrop variant="list" :accent="currentMarketAccent" />
     <div class="sr-only" aria-live="polite" role="status">{{ liveAnnouncement }}</div>
 
     <header class="page-topbar list-topbar">
@@ -2561,23 +2568,26 @@ onUnmounted(() => {
           </transition-group>
         </template>
 
-        <!-- 3. ZEILENANSICHT (SINGLE-COLUMN ROW VIEW) -->
+        <!-- 3. ZEILENANSICHT (GROUPED GLASS CARDS PER DEPARTMENT) -->
         <template v-else-if="viewMode === 'rows'">
           <div class="row-view-container">
-            <section v-for="group in groupedActiveItems" :key="group.name" class="row-category-section">
-              <div class="row-category-header">
+            <section v-for="group in groupedActiveItems" :key="group.name" class="grouped-dept-card">
+              <div
+                class="grouped-dept-header"
+                :style="{ '--dept-color': group.def.color }"
+              >
                 <div class="row-category-indicator" :style="{ backgroundColor: group.def.color, boxShadow: '0 0 10px ' + group.def.color }"></div>
                 <h2 class="row-category-title" :style="{ color: group.def.color }">
-                  {{ formatCategoryName(group.name) }}
-                  <span class="row-category-count" :style="{ backgroundColor: 'color-mix(in srgb, ' + group.def.color + ' 20%, transparent)', color: group.def.color }">{{ group.items.length }}</span>
+                  <span>{{ formatCategoryName(group.name) }}</span>
+                  <span class="row-category-count" :style="{ backgroundColor: 'color-mix(in srgb, ' + group.def.color + ' 18%, transparent)', color: group.def.color }">{{ group.items.length }}</span>
                 </h2>
               </div>
 
-              <div class="row-items-list">
+              <div class="grouped-items-list">
                 <div
                   v-for="item in group.items"
                   :key="item.id"
-                  :class="['row-item-card', { 'is-unavailable': isItemUnavailable(item), 'is-context-elevated': contextMenu.open && contextMenu.item?.id === item.id }]"
+                  :class="['row-item-card', 'grouped-item-row', { 'is-unavailable': isItemUnavailable(item), 'is-context-elevated': contextMenu.open && contextMenu.item?.id === item.id }]"
                   :id="'item-' + item.id"
                   @click="toggleItemStatus(item)"
                   @mousedown="startPress(item, $event)"
@@ -2588,9 +2598,9 @@ onUnmounted(() => {
                   @touchmove="handlePressMove($event)"
                   @contextmenu.prevent
                 >
-                  <!-- Left: Category Icon (40-42px) -->
-                  <div class="row-item-icon-box" :style="{ color: isItemUnavailable(item) ? '#fbbf24' : group.def.color, borderColor: isItemUnavailable(item) ? 'rgba(245,158,11,0.45)' : 'color-mix(in srgb, ' + group.def.color + ' 30%, transparent)', background: isItemUnavailable(item) ? 'rgba(245,158,11,0.12)' : 'color-mix(in srgb, ' + group.def.color + ' 12%, rgba(15, 23, 42, 0.7))' }">
-                    <CategoryIcon class="row-icon-svg" :name="item.name" :category="item.category" size="38" />
+                  <!-- Left: Category Icon Halo (36-40px) -->
+                  <div class="row-item-icon-box" :style="{ color: isItemUnavailable(item) ? '#fbbf24' : group.def.color, borderColor: isItemUnavailable(item) ? 'rgba(245,158,11,0.45)' : 'color-mix(in srgb, ' + group.def.color + ' 30%, transparent)', background: isItemUnavailable(item) ? 'rgba(245,158,11,0.12)' : 'color-mix(in srgb, ' + group.def.color + ' 13%, rgba(15, 23, 42, 0.72))' }">
+                    <CategoryIcon class="row-icon-svg" :name="item.name" :category="item.category" size="36" />
                   </div>
 
                   <!-- Center: Details (untruncated name, subtitle/notes, meta pills) -->
@@ -2741,7 +2751,45 @@ onUnmounted(() => {
       </transition>
 
       <!-- ERLEDIGTE ARTIKEL -->
-      <section v-if="completedItems.length > 0" class="flex gap-3 mb-6 completed-section"
+      <section v-if="completedItems.length > 0 && viewMode === 'rows'" class="grouped-dept-card grouped-dept-card--completed completed-section">
+        <div class="grouped-dept-header grouped-dept-header--completed">
+          <div class="grouped-dept-header-left">
+            <div class="row-category-indicator grouped-completed-indicator"></div>
+            <h2 class="row-category-title grouped-completed-title">
+              <span>Erledigt</span>
+              <span class="row-category-count grouped-completed-count">{{ completedItems.length }}</span>
+            </h2>
+          </div>
+          <button class="clear-completed-btn-vertical" @click="clearCompleted" aria-label="Alle erledigten löschen" style="background: transparent; border: none; color: var(--ks-error); cursor: pointer; padding: 4px;">
+            <svg viewBox="0 0 24 24" style="width: 20px; height: 20px; fill: currentColor;"><path d="M7 21q-.825 0-1.412-.587Q5 19.825 5 19V6H4V4h5V3h6v1h5v2h-1v13q0 .825-.587 1.413Q17.825 21 17 21Zm2-4h2V8H9Zm4 0h2V8h-2Z"/></svg>
+          </button>
+        </div>
+
+        <transition-group name="list" tag="div" :class="['grouped-items-list', { 'is-hydrating': isInitialLoad }]">
+          <div
+            v-for="item in completedItems"
+            :key="item.id"
+            class="grouped-item-row grouped-item-row--completed"
+            @click="toggleItemStatus(item)"
+          >
+            <span class="grouped-completed-check" aria-hidden="true">✓</span>
+            <div class="row-item-content">
+              <div class="grouped-completed-name">{{ item.name }}</div>
+              <div v-if="formatQuantity(item)" class="grouped-completed-qty">{{ formatQuantity(item) }} {{ item.unit || '' }}</div>
+            </div>
+            <button
+              class="completed-delete-btn flex items-center justify-center text-slate-300 hover:text-rose-300 hover:bg-slate-700/60 flex-shrink-0 transition-colors"
+              @click.stop="confirmDeleteItem(item)"
+              :aria-label="`${item.name} löschen`"
+              title="Artikel löschen"
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+            </button>
+          </div>
+        </transition-group>
+      </section>
+
+      <section v-else-if="completedItems.length > 0" class="flex gap-3 mb-6 completed-section"
                style="display: flex; gap: 12px; margin-bottom: 24px; margin-top: 32px;">
 
             <div class="category-indicator" style="background-color: var(--ks-surface-3); width: 4px; border-radius: 9999px; flex-shrink: 0; box-shadow: 0 0 10px rgba(0,0,0,0.5); opacity: 0.8;"></div>
@@ -3692,26 +3740,74 @@ onUnmounted(() => {
 }
 .add-trigger-btn svg { width: 22px; height: 22px; fill: currentColor; flex-shrink: 0; }
 
-/* --- SINGLE-COLUMN ROW VIEW (ZEILENANSICHT) --- */
+/* --- SINGLE-COLUMN ROW VIEW (GROUPED GLASS CARDS PER DEPARTMENT) --- */
 .row-view-container {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
   width: 100%;
 }
 
-.row-category-section {
+.grouped-dept-card {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 8px;
   width: 100%;
+  border-radius: 19px;
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 10px 26px rgba(2, 6, 23, 0.36);
 }
 
-.row-category-header {
+.grouped-dept-card:has(.is-context-elevated) {
+  z-index: 95;
+}
+
+.grouped-dept-card--completed {
+  margin-top: 28px;
+  opacity: 0.92;
+  border-color: rgba(148, 163, 184, 0.12);
+}
+
+.grouped-dept-header {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 4px 2px 2px;
+  padding: 11px 14px;
+  border-radius: 18px 18px 0 0;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--dept-color, #94a3b8) 12%, rgba(30, 41, 59, 0.55)) 0%,
+    rgba(15, 23, 42, 0.18) 100%
+  );
+}
+
+.grouped-dept-header--completed {
+  justify-content: space-between;
+  background: rgba(30, 41, 59, 0.42);
+}
+
+.grouped-dept-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.grouped-completed-indicator {
+  background-color: #64748b;
+  box-shadow: 0 0 8px rgba(100, 116, 139, 0.4);
+  opacity: 0.75;
+}
+
+.grouped-completed-title {
+  color: #94a3b8;
+}
+
+.grouped-completed-count {
+  background-color: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
 }
 
 .row-category-indicator {
@@ -3739,40 +3835,110 @@ onUnmounted(() => {
   font-weight: 700;
 }
 
-.row-items-list {
+.grouped-items-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
   width: 100%;
 }
 
 .row-item-card {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 14px;
-  background: rgba(30, 41, 59, 0.7);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 16px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  padding: 11px 14px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
   cursor: pointer;
   user-select: none;
-  transition: transform 0.15s ease, background 0.15s ease, border-color 0.2s ease;
+  transition: transform 0.14s ease, background 0.15s ease;
   min-width: 0;
 }
 
+.grouped-item-row:last-child {
+  border-bottom-left-radius: 18px;
+  border-bottom-right-radius: 18px;
+}
+
+.grouped-item-row + .grouped-item-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 14px;
+  right: 14px;
+  height: 1px;
+  background: rgba(148, 163, 184, 0.11);
+  pointer-events: none;
+}
+
 .row-item-card:hover {
-  background: rgba(30, 41, 59, 0.9);
-  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.04);
 }
 
 .row-item-card:active {
-  transform: scale(0.99);
+  transform: scale(0.992);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.grouped-item-row.is-context-elevated {
+  border-radius: 14px;
+  background: rgba(30, 41, 59, 0.96);
+}
+
+.grouped-item-row--completed {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 14px;
+  cursor: pointer;
+  user-select: none;
+  min-width: 0;
+  transition: background 0.15s ease;
+}
+
+.grouped-item-row--completed:last-child {
+  border-bottom-left-radius: 18px;
+  border-bottom-right-radius: 18px;
+}
+
+.grouped-item-row--completed:hover {
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.grouped-completed-check {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.grouped-completed-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #cbd5e1;
+  text-decoration: line-through;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.grouped-completed-qty {
+  font-size: 11.5px;
+  color: #94a3b8;
 }
 
 .row-item-icon-box {
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   border-radius: 12px;
   display: flex;
   align-items: center;
@@ -4761,8 +4927,9 @@ onUnmounted(() => {
 }
 
 .row-item-card.is-unavailable {
-  border-color: rgba(245, 158, 11, 0.5) !important;
-  background: linear-gradient(90deg, rgba(245, 158, 11, 0.09), rgba(30, 41, 59, 0.85)) !important;
+  border: none !important;
+  box-shadow: inset 3px 0 0 rgba(245, 158, 11, 0.72) !important;
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.14), rgba(30, 41, 59, 0.34)) !important;
 }
 
 .unavailable-badge {
@@ -5013,8 +5180,8 @@ onUnmounted(() => {
   position: fixed;
   width: 244px;
   background: rgba(15, 23, 42, 0.96);
-  backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
   border: 1px solid rgba(148, 163, 184, 0.24);
   border-radius: 16px;
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
