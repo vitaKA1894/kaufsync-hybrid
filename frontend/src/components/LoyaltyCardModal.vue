@@ -3,6 +3,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { Capacitor } from '@capacitor/core';
 import { ScreenBrightness } from '@capacitor-community/screen-brightness';
 import BarcodeRenderer from './BarcodeRenderer.vue';
+import MarketAppLauncher from './MarketAppLauncher.vue';
 import { getStoreMonogramMeta } from '../utils/storeMonogram.js';
 
 const props = defineProps({
@@ -21,10 +22,26 @@ const props = defineProps({
   listName: {
     type: String,
     default: ''
+  },
+  launcherVisible: {
+    type: Boolean,
+    default: false
+  },
+  launcherApps: {
+    type: Array,
+    default: () => []
+  },
+  launcherSubtitle: {
+    type: String,
+    default: 'Coupons & Bonus öffnen'
+  },
+  launchingPackageId: {
+    type: String,
+    default: ''
   }
 });
 
-const emit = defineEmits(['close']);
+const emit = defineEmits(['close', 'launch-app']);
 let previousBrightness = null;
 
 const activeSlideIndex = ref(0);
@@ -282,6 +299,17 @@ onBeforeUnmount(() => {
             ></span>
           </div>
 
+          <!-- Variante A Installed Android Market App Launcher (strictly below swipe deck) -->
+          <div v-if="launcherVisible && launcherApps.length > 0" class="wallet-launcher-section">
+            <MarketAppLauncher
+              :visible="launcherVisible"
+              :apps="launcherApps"
+              :subtitle="launcherSubtitle"
+              :launching-package-id="launchingPackageId"
+              @launch="(app) => emit('launch-app', app)"
+            />
+          </div>
+
           <!-- Bottom Advice & Dismiss Button -->
           <div class="ks-loyalty-modal-footer">
             <p class="ks-loyalty-hint">
@@ -475,6 +503,12 @@ onBeforeUnmount(() => {
 
 .wallet-dot.active {
   transform: scale(1.25);
+}
+
+.wallet-launcher-section {
+  padding: 14px 18px 2px;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+  margin-top: 12px;
 }
 
 .ks-loyalty-modal-footer {

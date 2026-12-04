@@ -125,4 +125,25 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" tools:node="remove" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+    <!-- Explicit package visibility for installed retail & loyalty apps (Android 11+) -->
+    <queries>
+        <package android:name="de.apptelligence.aldi" />
+        <package android:name="de.aldi.android" />
+        <package android:name="de.dm.meindm.android" />
+        <package android:name="de.payback.client.android" />
+        <package android:name="de.edeka.genuss" />
+        <package android:name="com.kaufland.Kaufland" />
+        <package android:name="com.lidl.eci.lidlplus" />
+        <package android:name="com.metro.companion" />
+        <package android:name="de.metro.app" />
+        <package android:name="de.mueller.app" />
+        <package android:name="com.valuephone.netto" />
+        <package android:name="de.netto.app" />
+        <package android:name="de.penny.app" />
+        <package android:name="de.rewe.app.mobile" />
+        <package android:name="de.rossmann.app.android" />
+        <package android:name="de.selgros.app" />
+        <package android:name="com.transgourmet.selgros" />
+    </queries>
 </manifest>

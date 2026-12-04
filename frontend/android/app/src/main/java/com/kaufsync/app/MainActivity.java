@@ -29,6 +29,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(KaufSyncWidgetPlugin.class);
         registerPlugin(KaufpilotPushPlugin.class);
+        registerPlugin(MarketAppLauncherPlugin.class);
         super.onCreate(savedInstanceState);
         clearWebViewCacheOnUpgrade();
         KaufpilotNotificationHelper.ensureNotificationChannel(this);

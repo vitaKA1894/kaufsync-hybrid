@@ -99,6 +99,19 @@ import { findMergeCandidate, buildMergedItemUpdate } from '../utils/itemMerge';
 import { findTaxonomyItem } from '../utils/search';
 import { db } from '../db/index';
 import CostBreakdownSheet from '../components/CostBreakdownSheet.vue';
+import MarketAppLauncher from '../components/MarketAppLauncher.vue';
+import {
+  getCandidatePackageIdsForStore,
+  resolveInstalledMarketApps,
+  resolveMarketLauncherUiState,
+  executeMarketAppLaunch
+} from '../utils/marketAppRegistry';
+import {
+  isNativeAndroidPlatform,
+  probeInstalledMarketApps,
+  verifySingleMarketAppInstalled,
+  launchNativeMarketApp
+} from '../services/marketAppLauncherService';
 import {
   syncPriceSnapshot,
   isPriceEstimateEnabled,
@@ -266,6 +279,52 @@ const hasAnyWalletCard = computed(() => Boolean(currentListLoyaltyCard.value?.co
 const showLoyaltyModal = ref(false);
 const openLoyaltyCardModal = () => {
   showLoyaltyModal.value = true;
+  refreshInstalledMarketApps();
+};
+
+// Native Android Market App Launcher (Variante A, strictly Android-only)
+const installedPackageIds = ref([]);
+const launchingMarketPackageId = ref('');
+let isProbingMarketApps = false;
+
+const resolvedInstalledMarketApps = computed(() => {
+  if (!isNativeAndroidPlatform()) return [];
+  return resolveInstalledMarketApps(
+    currentList.value?.store_preset ?? null,
+    currentList.value?.name ?? null,
+    installedPackageIds.value,
+    { isNativeAndroid: true }
+  );
+});
+
+const marketLauncherUiState = computed(() =>
+  resolveMarketLauncherUiState({
+    isNativeAndroid: isNativeAndroidPlatform(),
+    installedApps: resolvedInstalledMarketApps.value,
+    isLaunching: Boolean(launchingMarketPackageId.value),
+    items: items.value
+  })
+);
+
+const refreshInstalledMarketApps = async () => {
+  if (!isNativeAndroidPlatform() || isProbingMarketApps) {
+    if (!isNativeAndroidPlatform()) installedPackageIds.value = [];
+    return;
+  }
+  const preset = currentList.value?.store_preset ?? null;
+  const name = currentList.value?.name ?? null;
+  if (getCandidatePackageIdsForStore(preset, name).length === 0) {
+    installedPackageIds.value = [];
+    return;
+  }
+  isProbingMarketApps = true;
+  try {
+    installedPackageIds.value = await probeInstalledMarketApps(preset, name);
+  } catch {
+    // Keep existing list on transient bridge error
+  } finally {
+    isProbingMarketApps = false;
+  }
 };
 
 // Live Screen-Reader Ankündigungen
@@ -1247,6 +1306,7 @@ const toggleItemStatus = async (item) => {
     const currentOpenCount = openOnlyItems.value.length;
     if (previousOpenCount > 0 && currentOpenCount === 0 && !completionPromptDismissed.value) {
       showCompletionPrompt.value = true;
+      refreshInstalledMarketApps();
     }
   } else {
     // Falls manuell reaktiviert: Abschlussaufforderung verwerfen & Kaufereignis zurückziehen
@@ -1529,6 +1589,119 @@ const openLoyaltyCardFromPrompt = () => {
 
 const dismissLoyaltyPromptBanner = () => {
   showLoyaltyPromptBanner.value = false;
+};
+
+const handleLaunchMarketApp = async (appEntry) => {
+  if (!isNativeAndroidPlatform() || !appEntry?.packageId || launchingMarketPackageId.value) {
+    return;
+  }
+
+  launchingMarketPackageId.value = appEntry.packageId;
+  const wasCompletionPromptVisible = showCompletionPrompt.value;
+  const wasLoyaltyModalOpen = showLoyaltyModal.value;
+
+  try {
+    const outcome = await executeMarketAppLaunch({
+      appEntry,
+      items: items.value,
+      isNativeAndroid: isNativeAndroidPlatform(),
+      verifyInstalled: (pkgId) => verifySingleMarketAppInstalled(pkgId),
+      completeCheckout: async () => {
+        const snapshotItems = items.value.map(it => ({ ...it }));
+        const { clearedIds, remainingItems } = partitionItemsOnCheckout(items.value);
+        const clearedSnapshots = snapshotItems.filter(it => clearedIds.includes(it.id));
+
+        if (clearedIds.length > 0) {
+          items.value = remainingItems;
+          if (undoSnackbar.value.itemSnapshot && clearedIds.includes(undoSnackbar.value.itemSnapshot.id)) {
+            dismissUndoSnackbar();
+          }
+          await queueMutation({
+            listId,
+            action: 'CLEAR_COMPLETED',
+            payload: {}
+          });
+        }
+
+        triggerSuccessHaptic();
+        isShoppingSessionActive.value = false;
+        showCompletionPrompt.value = false;
+        showSettingsSheet.value = false;
+
+        return {
+          snapshotItems,
+          clearedSnapshots,
+          wasCompletionPromptVisible
+        };
+      },
+      launchNativeApp: async (pkgId) => {
+        const launched = await launchNativeMarketApp(pkgId);
+        return launched;
+      },
+      rollbackCheckout: async (rollbackToken) => {
+        if (!rollbackToken) return;
+        items.value = rollbackToken.snapshotItems;
+        showCompletionPrompt.value = rollbackToken.wasCompletionPromptVisible;
+        showLoyaltyModal.value = wasLoyaltyModalOpen;
+        try {
+          if (rollbackToken.clearedSnapshots?.length > 0) {
+            const removedPending = await db.syncQueue
+              .where('list_id')
+              .equals(listId)
+              .filter(m => m.action === 'CLEAR_COMPLETED')
+              .delete();
+            await db.items.bulkPut(
+              rollbackToken.clearedSnapshots.map(it => ({
+                ...it,
+                list_id: listId,
+                is_deleted: false
+              }))
+            );
+            if (removedPending === 0) {
+              for (const snap of rollbackToken.clearedSnapshots) {
+                await queueMutation({
+                  listId,
+                  itemId: snap.id,
+                  action: 'ADD_ITEM',
+                  payload: { ...snap, list_id: listId, is_deleted: false }
+                });
+              }
+            }
+          }
+        } catch (rbErr) {
+          console.warn('Rollback persistence warning:', rbErr);
+        }
+      }
+    });
+
+    if (!outcome.ok) {
+      if (outcome.removedPackageId) {
+        installedPackageIds.value = installedPackageIds.value.filter(id => id !== outcome.removedPackageId);
+      }
+      toastError('App konnte nicht geöffnet werden');
+      return;
+    }
+
+    showLoyaltyModal.value = false;
+    showLoyaltyPromptBanner.value = false;
+    if (outcome.completedCheckout) {
+      try {
+        const token = localStorage.getItem('token');
+        if (isOnline.value && token) {
+          fetch(apiUrl(`/api/lists/${listId}/finish-shopping`), {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}` },
+            keepalive: true
+          }).catch(() => {});
+        }
+      } catch {}
+    }
+  } catch (err) {
+    console.warn('Market app launch error:', err);
+    toastError('App konnte nicht geöffnet werden');
+  } finally {
+    launchingMarketPackageId.value = '';
+  }
 };
 
 const dismissCompletionPrompt = () => {
@@ -2231,11 +2404,28 @@ watch(() => route.query.shortcut, () => {
   handleListShortcutQuery(route.query);
 });
 
+watch(
+  () => [listId, currentList.value?.store_preset, currentList.value?.name],
+  () => {
+    refreshInstalledMarketApps();
+  },
+  { immediate: true }
+);
+
+watch(showCompletionPrompt, (isOpen) => {
+  if (isOpen) refreshInstalledMarketApps();
+});
+
+watch(showLoyaltyModal, (isOpen) => {
+  if (isOpen) refreshInstalledMarketApps();
+});
+
 onMounted(() => {
   setLastOpenedListId(listId);
   activeMetaFilter.value = 'all';
   loadItems(); // loadItems ruft am Ende loadCategoryOrder() auf
   loadCurrentUser();
+  refreshInstalledMarketApps();
   setupWebSocket();
   processSyncQueue();
   syncPurchases(listId);
@@ -2250,7 +2440,10 @@ onMounted(() => {
   document.addEventListener('visibilitychange', handleWakeLockVisibility);
   try {
     CapApp.addListener('appStateChange', ({ isActive }) => {
-      if (isActive) handleWakeLockVisibility();
+      if (isActive) {
+        handleWakeLockVisibility();
+        refreshInstalledMarketApps();
+      }
     });
   } catch (e) {}
 
@@ -2825,6 +3018,15 @@ onUnmounted(() => {
               </button>
             </div>
           </div>
+          <div v-if="marketLauncherUiState.visible" class="prompt-launcher-divider">
+            <MarketAppLauncher
+              :visible="marketLauncherUiState.visible"
+              :apps="marketLauncherUiState.apps"
+              :subtitle="marketLauncherUiState.subtitle"
+              :launching-package-id="launchingMarketPackageId"
+              @launch="handleLaunchMarketApp"
+            />
+          </div>
         </div>
         <div v-else-if="showLoyaltyPromptBanner && currentListLoyaltyCard" class="ks-loyalty-post-prompt-card">
           <div class="prompt-card-icon-wrap prompt-card-icon-wrap--loyalty">
@@ -3244,7 +3446,12 @@ onUnmounted(() => {
       :card="currentListLoyaltyCard"
       :payback-card="linkedPaybackCard"
       :list-name="currentList?.name"
+      :launcher-visible="marketLauncherUiState.visible"
+      :launcher-apps="marketLauncherUiState.apps"
+      :launcher-subtitle="marketLauncherUiState.subtitle"
+      :launching-package-id="launchingMarketPackageId"
       @close="showLoyaltyModal = false"
+      @launch-app="handleLaunchMarketApp"
     />
 
   </div>
@@ -4954,6 +5161,14 @@ onUnmounted(() => {
   width: 100%;
   max-width: 360px;
   margin-top: 4px;
+}
+
+.prompt-launcher-divider {
+  width: 100%;
+  max-width: 360px;
+  padding-top: 10px;
+  margin-top: 2px;
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
 }
 
 .prompt-btn-primary {
