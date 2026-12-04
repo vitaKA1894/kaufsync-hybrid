@@ -7,10 +7,13 @@ import { clearAllLocalData, db } from '../db/index';
 import { isOnline } from '../services/syncService';
 import {
   getNotificationPermissionStatus,
+  isWebPushSupported,
   requestNotificationPermission,
+  requestNotificationPermissionDetailed,
   syncNativePushRegistration,
   triggerTestNotification,
-  unregisterPushOnLogout
+  unregisterPushOnLogout,
+  unsubscribeWebPush
 } from '../utils/notificationService';
 import { isWakeLockSupported } from '../utils/wakeLockService';
 import { isHapticFeedbackEnabled, setHapticFeedbackEnabled, triggerLightHaptic } from '../utils/hapticsService';
@@ -413,14 +416,28 @@ const enableNotifications = async () => {
   successMessage.value = '';
 
   try {
-    const granted = await requestNotificationPermission();
+    const details = await requestNotificationPermissionDetailed();
     await checkPermissions();
 
-    if (granted || permissionStatus.value === 'granted') {
+    if (!details.supported) {
+      user.value.settings_push_async_events = false;
+      errorMessage.value = 'Push-Mitteilungen werden in diesem Browser nicht unterstützt (unter iOS bitte zuerst zum Home-Bildschirm hinzufügen).';
+      return;
+    }
+
+    if (details.granted || permissionStatus.value === 'granted') {
+      if (!Capacitor.isNativePlatform() && !details.subscribed) {
+        errorMessage.value = 'Browser-Berechtigung erteilt, aber die Push-Registrierung ist fehlgeschlagen. Bitte später erneut versuchen.';
+        return;
+      }
       successMessage.value = 'Benachrichtigungen wurden erfolgreich aktiviert!';
       await updateProfile(true);
     } else if (permissionStatus.value === 'denied') {
-      errorMessage.value = 'Benachrichtigungen sind im Android-System deaktiviert. Bitte in den Handy-Einstellungen aktivieren.';
+      errorMessage.value = Capacitor.isNativePlatform()
+        ? 'Benachrichtigungen sind im Android-System deaktiviert. Bitte in den App-Einstellungen aktivieren.'
+        : 'Benachrichtigungen sind im Browser blockiert. Bitte in den Website-Einstellungen erlauben.';
+    } else {
+      errorMessage.value = 'Benachrichtigungen wurden noch nicht freigegeben.';
     }
     setTimeout(() => {
       successMessage.value = '';
@@ -445,8 +462,8 @@ const sendTest = async () => {
       body: 'Benachrichtigungen funktionieren einwandfrei!'
     });
     await checkPermissions();
-    if (!result?.triggered) {
-      errorMessage.value = 'Test-Benachrichtigung konnte nicht gesendet werden.';
+    if (result?.unsupported) {
+      errorMessage.value = 'Push-Mitteilungen werden in diesem Browser nicht unterstützt (unter iOS bitte zum Home-Bildschirm hinzufügen).';
       return;
     }
     if (Capacitor.isNativePlatform()) {
@@ -454,8 +471,29 @@ const sendTest = async () => {
         errorMessage.value = 'Bitte erlaube Benachrichtigungen für Kaufpilot in den Geräte-Einstellungen.';
         return;
       }
+      if (!result?.triggered) {
+        errorMessage.value = 'Test-Benachrichtigung konnte nicht gesendet werden.';
+        return;
+      }
       if (!result.fcmTokensCount) {
         errorMessage.value = 'Kein aktives FCM-Gerätetoken vorhanden. Bitte prüfe die Google-Services-Konfiguration.';
+        return;
+      }
+    } else {
+      if (result.permissionStatus !== 'granted') {
+        errorMessage.value = 'Bitte erlaube Benachrichtigungen zunächst in deinem Browser.';
+        return;
+      }
+      if (result.subscribeError || !result.subscriptionsCount) {
+        errorMessage.value = 'Keine aktive Web-Push-Registrierung für diesen Browser vorhanden. Bitte Benachrichtigungen neu aktivieren.';
+        return;
+      }
+      if (!result?.triggered) {
+        errorMessage.value = 'Test-Benachrichtigung konnte nicht gesendet werden.';
+        return;
+      }
+      if (result.webPushSent === 0 && result.webPushFailed > 0) {
+        errorMessage.value = 'Web-Push-Zustellung vom Push-Dienst abgelehnt. Bitte Benachrichtigungen aus- und wieder einschalten.';
         return;
       }
     }
@@ -589,9 +627,30 @@ const goBack = () => router.push('/');
 const isWakeLockAvail = ref(isWakeLockSupported());
 
 const handleTogglePushAsync = async () => {
-  if (user.value.settings_push_async_events && permissionStatus.value !== 'granted') {
-    await requestNotificationPermission();
+  errorMessage.value = '';
+  if (user.value.settings_push_async_events) {
+    if (!Capacitor.isNativePlatform()) {
+      if (!isWebPushSupported()) {
+        user.value.settings_push_async_events = false;
+        errorMessage.value = 'Push-Mitteilungen werden in diesem Browser nicht unterstützt (unter iOS bitte zuerst zum Home-Bildschirm hinzufügen).';
+        return;
+      }
+      const details = await requestNotificationPermissionDetailed();
+      await checkPermissions();
+      if (!details.granted) {
+        user.value.settings_push_async_events = false;
+        errorMessage.value = details.status === 'denied'
+          ? 'Benachrichtigungen sind im Browser blockiert. Bitte in den Website-Einstellungen erlauben.'
+          : 'Push-Berechtigung wurde nicht erteilt.';
+      } else if (!details.subscribed) {
+        user.value.settings_push_async_events = false;
+        errorMessage.value = 'Web-Push konnte nicht registriert werden. Bitte versuche es gleich noch einmal.';
+      }
+    } else if (permissionStatus.value !== 'granted') {
+      await requestNotificationPermission();
+    }
   }
+
   await checkPermissions();
   await updateProfile(true);
   try {
@@ -600,8 +659,11 @@ const handleTogglePushAsync = async () => {
     localStorage.setItem('user', JSON.stringify(cached));
     localStorage.setItem('cachedUser', JSON.stringify(cached));
   } catch {}
+
   if (Capacitor.isNativePlatform()) {
     await syncNativePushRegistration({ enabled: Boolean(user.value.settings_push_async_events) });
+  } else if (!user.value.settings_push_async_events) {
+    await unsubscribeWebPush();
   }
 };
 

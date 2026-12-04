@@ -1,8 +1,9 @@
 <script setup>
 import { ref, onMounted, onUnmounted, watch, computed, nextTick } from 'vue';
 import { useRouter } from 'vue-router';
+import { App as CapApp } from '@capacitor/app';
 import Sortable from 'sortablejs';
-import { apiUrl, wsUrl, getPublicAppUrl } from '../config/api';
+import { apiUrl, getPublicAppUrl } from '../config/api';
 import { shareLink, copyTextToClipboard } from '../utils/shareService';
 import {
   totalBadgeCount,
@@ -39,7 +40,11 @@ import { syncTemplates } from '../services/templateService';
 import { syncSnapshotToNativeWidget } from '../services/widgetBridgeService';
 import { clearListNoteHistory } from '../utils/articleNoteHistory';
 import { clearListConsumptionData } from '../services/consumptionService';
-import { countActiveItems } from '../utils/itemTransfer';
+import {
+  applyDashboardRealtimeEvent,
+  formatActiveShoppersLabel,
+  getListDisplayActiveCount
+} from '../utils/dashboardRealtime';
 import {
   getCardParticipants,
   getCategoryOrderForList,
@@ -648,104 +653,111 @@ const goToProfile = () => {
   }
 };
 
-const wsConnections = new Map();
-let userWs = null;
-let reconnectTimer = null;
 let isUnmounted = false;
+let fullReconcileTimer = null;
+const singleListFetchTimers = new Map();
+let appStateListenerHandle = null;
 
-const setupWebSockets = () => {
-  if (isUnmounted || !navigator.onLine) return;
+const persistListsCache = (lists) => {
+  try {
+    localStorage.setItem('cachedLists', JSON.stringify(lists));
+  } catch (e) {}
+  saveLocalLists(lists).catch(() => {});
+  syncSnapshotToNativeWidget();
+};
+
+const fetchSingleListSnapshot = async (listId) => {
+  if (isUnmounted || !listId || !navigator.onLine) return;
   const token = localStorage.getItem('token');
   if (!token) return;
-  const tokenQuery = `?token=${encodeURIComponent(token)}`;
-
-  if (currentUser.value && (!userWs || userWs.readyState === WebSocket.CLOSED)) {
-    try {
-      userWs = new WebSocket(wsUrl(`/ws/user/${currentUser.value.id}${tokenQuery}`));
-      userWs.onerror = (error) => console.warn("User WebSocket Fehler", error);
-      userWs.onclose = () => {
-        userWs = null;
-        scheduleReconnect();
-      };
-      userWs.onmessage = (event) => {
-        const data = JSON.parse(event.data);
-        if (data.event === 'LIST_UPDATED') {
-          loadLists();
-        }
-      };
-    } catch (err) {
-      console.warn("Konnte User WebSocket nicht aufbauen", err);
-      scheduleReconnect();
+  try {
+    const response = await fetchWithTimeout(apiUrl(`/api/lists/${listId}`), {
+      headers: { Authorization: `Bearer ${token}` }
+    }, 9000);
+    if (response.status === 404 || response.status === 403) {
+      shoppingLists.value = shoppingLists.value.filter(l => l.id !== listId);
+      persistListsCache(shoppingLists.value);
+      return;
     }
+    if (!response.ok) return;
+    const freshList = await response.json();
+    const idx = shoppingLists.value.findIndex(l => l.id === freshList.id);
+    if (idx !== -1) {
+      const next = [...shoppingLists.value];
+      next[idx] = freshList;
+      shoppingLists.value = next;
+    } else {
+      shoppingLists.value = [...shoppingLists.value, freshList];
+    }
+    persistListsCache(shoppingLists.value);
+    upsertLocalList(freshList).catch(() => {});
+  } catch (err) {
+    console.warn(`Error refreshing list ${listId}:`, err);
   }
-
-  shoppingLists.value.forEach(list => {
-    const existing = wsConnections.get(list.id);
-    if (!existing || existing.readyState === WebSocket.CLOSED) {
-      try {
-        const ws = new WebSocket(wsUrl(`/ws/${list.id}${tokenQuery}`));
-        ws.onerror = (error) => console.warn(`WebSocket Fehler für Liste ${list.id}`, error);
-        ws.onclose = () => {
-          wsConnections.delete(list.id);
-          scheduleReconnect();
-        };
-        ws.onmessage = (event) => {
-          const data = JSON.parse(event.data);
-
-          if (data.event === 'ITEM_UPDATED') {
-            const incomingItem = data.payload.item;
-            const targetList = shoppingLists.value.find(l => l.id === list.id);
-            if (targetList && targetList.items) {
-              const index = targetList.items.findIndex(i => i.id === incomingItem.id);
-              if (index !== -1) {
-                targetList.items[index] = { ...targetList.items[index], ...incomingItem };
-                if (incomingItem.category) targetList.items[index].category = incomingItem.category;
-              } else {
-                targetList.items.push(incomingItem);
-              }
-            }
-          } else if (data.event === 'ITEM_DELETED') {
-            const targetList = shoppingLists.value.find(l => l.id === list.id);
-            if (targetList && targetList.items) {
-              targetList.items = targetList.items.filter(i => i.id !== data.payload.item_id);
-            }
-          }
-        };
-        wsConnections.set(list.id, ws);
-      } catch (err) {
-        console.warn(`Konnte WebSocket für Liste ${list.id} nicht aufbauen:`, err);
-      }
-    }
-  });
 };
 
-const scheduleReconnect = () => {
-  if (isUnmounted || !navigator.onLine || reconnectTimer) return;
-  reconnectTimer = setTimeout(() => {
-    reconnectTimer = null;
-    setupWebSockets();
-  }, 3500);
+const scheduleSingleListRefresh = (listId, delayMs = 150) => {
+  if (isUnmounted || !listId) return;
+  if (singleListFetchTimers.has(listId)) {
+    clearTimeout(singleListFetchTimers.get(listId));
+  }
+  const timer = setTimeout(() => {
+    singleListFetchTimers.delete(listId);
+    fetchSingleListSnapshot(listId);
+  }, delayMs);
+  singleListFetchTimers.set(listId, timer);
 };
 
-const closeWebSockets = () => {
+const scheduleFullReconcile = (delayMs = 150) => {
+  if (isUnmounted || !navigator.onLine) return;
+  if (fullReconcileTimer) clearTimeout(fullReconcileTimer);
+  fullReconcileTimer = setTimeout(() => {
+    fullReconcileTimer = null;
+    loadLists();
+    loadInvitations();
+    refreshInbox();
+  }, delayMs);
+};
+
+const handleRealtimeEvent = (evt) => {
+  if (isUnmounted) return;
+  const msg = evt?.detail;
+  if (!msg) return;
+  const res = applyDashboardRealtimeEvent(shoppingLists.value, msg);
+  if (res.changed) {
+    shoppingLists.value = res.lists;
+    persistListsCache(res.lists);
+  }
+  if (res.reloadAll) {
+    scheduleFullReconcile(120);
+  } else if (res.reloadListId) {
+    scheduleSingleListRefresh(res.reloadListId, 150);
+  }
+};
+
+const handleVisibilityRestore = () => {
+  if (document.visibilityState === 'visible') {
+    scheduleFullReconcile(80);
+  }
+};
+
+const cleanupRealtimeListeners = () => {
   isUnmounted = true;
-  if (reconnectTimer) {
-    clearTimeout(reconnectTimer);
-    reconnectTimer = null;
+  if (fullReconcileTimer) {
+    clearTimeout(fullReconcileTimer);
+    fullReconcileTimer = null;
   }
-  wsConnections.forEach((ws) => {
-    ws.close();
-  });
-  wsConnections.clear();
-  if (userWs) {
-    userWs.close();
-    userWs = null;
+  singleListFetchTimers.forEach((timer) => clearTimeout(timer));
+  singleListFetchTimers.clear();
+  if (appStateListenerHandle && typeof appStateListenerHandle.remove === 'function') {
+    appStateListenerHandle.remove().catch(() => {});
+    appStateListenerHandle = null;
   }
 };
 
 const updateOnlineStatus = () => {
   if (navigator.onLine) {
-    setupWebSockets();
+    scheduleFullReconcile(100);
   }
 };
 
@@ -785,7 +797,6 @@ const loadLists = async () => {
       getAllCards(token).catch(() => {});
     }
     syncSnapshotToNativeWidget();
-    setupWebSockets();
     checkPendingRecipeImport();
   } catch (error) {
     if (error?.message?.includes('eingeloggt')) router.push('/login');
@@ -961,7 +972,7 @@ const sortedShoppingLists = computed(() => {
 });
 
 const getActiveCount = (list) => {
-  return countActiveItems(list);
+  return getListDisplayActiveCount(list);
 };
 
 const cardMetaByListId = computed(() => {
@@ -994,7 +1005,6 @@ const loadUserProfile = async () => {
     window.dispatchEvent(new CustomEvent('ks-auth-changed'));
     refreshInbox();
     syncPaybackState(token);
-    setupWebSockets();
   } catch (error) {
     console.error(error);
   }
@@ -1030,15 +1040,28 @@ onMounted(() => {
     handleDashboardShortcutQuery();
   });
   window.addEventListener('ks-pending-invite', handlePendingJoinCode);
+  window.addEventListener('ks-realtime-event', handleRealtimeEvent);
+  window.addEventListener('ks-realtime-reconnected', scheduleFullReconcile);
   window.addEventListener('online', updateOnlineStatus);
   window.addEventListener('offline', updateOnlineStatus);
+  document.addEventListener('visibilitychange', handleVisibilityRestore);
+  try {
+    appStateListenerHandle = CapApp.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) {
+        scheduleFullReconcile(80);
+      }
+    });
+  } catch {}
 });
 
 onUnmounted(() => {
-  closeWebSockets();
+  cleanupRealtimeListeners();
   window.removeEventListener('ks-pending-invite', handlePendingJoinCode);
+  window.removeEventListener('ks-realtime-event', handleRealtimeEvent);
+  window.removeEventListener('ks-realtime-reconnected', scheduleFullReconcile);
   window.removeEventListener('online', updateOnlineStatus);
   window.removeEventListener('offline', updateOnlineStatus);
+  document.removeEventListener('visibilitychange', handleVisibilityRestore);
 });
 </script>
 
@@ -1127,6 +1150,10 @@ onUnmounted(() => {
             </div>
             <div class="market-card-sub-row">
               <span class="market-item-count">{{ getActiveCount(list) }} Artikel</span>
+              <span v-if="list.active_shoppers?.length" class="market-shopper-pill">
+                <span class="market-shopper-dot" aria-hidden="true"></span>
+                <span>{{ formatActiveShoppersLabel(list.active_shoppers) }}</span>
+              </span>
             </div>
           </div>
 
@@ -1676,6 +1703,26 @@ onUnmounted(() => {
   font-size: 12.5px;
   font-weight: 600;
   color: #94a3b8;
+}
+
+.market-shopper-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #7dd3fc;
+  background: rgba(14, 165, 233, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+}
+
+.market-shopper-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #38bdf8;
 }
 
 .market-card-right {

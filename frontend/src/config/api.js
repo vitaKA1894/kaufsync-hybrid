@@ -9,7 +9,7 @@ import { Capacitor } from '@capacitor/core';
  * 4. On web platforms: empty string (relative paths /api/...)
  */
 export function getApiBaseUrl() {
-  if (import.meta.env.VITE_API_URL) {
+  if (import.meta.env && import.meta.env.VITE_API_URL) {
     return import.meta.env.VITE_API_URL.replace(/\/$/, '');
   }
 
@@ -39,7 +39,7 @@ export function setCustomBackendUrl(url) {
  * e.g. ws://192.168.1.100:8000 oder wss://kaufsync.meinedomain.de
  */
 export function getWsBaseUrl() {
-  if (import.meta.env.VITE_WS_URL) {
+  if (import.meta.env && import.meta.env.VITE_WS_URL) {
     return import.meta.env.VITE_WS_URL.replace(/\/$/, '');
   }
 
@@ -77,7 +77,7 @@ export function wsUrl(endpoint) {
  * Never returns localhost, 127.0.0.1, capacitor://, or ionic:// on native Android.
  */
 export function getPublicAppUrl() {
-  if (import.meta.env.VITE_PUBLIC_URL) {
+  if (import.meta.env && import.meta.env.VITE_PUBLIC_URL) {
     return import.meta.env.VITE_PUBLIC_URL.replace(/\/$/, '');
   }
 

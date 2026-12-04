@@ -1,20 +1,30 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
-import { apiUrl, getApiBaseUrl } from '../config/api';
-import { tryClaimNotificationDelivery } from './inboxService';
+import { apiUrl, getApiBaseUrl } from '../config/api.js';
+import { tryClaimNotificationDelivery } from './inboxService.js';
 
 const KaufpilotPush = Capacitor.isNativePlatform() ? registerPlugin('KaufpilotPush') : null;
 const FCM_TOKEN_STORAGE_KEY = 'ks_fcm_token';
+const WEB_PUSH_ENDPOINT_STORAGE_KEY = 'ks_web_push_endpoint';
 const DEFAULT_NATIVE_API_BASE = 'https://einkaufsliste.kotrini.de';
 
-function urlBase64ToUint8Array(base64String) {
-  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
-  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+export function urlBase64ToUint8Array(base64String) {
+  const clean = String(base64String || '').trim();
+  const padding = '='.repeat((4 - (clean.length % 4)) % 4);
+  const base64 = (clean + padding).replace(/-/g, '+').replace(/_/g, '/');
   const rawData = window.atob(base64);
   const outputArray = new Uint8Array(rawData.length);
   for (let i = 0; i < rawData.length; ++i) {
     outputArray[i] = rawData.charCodeAt(i);
   }
   return outputArray;
+}
+
+export function uint8ArraysEqual(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
 }
 
 function getValidAuthToken() {
@@ -30,6 +40,32 @@ function getStoredUserObject() {
   if (!raw) return null;
   try {
     return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+export function isWebPushSupported() {
+  if (Capacitor.isNativePlatform()) return false;
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  return Boolean(
+    window.isSecureContext !== false &&
+    'Notification' in window &&
+    'serviceWorker' in navigator &&
+    'PushManager' in window
+  );
+}
+
+async function getReadyServiceWorkerRegistration(timeoutMs = 5000) {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null;
+  try {
+    let reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) {
+      reg = await navigator.serviceWorker.register('/sw.js').catch(() => null);
+    }
+    const readyPromise = navigator.serviceWorker.ready;
+    const timeoutPromise = new Promise((resolve) => setTimeout(() => resolve(reg || null), timeoutMs));
+    return await Promise.race([readyPromise, timeoutPromise]);
   } catch {
     return null;
   }
@@ -96,8 +132,61 @@ export async function registerNativeFcmToken(fcmToken) {
   return false;
 }
 
+export async function unsubscribeWebPush({ skipServerDelete = false } = {}) {
+  if (Capacitor.isNativePlatform()) return { ok: false, deleted: 0 };
+  const authToken = getValidAuthToken();
+  let endpoint = '';
+  try {
+    endpoint = (localStorage.getItem(WEB_PUSH_ENDPOINT_STORAGE_KEY) || '').trim();
+  } catch {}
+
+  try {
+    const reg = await getReadyServiceWorkerRegistration(3000);
+    if (reg?.pushManager) {
+      const existingSub = await reg.pushManager.getSubscription();
+      if (existingSub) {
+        if (existingSub.endpoint) {
+          endpoint = existingSub.endpoint;
+        }
+        await existingSub.unsubscribe().catch(() => {});
+      }
+    }
+  } catch (err) {
+    console.warn('unsubscribeWebPush local error:', err);
+  }
+
+  let deleted = 0;
+  if (!skipServerDelete && authToken && endpoint) {
+    try {
+      const res = await fetch(apiUrl(`/api/push/unsubscribe?endpoint=${encodeURIComponent(endpoint)}`), {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${authToken}`
+        }
+      });
+      if (res.ok) {
+        const body = await res.json().catch(() => ({}));
+        deleted = body?.deleted || 0;
+      }
+    } catch (err) {
+      console.warn('unsubscribeWebPush server error:', err);
+    }
+  }
+
+  try {
+    localStorage.removeItem(WEB_PUSH_ENDPOINT_STORAGE_KEY);
+  } catch {}
+
+  return { ok: true, deleted, endpoint };
+}
+
 export async function unregisterPushOnLogout({ skipServerDelete = false } = {}) {
   const authToken = getValidAuthToken();
+  if (!Capacitor.isNativePlatform()) {
+    await unsubscribeWebPush({ skipServerDelete });
+    return;
+  }
+
   let cachedFcm = '';
   try {
     cachedFcm = (localStorage.getItem(FCM_TOKEN_STORAGE_KEY) || '').trim();
@@ -188,63 +277,51 @@ export async function syncNativePushRegistration({ enabled } = {}) {
   }
 }
 
-export async function requestNotificationPermission() {
-  let granted = false;
+export async function registerWebPushSubscription({ returnDetails = false } = {}) {
+  const fail = (reason) => (returnDetails ? { ok: false, reason, subscription: null } : null);
 
-  if (Capacitor.isNativePlatform() && KaufpilotPush) {
-    try {
-      const res = await KaufpilotPush.requestPermission();
-      granted = Boolean(res?.granted || res?.receive === 'granted');
-      if (granted) {
-        await setupNotificationChannels();
-        await syncNativePushRegistration({ enabled: true });
-      }
-    } catch (e) {
-      console.error('Error requesting native notification permission:', e);
-    }
-    return granted;
-  }
+  if (Capacitor.isNativePlatform()) return fail('native');
+  if (!isWebPushSupported()) return fail('unsupported');
 
-  if (typeof window !== 'undefined' && 'Notification' in window) {
-    const res = await Notification.requestPermission();
-    granted = res === 'granted';
-  }
-
-  if (granted) {
-    await registerWebPushSubscription().catch(err => {
-      console.warn('Web push subscription failed or not supported in this context:', err);
-    });
-  }
-
-  return granted;
-}
-
-export async function registerWebPushSubscription() {
-  if (Capacitor.isNativePlatform()) return null;
-  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-    return null;
-  }
+  if (Notification.permission === 'denied') return fail('denied');
+  if (Notification.permission !== 'granted') return fail('not_granted');
 
   const token = getValidAuthToken();
-  if (!token) return null;
+  if (!token) return fail('unauthenticated');
 
   try {
     const pubKeyRes = await fetch(apiUrl('/api/push/public-key'));
-    if (!pubKeyRes.ok) return null;
+    if (!pubKeyRes.ok) return fail('vapid_fetch_failed');
     const { public_key } = await pubKeyRes.json();
-    if (!public_key) return null;
+    if (!public_key) return fail('missing_vapid');
 
-    const registration = await navigator.serviceWorker.ready;
+    const registration = await getReadyServiceWorkerRegistration(5000);
+    if (!registration?.pushManager) return fail('no_service_worker');
+
     const convertedKey = urlBase64ToUint8Array(public_key);
+    let subscription = await registration.pushManager.getSubscription();
 
-    const subscription = await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: convertedKey
-    });
+    // Unsubscribe cleanly if existing subscription was created with a rotated/old VAPID key
+    if (subscription) {
+      const existingRawKey = subscription.options?.applicationServerKey;
+      const existingKeyBytes = existingRawKey ? new Uint8Array(existingRawKey) : null;
+      if (!existingKeyBytes || !uint8ArraysEqual(existingKeyBytes, convertedKey)) {
+        await subscription.unsubscribe().catch(() => {});
+        subscription = null;
+      }
+    }
+
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: convertedKey
+      });
+    }
 
     const subData = JSON.parse(JSON.stringify(subscription));
+    if (!subData?.endpoint) return fail('invalid_subscription');
 
-    await fetch(apiUrl('/api/push/subscribe'), {
+    const regRes = await fetch(apiUrl('/api/push/subscribe'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -256,18 +333,82 @@ export async function registerWebPushSubscription() {
         auth: subData.keys?.auth || ''
       })
     });
+    if (!regRes.ok) return fail('backend_register_failed');
 
-    return subscription;
+    try {
+      localStorage.setItem(WEB_PUSH_ENDPOINT_STORAGE_KEY, subData.endpoint);
+    } catch {}
+
+    return returnDetails
+      ? { ok: true, reason: null, subscription, endpoint: subData.endpoint }
+      : subscription;
   } catch (err) {
     console.warn('registerWebPushSubscription error:', err);
-    return null;
+    return fail(err?.name === 'NotAllowedError' ? 'denied' : 'subscribe_error');
   }
+}
+
+export async function requestNotificationPermissionDetailed() {
+  if (Capacitor.isNativePlatform() && KaufpilotPush) {
+    try {
+      const res = await KaufpilotPush.requestPermission();
+      const granted = Boolean(res?.granted || res?.receive === 'granted');
+      if (granted) {
+        await setupNotificationChannels();
+        await syncNativePushRegistration({ enabled: true });
+        return { granted: true, status: 'granted', supported: true, subscribed: true, reason: null };
+      }
+      return {
+        granted: false,
+        status: res?.receive === 'denied' ? 'denied' : 'prompt',
+        supported: true,
+        subscribed: false,
+        reason: res?.receive === 'denied' ? 'denied' : 'dismissed'
+      };
+    } catch (e) {
+      console.error('Error requesting native notification permission:', e);
+      return { granted: false, status: 'denied', supported: true, subscribed: false, reason: 'error' };
+    }
+  }
+
+  if (!isWebPushSupported()) {
+    return { granted: false, status: 'unsupported', supported: false, subscribed: false, reason: 'unsupported' };
+  }
+
+  let permission = Notification.permission;
+  if (permission !== 'granted') {
+    permission = await Notification.requestPermission();
+  }
+  const granted = permission === 'granted';
+  if (!granted) {
+    return {
+      granted: false,
+      status: permission === 'denied' ? 'denied' : 'prompt',
+      supported: true,
+      subscribed: false,
+      reason: permission === 'denied' ? 'denied' : 'dismissed'
+    };
+  }
+
+  const subRes = await registerWebPushSubscription({ returnDetails: true });
+  return {
+    granted: true,
+    status: 'granted',
+    supported: true,
+    subscribed: Boolean(subRes?.ok),
+    reason: subRes?.ok ? null : (subRes?.reason || 'subscribe_error')
+  };
+}
+
+export async function requestNotificationPermission() {
+  const details = await requestNotificationPermissionDetailed();
+  return details.granted;
 }
 
 /**
  * Single delivery owner per platform with strict notification_id deduplication.
  * Native Android deliveries are handled exclusively by KaufpilotFirebaseMessagingService -> KaufpilotNotificationHelper;
- * this function only dispatches Web/PWA fallback notifications.
+ * Web/PWA background deliveries are handled by sw.js Web Push.
  */
 export async function showIncomingNotification({
   notificationId = null,
@@ -330,15 +471,26 @@ export async function ensurePushSubscription() {
     return;
   }
 
+  const user = getStoredUserObject();
+  const pushEnabled = user?.settings_push_async_events !== false;
+
   try {
     if (Capacitor.isNativePlatform()) {
       await setupNotificationChannels();
       await syncNativePushRegistration();
       return;
     }
+
+    if (!isWebPushSupported()) return;
+
+    if (!pushEnabled) {
+      await unsubscribeWebPush();
+      return;
+    }
+
     const status = await getNotificationPermissionStatus();
     if (status === 'granted') {
-      await registerWebPushSubscription();
+      await registerWebPushSubscription({ returnDetails: true });
     }
   } catch (err) {
     console.warn('ensurePushSubscription error:', err);
@@ -347,7 +499,7 @@ export async function ensurePushSubscription() {
 
 let listenersRegistered = false;
 
-export function setupNotificationListeners(_router) {
+export function setupNotificationListeners(router) {
   if (listenersRegistered) return;
   listenersRegistered = true;
 
@@ -361,16 +513,35 @@ export function setupNotificationListeners(_router) {
     } catch (err) {
       console.warn('Error setting up KaufpilotPush listeners:', err);
     }
+    return;
+  }
+
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    try {
+      navigator.serviceWorker.addEventListener('message', (event) => {
+        const msg = event?.data;
+        if (!msg || typeof msg !== 'object') return;
+        if (msg.type === 'KP_NOTIFICATION_CLICK' && typeof msg.url === 'string' && router) {
+          router.push(msg.url).catch(() => {});
+        } else if (msg.type === 'KP_PUSH_SUBSCRIPTION_CHANGED') {
+          ensurePushSubscription().catch(() => {});
+        }
+      });
+    } catch (err) {
+      console.warn('Error setting up SW message listener:', err);
+    }
   }
 }
 
-export async function triggerTestNotification({
-  title = 'Kaufpilot Test',
-  body = 'Benachrichtigungen funktionieren einwandfrei!'
-} = {}) {
+export async function triggerTestNotification() {
   const result = {
     triggered: false,
+    unsupported: false,
+    subscribeError: null,
     subscriptionsCount: 0,
+    webPushSent: 0,
+    webPushFailed: 0,
+    vapidConfigured: true,
     fcmTokensCount: 0,
     permissionStatus: await getNotificationPermissionStatus()
   };
@@ -380,6 +551,20 @@ export async function triggerTestNotification({
   if (Capacitor.isNativePlatform()) {
     await ensurePushSubscription();
     result.permissionStatus = await getNotificationPermissionStatus();
+  } else {
+    if (!isWebPushSupported()) {
+      result.unsupported = true;
+      result.permissionStatus = 'unsupported';
+      return result;
+    }
+    if (result.permissionStatus !== 'granted') {
+      return result;
+    }
+    const subRes = await registerWebPushSubscription({ returnDetails: true });
+    if (!subRes?.ok) {
+      result.subscribeError = subRes?.reason || 'subscribe_error';
+      return result;
+    }
   }
 
   try {
@@ -391,15 +576,12 @@ export async function triggerTestNotification({
     });
     if (res.ok) {
       const data = await res.json();
-      const notifId = data?.notification_id || null;
       result.triggered = true;
       result.subscriptionsCount = data?.subscriptions_count ?? 0;
+      result.webPushSent = data?.web_push_sent ?? 0;
+      result.webPushFailed = data?.web_push_failed ?? 0;
+      result.vapidConfigured = data?.vapid_configured ?? true;
       result.fcmTokensCount = data?.fcm_tokens_count ?? 0;
-
-      // On Web/PWA without an active Web Push subscription, display a deduplicated local fallback
-      if (!Capacitor.isNativePlatform() && result.subscriptionsCount === 0) {
-        await showIncomingNotification({ notificationId: notifId, title, body, url: '/' });
-      }
     }
   } catch (e) {
     console.warn('Backend push test error:', e);

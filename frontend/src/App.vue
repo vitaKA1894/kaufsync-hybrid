@@ -95,6 +95,7 @@ const connectUserWs = async () => {
         clearTimeout(userWsReconnectTimer);
         userWsReconnectTimer = null;
       }
+      window.dispatchEvent(new CustomEvent('ks-realtime-reconnected'));
     };
 
     userWs.onmessage = async (evt) => {
@@ -103,13 +104,16 @@ const connectUserWs = async () => {
         if (
           msg.event === 'NEW_NOTIFICATION' ||
           msg.event === 'SHOPPING_STARTED' ||
+          msg.event === 'SHOPPING_FINISHED' ||
           msg.event === 'JOIN_REQUEST_RECEIVED' ||
+          msg.event === 'JOIN_REQUEST_RESOLVED' ||
           msg.event === 'INVITATION_RECEIVED' ||
           msg.event === 'LIST_UPDATED'
         ) {
           refreshInbox();
           window.dispatchEvent(new CustomEvent('ks-inbox-updated'));
         }
+        window.dispatchEvent(new CustomEvent('ks-realtime-event', { detail: msg }));
       } catch (err) {
         console.warn('Error handling user WS message:', err);
       }
@@ -405,6 +409,7 @@ onMounted(() => {
 
   document.addEventListener('visibilitychange', onVisibilityChange);
   window.addEventListener('storage', onStorageChange);
+  window.addEventListener('online', handleAppResume);
 });
 
 onUnmounted(() => {
@@ -415,6 +420,7 @@ onUnmounted(() => {
   }
   document.removeEventListener('visibilitychange', onVisibilityChange);
   window.removeEventListener('storage', onStorageChange);
+  window.removeEventListener('online', handleAppResume);
   window.removeEventListener('ks-auth-changed', onAuthChanged);
 });
 </script>

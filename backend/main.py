@@ -247,58 +247,100 @@ def run_15_category_migration(conn) -> bool:
 
 ensure_columns()
 
-_fastapi_kwargs: Dict[str, Any] = {"title": "Kaufpilot API", "version": "1.0.0"}
+_fastapi_extra_kwargs: Dict[str, Any] = {}
 if "telemetry" in inspect.signature(FastAPI.__init__).parameters:
     # Disable FastAPI's automatic OpenTelemetry ASGI middleware so transitive
     # opentelemetry-api upgrades from firebase-admin cannot crash HTTP requests.
-    _fastapi_kwargs["telemetry"] = {
+    _fastapi_extra_kwargs["telemetry"] = {
         "tracing": False,
         "metrics": False,
         "logs": False,
         "operation_spans": False,
         "auto_configure": False,
     }
-app = FastAPI(**_fastapi_kwargs)
+app = FastAPI(title="Kaufpilot API", version="1.0.0", **_fastapi_extra_kwargs)
 
-VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY")
-VAPID_PUBLIC_KEY = os.getenv("VAPID_PUBLIC_KEY")
-VAPID_CLAIMS = {"sub": "mailto:admin@kaufsync.com"}
+def _normalize_pem_env(value: Optional[str]) -> Optional[str]:
+    if not value:
+        return None
+    cleaned = value.strip()
+    if not cleaned:
+        return None
+    return cleaned.replace("\\n", "\n")
+
+
+VAPID_PRIVATE_KEY = _normalize_pem_env(os.getenv("VAPID_PRIVATE_KEY"))
+VAPID_PUBLIC_KEY = _normalize_pem_env(os.getenv("VAPID_PUBLIC_KEY"))
+VAPID_CLAIMS = {"sub": (os.getenv("VAPID_CLAIMS_SUB") or "mailto:admin@kaufpilot.app").strip() or "mailto:admin@kaufpilot.app"}
+WEB_PUSH_TTL_SECONDS = 86400
+
+
+def _derive_vapid_public_key(priv_pem: str) -> Optional[str]:
+    try:
+        from pywebpush import Vapid
+        import base64
+        from cryptography.hazmat.primitives import serialization
+
+        v = Vapid.from_string(private_key=priv_pem)
+        pub_der = v.public_key.public_bytes(
+            encoding=serialization.Encoding.X962,
+            format=serialization.PublicFormat.UncompressedPoint,
+        )
+        return base64.urlsafe_b64encode(pub_der).decode("utf-8").rstrip("=")
+    except Exception:
+        return None
+
 
 def init_vapid_keys():
     global VAPID_PRIVATE_KEY, VAPID_PUBLIC_KEY
+    if VAPID_PRIVATE_KEY and not VAPID_PUBLIC_KEY:
+        VAPID_PUBLIC_KEY = _derive_vapid_public_key(VAPID_PRIVATE_KEY)
     if VAPID_PRIVATE_KEY and VAPID_PUBLIC_KEY:
         return
-    vapid_file = os.path.join(os.getenv("DATA_DIR", "."), ".vapid_keys.json")
+
+    data_dir = (os.getenv("DATA_DIR") or ".").strip() or "."
+    vapid_file = os.path.join(data_dir, ".vapid_keys.json")
     if os.path.exists(vapid_file):
         try:
-            with open(vapid_file, "r") as f:
+            with open(vapid_file, "r", encoding="utf-8") as f:
                 data = json.load(f)
-                VAPID_PRIVATE_KEY = data.get("private_key")
-                VAPID_PUBLIC_KEY = data.get("public_key")
-        except Exception:
-            pass
+                loaded_priv = _normalize_pem_env(data.get("private_key"))
+                loaded_pub = _normalize_pem_env(data.get("public_key"))
+                if loaded_priv and not loaded_pub:
+                    loaded_pub = _derive_vapid_public_key(loaded_priv)
+                if loaded_priv and loaded_pub:
+                    VAPID_PRIVATE_KEY = loaded_priv
+                    VAPID_PUBLIC_KEY = loaded_pub
+                    return
+        except Exception as e:
+            print(f"Could not read persisted VAPID keys from {vapid_file}: {e}")
+
     if not VAPID_PRIVATE_KEY or not VAPID_PUBLIC_KEY:
         try:
             from pywebpush import Vapid
             import base64
             from cryptography.hazmat.primitives import serialization
+
+            os.makedirs(data_dir, exist_ok=True)
             v = Vapid()
             v.generate_keys()
             priv_pem = v.private_key.private_bytes(
                 encoding=serialization.Encoding.PEM,
                 format=serialization.PrivateFormat.PKCS8,
-                encryption_algorithm=serialization.NoEncryption()
-            ).decode('utf-8')
+                encryption_algorithm=serialization.NoEncryption(),
+            ).decode("utf-8").strip()
             pub_der = v.public_key.public_bytes(
                 encoding=serialization.Encoding.X962,
-                format=serialization.PublicFormat.UncompressedPoint
+                format=serialization.PublicFormat.UncompressedPoint,
             )
-            pub_b64 = base64.urlsafe_b64encode(pub_der).decode('utf-8').rstrip('=')
+            pub_b64 = base64.urlsafe_b64encode(pub_der).decode("utf-8").rstrip("=")
             VAPID_PRIVATE_KEY = priv_pem
             VAPID_PUBLIC_KEY = pub_b64
-            with open(vapid_file, "w") as f:
+            tmp_file = f"{vapid_file}.tmp"
+            with open(tmp_file, "w", encoding="utf-8") as f:
                 json.dump({"private_key": VAPID_PRIVATE_KEY, "public_key": VAPID_PUBLIC_KEY}, f)
-            print("Auto-generated VAPID keys successfully.")
+            os.replace(tmp_file, vapid_file)
+            print(f"Auto-generated persistent VAPID keys in {vapid_file}.")
         except Exception as e:
             print(f"Could not auto-generate VAPID keys: {e}")
 
@@ -490,32 +532,43 @@ def _remove_stale_push_subscription(endpoint: str):
     finally:
         db.close()
 
-def send_push_notification(subscription_info: dict, payload: dict):
+def send_push_notification(subscription_info: dict, payload: dict) -> bool:
     if not VAPID_PRIVATE_KEY:
         init_vapid_keys()
     if not VAPID_PRIVATE_KEY:
-        print("VAPID private key is missing; push notification skipped.")
-        return
+        ws_logger.warning("VAPID private key is missing; Web Push notification skipped.")
+        return False
     endpoint = (subscription_info or {}).get("endpoint")
+    if not endpoint:
+        return False
     try:
         enriched_payload = dict(payload or {})
+        if "title" in enriched_payload:
+            enriched_payload["title"] = _normalize_notification_title(str(enriched_payload.get("title") or "Kaufpilot")) or "Kaufpilot"
+        if "body" in enriched_payload:
+            enriched_payload["body"] = _strip_notification_emojis(str(enriched_payload.get("body") or ""))
         enriched_payload.setdefault("icon", "/kaufsync-icon-any-192.png")
         enriched_payload.setdefault("badge", "/kaufsync-badge-96.png")
+        # Pass a fresh claims copy per call so pywebpush cannot mutate global VAPID_CLAIMS['aud'] across push providers.
+        claims_copy = dict(VAPID_CLAIMS)
         webpush(
             subscription_info=subscription_info,
             data=json.dumps(enriched_payload),
             vapid_private_key=VAPID_PRIVATE_KEY,
-            vapid_claims=VAPID_CLAIMS,
-            timeout=PUSH_REQUEST_TIMEOUT_SECONDS
+            vapid_claims=claims_copy,
+            ttl=WEB_PUSH_TTL_SECONDS,
+            timeout=PUSH_REQUEST_TIMEOUT_SECONDS,
         )
+        return True
     except WebPushException as ex:
         status_code = getattr(ex.response, "status_code", None) if ex.response is not None else None
         if status_code in (404, 410) and endpoint:
             _remove_stale_push_subscription(endpoint)
-        else:
-            print("WebPushException:", repr(ex))
+        ws_logger.warning("WebPushException (status=%s) for %s: %s", status_code, endpoint[:48], repr(ex))
+        return False
     except Exception as e:
-        print("Error sending push notification:", e)
+        ws_logger.warning("Error sending Web Push notification: %s", e)
+        return False
 
 # --- CORS KONFIGURATION ---
 cors_origins_env = os.getenv("CORS_ORIGINS", "")
@@ -632,6 +685,141 @@ class ConnectionManager:
     def dispatch_user(self, user_id: str, message: dict):
         if user_id in self.user_active_connections and self.user_active_connections[user_id]:
             self._track_task(self.broadcast_user(user_id, message))
+
+ACTIVE_SHOPPER_TTL_SECONDS = 2 * 60 * 60
+_active_shoppers_by_list: Dict[str, Dict[str, dict]] = {}
+
+
+def set_active_shopper(list_id: str, user_id: str, display_name: str, active: bool):
+    if not list_id or not user_id:
+        return
+    bucket = _active_shoppers_by_list.setdefault(str(list_id), {})
+    if active:
+        bucket[str(user_id)] = {
+            "user_id": str(user_id),
+            "display_name": (display_name or "Ein Gruppenmitglied").strip(),
+            "started_at": datetime.now(timezone.utc).isoformat(),
+            "_expires_at": datetime.now(timezone.utc).timestamp() + ACTIVE_SHOPPER_TTL_SECONDS,
+        }
+    else:
+        bucket.pop(str(user_id), None)
+        if not bucket:
+            _active_shoppers_by_list.pop(str(list_id), None)
+
+
+def get_active_shoppers_for_list(list_id: str) -> List[dict]:
+    bucket = _active_shoppers_by_list.get(str(list_id))
+    if not bucket:
+        return []
+    now_ts = datetime.now(timezone.utc).timestamp()
+    stale = [uid for uid, info in bucket.items() if float(info.get("_expires_at", 0)) <= now_ts]
+    for uid in stale:
+        bucket.pop(uid, None)
+    if not bucket:
+        _active_shoppers_by_list.pop(str(list_id), None)
+        return []
+    return [
+        {
+            "user_id": info["user_id"],
+            "display_name": info["display_name"],
+            "started_at": info["started_at"],
+        }
+        for info in bucket.values()
+    ]
+
+
+def _attach_list_realtime_metadata(db_list: models.List) -> models.List:
+    active_items = [it for it in (getattr(db_list, "items", None) or []) if not getattr(it, "is_deleted", False)]
+    latest_ts = getattr(db_list, "created_at", None)
+    for it in active_items:
+        ts = getattr(it, "updated_at", None) or getattr(it, "created_at", None)
+        if ts and (latest_ts is None or ts > latest_ts):
+            latest_ts = ts
+    setattr(db_list, "updated_at", latest_ts)
+    setattr(db_list, "active_shoppers", get_active_shoppers_for_list(db_list.id))
+    return db_list
+
+
+def _get_list_member_user_ids(
+    db_list: Optional[models.List],
+    extra_user_ids: Optional[set[str]] = None,
+) -> set[str]:
+    uids: set[str] = set(extra_user_ids or set())
+    if db_list is not None:
+        if getattr(db_list, "created_by", None):
+            uids.add(str(db_list.created_by))
+        for m in (getattr(db_list, "members", None) or []):
+            if m and getattr(m, "id", None):
+                uids.add(str(m.id))
+    return uids
+
+
+def _build_list_summary_payload(
+    db: Session,
+    db_list: models.List,
+    action: str,
+    extra: Optional[dict] = None,
+) -> dict:
+    active_items = (
+        db.query(models.Item)
+        .filter(models.Item.list_id == db_list.id, models.Item.is_deleted == False)
+        .all()
+    )
+    open_count = 0
+    checked_count = 0
+    latest_ts = getattr(db_list, "created_at", None)
+    for it in active_items:
+        norm_status = _normalize_item_status(getattr(it, "status", "active"))
+        if norm_status == "completed":
+            checked_count += 1
+        else:
+            open_count += 1
+        ts = getattr(it, "updated_at", None) or getattr(it, "created_at", None)
+        if ts and (latest_ts is None or ts > latest_ts):
+            latest_ts = ts
+
+    payload = {
+        "list_id": db_list.id,
+        "list_name": db_list.name,
+        "action": action,
+        "open_items_count": open_count,
+        "checked_items_count": checked_count,
+        "total_items_count": len(active_items),
+        "updated_at": latest_ts.isoformat() if latest_ts else datetime.now(timezone.utc).isoformat(),
+        "active_shoppers": get_active_shoppers_for_list(db_list.id),
+    }
+    if extra:
+        payload.update(extra)
+    return payload
+
+
+def dispatch_list_event_to_members(
+    db_list: Optional[models.List],
+    event: str,
+    payload: dict,
+    extra_user_ids: Optional[set[str]] = None,
+):
+    for uid in _get_list_member_user_ids(db_list, extra_user_ids=extra_user_ids):
+        manager.dispatch_user(uid, {"event": event, "payload": payload})
+
+
+def dispatch_list_summary_to_members(
+    db: Session,
+    db_list: Optional[models.List],
+    action: str,
+    extra: Optional[dict] = None,
+    extra_user_ids: Optional[set[str]] = None,
+):
+    if db_list is None:
+        return
+    summary = _build_list_summary_payload(db, db_list, action=action, extra=extra)
+    dispatch_list_event_to_members(
+        db_list,
+        "LIST_SUMMARY_UPDATED",
+        summary,
+        extra_user_ids=extra_user_ids,
+    )
+
 
 manager = ConnectionManager()
 
@@ -1543,25 +1731,41 @@ def clear_all_notifications(db: Session = Depends(get_db), current_user: models.
 
 @app.post("/api/push/subscribe")
 def subscribe_push(sub_data: schemas.PushSubscriptionCreate, db: Session = Depends(get_db), current_user: models.User = Depends(auth.get_current_user)):
-    # Check if subscription already exists for endpoint
+    clean_endpoint = (sub_data.endpoint or "").strip()
+    if not clean_endpoint:
+        raise HTTPException(status_code=400, detail="Push-Endpunkt darf nicht leer sein")
     existing = db.query(models.PushSubscription).filter(
-        models.PushSubscription.user_id == current_user.id,
-        models.PushSubscription.endpoint == sub_data.endpoint
+        models.PushSubscription.endpoint == clean_endpoint
     ).first()
     if not existing:
         new_sub = models.PushSubscription(
             user_id=current_user.id,
-            endpoint=sub_data.endpoint,
+            endpoint=clean_endpoint,
             p256dh=sub_data.p256dh,
             auth=sub_data.auth
         )
         db.add(new_sub)
-        db.commit()
     else:
+        existing.user_id = current_user.id
         existing.p256dh = sub_data.p256dh
         existing.auth = sub_data.auth
-        db.commit()
-    return {"status": "ok"}
+    db.commit()
+    return {"status": "ok", "endpoint": clean_endpoint}
+
+@app.delete("/api/push/unsubscribe")
+def unsubscribe_push(
+    endpoint: Optional[str] = Query(None),
+    payload: Optional[dict] = Body(None),
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.get_current_user)
+):
+    clean_endpoint = (endpoint or (payload or {}).get("endpoint") or "").strip()
+    q = db.query(models.PushSubscription).filter(models.PushSubscription.user_id == current_user.id)
+    if clean_endpoint:
+        q = q.filter(models.PushSubscription.endpoint == clean_endpoint)
+    deleted = q.delete(synchronize_session=False)
+    db.commit()
+    return {"status": "ok", "deleted": deleted}
 
 @app.post("/api/push/fcm/register")
 def register_fcm_token(
@@ -1612,6 +1816,9 @@ async def test_push_notification(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(auth.get_current_user)
 ):
+    if not VAPID_PRIVATE_KEY or not VAPID_PUBLIC_KEY:
+        init_vapid_keys()
+
     notif = create_and_prune_notification(
         db,
         user_id=current_user.id,
@@ -1621,9 +1828,31 @@ async def test_push_notification(
         event_type="test",
     )
     db.commit()
-    subs_count, fcm_count = dispatch_user_push_notifications(
-        background_tasks, db, current_user.id, notif, event_type="test"
-    )
+
+    web_subs = db.query(models.PushSubscription).filter(models.PushSubscription.user_id == current_user.id).all()
+    web_push_sent = 0
+    web_push_failed = 0
+    web_payload = {
+        "id": notif.id,
+        "notification_id": notif.id,
+        "title": notif.title,
+        "body": notif.body,
+        "url": notif.action_url,
+    }
+    for sub in web_subs:
+        ok = send_push_notification(
+            {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
+            web_payload,
+        )
+        if ok:
+            web_push_sent += 1
+        else:
+            web_push_failed += 1
+
+    fcm_tokens = db.query(models.FcmDeviceToken).filter(models.FcmDeviceToken.user_id == current_user.id).all()
+    for dev in fcm_tokens:
+        background_tasks.add_task(send_fcm_wakeup, dev.token, notif.id, "test")
+
     manager.dispatch_user(str(current_user.id), {
         "event": "NEW_NOTIFICATION",
         "payload": {
@@ -1637,8 +1866,11 @@ async def test_push_notification(
     return {
         "status": "ok",
         "notification_id": notif.id,
-        "subscriptions_count": subs_count,
-        "fcm_tokens_count": fcm_count,
+        "subscriptions_count": len(web_subs),
+        "web_push_sent": web_push_sent,
+        "web_push_failed": web_push_failed,
+        "vapid_configured": bool(VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY),
+        "fcm_tokens_count": len(fcm_tokens),
         "message": "Testbenachrichtigung gesendet"
     }
 
@@ -1771,9 +2003,11 @@ async def create_list(
     db.add(new_list)
     db.commit()
     db.refresh(new_list)
+    _attach_list_realtime_metadata(new_list)
     manager.dispatch_user(str(current_user.id), {
         "event": "LIST_UPDATED"
     })
+    dispatch_list_summary_to_members(db, new_list, action="list_created")
     return new_list
 
 @app.get("/api/lists", response_model=list[schemas.ListResponse])
@@ -1782,10 +2016,27 @@ def get_lists(
     current_user: models.User = Depends(auth.get_current_user)
 ):
     # Lade Listen, die der User selbst erstellt hat ODER in die er eingeladen wurde
-    return db.query(models.List).filter(
+    lists = db.query(models.List).filter(
         (models.List.created_by == current_user.id) | 
         (models.List.members.any(id=current_user.id))
     ).all()
+    for lst in lists:
+        _attach_list_realtime_metadata(lst)
+    return lists
+
+@app.get("/api/lists/{list_id}", response_model=schemas.ListResponse)
+def get_single_list(
+    list_id: str,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.get_current_user)
+):
+    db_list = db.query(models.List).filter(models.List.id == list_id).first()
+    if not db_list:
+        raise HTTPException(status_code=404, detail="Liste nicht gefunden")
+    if db_list.created_by != current_user.id and current_user not in db_list.members:
+        raise HTTPException(status_code=403, detail="Keine Berechtigung für diese Liste")
+    _attach_list_realtime_metadata(db_list)
+    return db_list
 
 @app.get("/api/invitations", response_model=list[schemas.ListInvitationResponse])
 def get_invitations(
@@ -1834,8 +2085,14 @@ async def delete_list(
             ).delete(synchronize_session=False)
             db.commit()
             manager.dispatch_user(str(current_user.id), {
-                "event": "LIST_UPDATED"
+                "event": "LIST_DELETED",
+                "payload": {"list_id": list_id, "action": "member_left"}
             })
+            manager.dispatch_user(str(current_user.id), {
+                "event": "LIST_UPDATED",
+                "payload": {"list_id": list_id, "action": "member_left"}
+            })
+            dispatch_list_summary_to_members(db, db_list, action="member_left")
             return {"status": "ok", "message": "Liste verlassen"}
         raise HTTPException(status_code=403, detail="Keine Berechtigung")
         
@@ -1855,8 +2112,13 @@ async def delete_list(
     db.query(models.SuggestionSnooze).filter(models.SuggestionSnooze.list_id == list_id).delete(synchronize_session=False)
     db.delete(db_list)
     db.commit()
+    _active_shoppers_by_list.pop(str(list_id), None)
 
     for uid in affected_user_ids:
+        manager.dispatch_user(uid, {
+            "event": "LIST_DELETED",
+            "payload": {"list_id": list_id, "action": "list_deleted"}
+        })
         manager.dispatch_user(uid, {
             "event": "LIST_UPDATED"
         })
@@ -2818,6 +3080,13 @@ async def join_list(
                 "push_enabled": is_user_push_enabled(owner, 'settings_push_members')
             }
         })
+        dispatch_list_summary_to_members(
+            db,
+            db_list,
+            action="join_request_created",
+            extra={"request_id": new_req.id},
+            extra_user_ids={str(owner.id)},
+        )
 
     return {
         "status": "pending_approval",
@@ -2956,13 +3225,25 @@ async def approve_join_request(
             }
         })
 
-    manager.dispatch_user(str(db_list.created_by), {
-        "event": "LIST_UPDATED",
-        "payload": {"list_id": db_list.id, "type": "join_request_processed"}
-    })
-    manager.dispatch_user(str(target_user.id), {
-        "event": "LIST_UPDATED"
-    })
+    dispatch_list_event_to_members(
+        db_list,
+        "JOIN_REQUEST_RESOLVED",
+        {"list_id": db_list.id, "request_id": request_id, "status": "approved"},
+        extra_user_ids={str(target_user.id)},
+    )
+    dispatch_list_event_to_members(
+        db_list,
+        "LIST_UPDATED",
+        {"list_id": db_list.id, "type": "join_request_processed", "action": "join_approved"},
+        extra_user_ids={str(target_user.id)},
+    )
+    dispatch_list_summary_to_members(
+        db,
+        db_list,
+        action="join_request_resolved",
+        extra={"request_id": request_id},
+        extra_user_ids={str(target_user.id)},
+    )
     manager.dispatch(str(db_list.id), {
         "event": "MEMBER_JOINED",
         "payload": {"user_id": target_user.id, "display_name": target_user.display_name}
@@ -3004,9 +3285,19 @@ async def reject_join_request(
     db.commit()
 
     manager.dispatch_user(str(db_list.created_by), {
-        "event": "LIST_UPDATED",
-        "payload": {"list_id": db_list.id, "type": "join_request_processed"}
+        "event": "JOIN_REQUEST_RESOLVED",
+        "payload": {"list_id": db_list.id, "request_id": request_id, "status": "rejected"}
     })
+    manager.dispatch_user(str(db_list.created_by), {
+        "event": "LIST_UPDATED",
+        "payload": {"list_id": db_list.id, "type": "join_request_processed", "action": "join_rejected"}
+    })
+    dispatch_list_summary_to_members(
+        db,
+        db_list,
+        action="join_request_resolved",
+        extra={"request_id": request_id},
+    )
 
     return {"status": "ok", "message": "Anfrage abgelehnt"}
 
@@ -3127,11 +3418,24 @@ async def direct_grant_member(
             "push_enabled": is_user_push_enabled(target_user, 'settings_push_members')
         }
     })
-    manager.dispatch_user(str(target_user.id), {"event": "LIST_UPDATED"})
-    manager.dispatch_user(str(db_list.created_by), {
-        "event": "LIST_UPDATED",
-        "payload": {"list_id": db_list.id, "type": "member_granted"}
-    })
+    dispatch_list_event_to_members(
+        db_list,
+        "JOIN_REQUEST_RESOLVED",
+        {"list_id": db_list.id, "user_id": target_user.id, "status": "approved"},
+        extra_user_ids={str(target_user.id)},
+    )
+    dispatch_list_event_to_members(
+        db_list,
+        "LIST_UPDATED",
+        {"list_id": db_list.id, "type": "member_granted", "action": "member_granted"},
+        extra_user_ids={str(target_user.id)},
+    )
+    dispatch_list_summary_to_members(
+        db,
+        db_list,
+        action="member_granted",
+        extra_user_ids={str(target_user.id)},
+    )
     manager.dispatch(str(db_list.id), {
         "event": "MEMBER_JOINED",
         "payload": {"user_id": target_user.id, "display_name": target_user.display_name}
@@ -3256,9 +3560,19 @@ async def respond_to_invitation(
     db.commit()
 
     if action == "accept":
-        manager.dispatch_user(str(current_user.id), {
-            "event": "LIST_UPDATED"
-        })
+        db_list = db.query(models.List).filter(models.List.id == invite.list_id).first()
+        dispatch_list_event_to_members(
+            db_list,
+            "LIST_UPDATED",
+            {"list_id": invite.list_id, "action": "member_joined"},
+            extra_user_ids={str(current_user.id)},
+        )
+        dispatch_list_summary_to_members(
+            db,
+            db_list,
+            action="member_joined",
+            extra_user_ids={str(current_user.id)},
+        )
 
     return {"status": "ok", "message": f"Einladung {'angenommen' if action == 'accept' else 'abgelehnt'}"}
 
@@ -3360,13 +3674,28 @@ async def create_item(
         })
 
     # WEBSOCKET BROADCAST - Jetzt inklusive Kategorie
+    item_payload = {
+        "id": new_item.id,
+        "name": new_item.name,
+        "status": new_item.status,
+        "quantity": new_item.quantity,
+        "unit": new_item.unit,
+        "category": new_item.category,
+        "tags": new_item.tags,
+    }
     manager.dispatch(list_id, {
         "event": "ITEM_UPDATED",
         "payload": {
             "list_id": list_id,
-            "item": { "id": new_item.id, "name": new_item.name, "status": new_item.status, "quantity": new_item.quantity, "unit": new_item.unit, "category": new_item.category, "tags": new_item.tags }
+            "item": item_payload,
         }
     })
+    dispatch_list_summary_to_members(
+        db,
+        db_list,
+        action="item_created",
+        extra={"item": item_payload},
+    )
 
     manager.dispatch(list_id, {
         "event": "CHANGELOG_UPDATED",
@@ -3608,6 +3937,7 @@ async def create_items_bulk(
             "event": "CHANGELOG_UPDATED",
             "payload": {}
         })
+        dispatch_list_summary_to_members(db, db_list, action="item_created")
     except Exception as e:
         logger.error(f"Error broadcasting WebSocket events for bulk items: {e}")
 
@@ -3724,18 +4054,25 @@ async def start_shopping(
             "payload": ws_payload
         })
 
-    # Live WebSocket Broadcast an alle aktiven Teilnehmer der Liste
+    set_active_shopper(list_id, current_user.id, user_display, True)
+
+    shopping_started_payload = {
+        "list_id": list_id,
+        "user_id": current_user.id,
+        "user_name": user_display,
+        "title": "Ich gehe einkaufen!",
+        "body": f"{user_display} ist jetzt für „{db_list.name}“ einkaufen. Brauchst du noch etwas?",
+        "url": f"/list/{db_list.id}",
+        "active_shoppers": get_active_shoppers_for_list(list_id),
+    }
+
+    # Live WebSocket Broadcast an alle aktiven Teilnehmer der Liste + User-Übersichten
     manager.dispatch(list_id, {
         "event": "SHOPPING_STARTED",
-        "payload": {
-            "list_id": list_id,
-            "user_id": current_user.id,
-            "user_name": user_display,
-            "title": "Ich gehe einkaufen!",
-            "body": f"{user_display} ist jetzt für „{db_list.name}“ einkaufen. Brauchst du noch etwas?",
-            "url": f"/list/{db_list.id}"
-        }
+        "payload": shopping_started_payload,
     })
+    dispatch_list_event_to_members(db_list, "SHOPPING_STARTED", shopping_started_payload)
+    dispatch_list_summary_to_members(db, db_list, action="shopping_started")
 
     return {"status": "ok"}
 
@@ -3794,14 +4131,21 @@ async def finish_shopping(
             "payload": ws_payload
         })
 
+    set_active_shopper(list_id, current_user.id, user_display, False)
+
+    shopping_finished_payload = {
+        "list_id": list_id,
+        "user_id": current_user.id,
+        "user_name": user_display,
+        "active_shoppers": get_active_shoppers_for_list(list_id),
+    }
+
     manager.dispatch(list_id, {
         "event": "SHOPPING_FINISHED",
-        "payload": {
-            "list_id": list_id,
-            "user_id": current_user.id,
-            "user_name": user_display
-        }
+        "payload": shopping_finished_payload,
     })
+    dispatch_list_event_to_members(db_list, "SHOPPING_FINISHED", shopping_finished_payload)
+    dispatch_list_summary_to_members(db, db_list, action="shopping_ended")
 
     return {"status": "ok"}
 
@@ -3941,13 +4285,29 @@ async def update_item(
     db.commit()
     db.refresh(db_item)
 
+    updated_item_payload = {
+        "id": db_item.id,
+        "name": db_item.name,
+        "status": db_item.status,
+        "quantity": db_item.quantity,
+        "unit": db_item.unit,
+        "category": db_item.category,
+        "tags": db_item.tags,
+    }
     manager.dispatch(db_item.list_id, {
         "event": "ITEM_UPDATED",
         "payload": {
             "list_id": db_item.list_id,
-            "item": { "id": db_item.id, "name": db_item.name, "status": db_item.status, "quantity": db_item.quantity, "unit": db_item.unit, "category": db_item.category, "tags": db_item.tags }
+            "item": updated_item_payload,
         }
     })
+    item_action = "item_toggled" if (item_data.status is not None and old_status != new_status_norm) else "item_updated"
+    dispatch_list_summary_to_members(
+        db,
+        db_item.shopping_list,
+        action=item_action,
+        extra={"item": updated_item_payload},
+    )
     
     return db_item
     
@@ -3989,6 +4349,12 @@ async def delete_item(
             "item_id": item_id
         }
     })
+    dispatch_list_summary_to_members(
+        db,
+        db_item.shopping_list,
+        action="item_deleted",
+        extra={"item_id": item_id},
+    )
     
     manager.dispatch(list_id, {
         "event": "CHANGELOG_UPDATED",
@@ -4183,6 +4549,7 @@ async def sync_list(
             "event": "LIST_SYNCED",
             "payload": { "list_id": list_id }
         })
+        dispatch_list_summary_to_members(db, db_list, action="items_synced")
         if activity_logs_to_add:
             manager.dispatch(list_id, {
                 "event": "CHANGELOG_UPDATED",
@@ -4379,6 +4746,8 @@ async def transfer_items(
         manager.dispatch(req.source_list_id, {"event": "LIST_SYNCED", "payload": {"list_id": req.source_list_id}})
         manager.dispatch(req.target_list_id, {"event": "LIST_SYNCED", "payload": {"list_id": req.target_list_id}})
         manager.dispatch(req.target_list_id, {"event": "CHANGELOG_UPDATED", "payload": {}})
+        dispatch_list_summary_to_members(db, src_list, action="items_transferred")
+        dispatch_list_summary_to_members(db, tgt_list, action="items_transferred")
 
     return {
         "status": "ok",

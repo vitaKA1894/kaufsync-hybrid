@@ -13,6 +13,16 @@ self.addEventListener('activate', (event) => {
 const DEDUP_CACHE_NAME = 'ks-push-dedup-v1';
 const MAX_DEDUP_ENTRIES = 100;
 
+function sanitizeSwNotificationText(raw, fallback = '') {
+    const cleaned = String(raw || '')
+        .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0E\uFE0F\u200D]/gu, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    if (!cleaned) return fallback;
+    if (cleaned === 'KaufSync Test') return 'Kaufpilot Test';
+    return cleaned;
+}
+
 async function isDuplicatePushNotification(notificationId) {
     if (!notificationId) return false;
     try {
@@ -35,54 +45,93 @@ async function isDuplicatePushNotification(notificationId) {
 }
 
 self.addEventListener('push', function(event) {
+    let data = {};
     if (event.data) {
-        let data = {};
         try {
             data = event.data.json();
         } catch {
             data = { title: 'Kaufpilot', body: event.data.text() || '' };
         }
-
-        const notifId = data.notification_id || data.id || null;
-        const tag = notifId ? `ks-notif-${String(notifId)}` : undefined;
-        const options = {
-            body: data.body || '',
-            icon: data.icon || '/kaufsync-icon-any-192.png',
-            badge: data.badge || '/kaufsync-badge-96.png',
-            tag,
-            renotify: false,
-            data: {
-                url: data.url || '/',
-                notificationId: notifId
-            }
-        };
-
-        event.waitUntil(
-            isDuplicatePushNotification(notifId).then((isDup) => {
-                if (isDup) return;
-                return self.registration.showNotification(data.title || 'Kaufpilot', options);
-            })
-        );
+    } else {
+        data = { title: 'Kaufpilot', body: 'Neue Mitteilung verfügbar' };
     }
+
+    const notifId = data.notification_id || data.id || null;
+    const tag = notifId ? `ks-notif-${String(notifId)}` : undefined;
+    const title = sanitizeSwNotificationText(data.title, 'Kaufpilot');
+    const body = sanitizeSwNotificationText(data.body, '');
+    const targetUrl = (typeof data.url === 'string' && data.url.trim()) ? data.url.trim() : '/';
+
+    const options = {
+        body,
+        icon: data.icon || '/kaufsync-icon-any-192.png',
+        badge: data.badge || '/kaufsync-badge-96.png',
+        tag,
+        renotify: false,
+        data: {
+            url: targetUrl,
+            notificationId: notifId
+        }
+    };
+
+    event.waitUntil(
+        isDuplicatePushNotification(notifId).then((isDup) => {
+            if (isDup) return;
+            return self.registration.showNotification(title, options);
+        })
+    );
 });
 
 self.addEventListener('notificationclick', function(event) {
     event.notification.close();
-    const targetUrl = event.notification?.data?.url || '/';
+    const rawTarget = event.notification?.data?.url || '/';
+    const targetPath = rawTarget.startsWith('/') ? rawTarget : `/${rawTarget}`;
+    const resolvedUrl = new URL(targetPath, self.location.origin).href;
+
     event.waitUntil(
-        clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windowClients => {
-            for (let i = 0; i < windowClients.length; i++) {
-                const client = windowClients[i];
-                if ('focus' in client) {
-                    if ('navigate' in client && !client.url.endsWith(targetUrl)) {
-                        return client.navigate(targetUrl).then(c => (c ? c.focus() : client.focus()));
+        clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (windowClients) => {
+            const sameOrigin = windowClients.filter((c) => {
+                try {
+                    return new URL(c.url).origin === self.location.origin;
+                } catch {
+                    return false;
+                }
+            });
+            const preferred = sameOrigin.find((c) => c.focused) || sameOrigin[0] || null;
+            if (preferred && 'focus' in preferred) {
+                try {
+                    await preferred.focus();
+                } catch {}
+                try {
+                    preferred.postMessage({ type: 'KP_NOTIFICATION_CLICK', url: targetPath });
+                    return;
+                } catch {
+                    if ('navigate' in preferred) {
+                        return preferred.navigate(resolvedUrl).catch(() => {});
                     }
-                    return client.focus();
                 }
             }
             if (clients.openWindow) {
-                return clients.openWindow(targetUrl);
+                return clients.openWindow(resolvedUrl);
             }
         })
     );
+});
+
+self.addEventListener('pushsubscriptionchange', function(event) {
+    event.waitUntil((async () => {
+        try {
+            const appServerKey = event.oldSubscription?.options?.applicationServerKey;
+            if (appServerKey) {
+                await self.registration.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: appServerKey
+                });
+            }
+            const windowClients = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+            for (const client of windowClients) {
+                client.postMessage({ type: 'KP_PUSH_SUBSCRIPTION_CHANGED' });
+            }
+        } catch {}
+    })());
 });

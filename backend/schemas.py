@@ -178,10 +178,12 @@ class ListCreate(ListBase):
 class ListResponse(ListBase):
     id: str
     created_at: datetime
+    updated_at: Optional[datetime] = None
     created_by: str
     share_code: str
     readonly_token: Optional[str] = None
     readonly_enabled: Optional[bool] = False
+    active_shoppers: List[dict] = []
     members: List[UserResponse] = []
     creator: Optional[UserResponse] = None
     items: List[ItemResponse] = []  # KORRIGIERT: List statt ListType
