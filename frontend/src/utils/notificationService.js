@@ -1,7 +1,10 @@
-import { Capacitor } from '@capacitor/core';
-import { LocalNotifications } from '@capacitor/local-notifications';
-import { apiUrl } from '../config/api';
+import { Capacitor, registerPlugin } from '@capacitor/core';
+import { apiUrl, getApiBaseUrl } from '../config/api';
 import { tryClaimNotificationDelivery } from './inboxService';
+
+const KaufpilotPush = Capacitor.isNativePlatform() ? registerPlugin('KaufpilotPush') : null;
+const FCM_TOKEN_STORAGE_KEY = 'ks_fcm_token';
+const DEFAULT_NATIVE_API_BASE = 'https://einkaufsliste.kotrini.de';
 
 function urlBase64ToUint8Array(base64String) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -14,18 +17,28 @@ function urlBase64ToUint8Array(base64String) {
   return outputArray;
 }
 
+function getValidAuthToken() {
+  if (typeof localStorage === 'undefined') return '';
+  const token = (localStorage.getItem('token') || '').trim();
+  if (!token || token === 'undefined' || token === 'null') return '';
+  return token;
+}
+
+function getStoredUserObject() {
+  if (typeof localStorage === 'undefined') return null;
+  const raw = localStorage.getItem('user') || localStorage.getItem('cachedUser');
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
 export async function setupNotificationChannels() {
-  if (Capacitor.isNativePlatform()) {
+  if (Capacitor.isNativePlatform() && KaufpilotPush) {
     try {
-      await LocalNotifications.createChannel({
-        id: 'kaufsync_alerts_channel',
-        name: 'Kaufpilot Mitteilungen',
-        description: 'Benachrichtigungen über neue Artikel, Einkäufe und Listen-Aktivitäten',
-        importance: 4, // HIGH
-        visibility: 1, // PUBLIC
-        vibration: true,
-        sound: undefined
-      });
+      await KaufpilotPush.setupChannel();
     } catch (e) {
       console.warn('Could not create notification channel:', e);
     }
@@ -33,14 +46,14 @@ export async function setupNotificationChannels() {
 }
 
 export async function getNotificationPermissionStatus() {
-  if (Capacitor.isNativePlatform()) {
+  if (Capacitor.isNativePlatform() && KaufpilotPush) {
     try {
-      const res = await LocalNotifications.checkPermissions();
-      if (res.display === 'granted') return 'granted';
-      if (res.display === 'denied') return 'denied';
+      const res = await KaufpilotPush.checkPermission();
+      if (res?.granted || res?.receive === 'granted') return 'granted';
+      if (res?.receive === 'denied') return 'denied';
       return 'prompt';
     } catch (e) {
-      console.warn('Error checking local notification permissions:', e);
+      console.warn('Error checking native notification permissions:', e);
       return 'prompt';
     }
   }
@@ -54,18 +67,140 @@ export async function getNotificationPermissionStatus() {
   return 'denied';
 }
 
+export async function registerNativeFcmToken(fcmToken) {
+  const cleanFcm = (fcmToken || '').trim();
+  const authToken = getValidAuthToken();
+  if (!cleanFcm || !authToken) return false;
+
+  try {
+    const res = await fetch(apiUrl('/api/push/fcm/register'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`
+      },
+      body: JSON.stringify({
+        token: cleanFcm,
+        platform: 'android'
+      })
+    });
+    if (res.ok) {
+      try {
+        localStorage.setItem(FCM_TOKEN_STORAGE_KEY, cleanFcm);
+      } catch {}
+      return true;
+    }
+  } catch (err) {
+    console.warn('registerNativeFcmToken error:', err);
+  }
+  return false;
+}
+
+export async function unregisterPushOnLogout({ skipServerDelete = false } = {}) {
+  const authToken = getValidAuthToken();
+  let cachedFcm = '';
+  try {
+    cachedFcm = (localStorage.getItem(FCM_TOKEN_STORAGE_KEY) || '').trim();
+  } catch {}
+
+  if (!skipServerDelete && authToken && Capacitor.isNativePlatform()) {
+    try {
+      const suffix = cachedFcm ? `?token=${encodeURIComponent(cachedFcm)}` : '';
+      await fetch(apiUrl(`/api/push/fcm/unregister${suffix}`), {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${authToken}`
+        }
+      });
+    } catch (err) {
+      console.warn('unregisterPushOnLogout network error:', err);
+    }
+  }
+
+  try {
+    localStorage.removeItem(FCM_TOKEN_STORAGE_KEY);
+  } catch {}
+
+  if (Capacitor.isNativePlatform() && KaufpilotPush) {
+    try {
+      await KaufpilotPush.clearPushState();
+    } catch (err) {
+      console.warn('clearPushState error:', err);
+    }
+  }
+}
+
+export async function syncNativePushRegistration({ enabled } = {}) {
+  if (!Capacitor.isNativePlatform() || !KaufpilotPush) {
+    return { synced: false, permissionStatus: await getNotificationPermissionStatus(), fcmConfigured: false, hasFcmToken: false };
+  }
+
+  const authToken = getValidAuthToken();
+  const user = getStoredUserObject();
+  const effectiveEnabled = typeof enabled === 'boolean'
+    ? enabled
+    : (user?.settings_push_async_events !== false);
+
+  if (!authToken || !effectiveEnabled) {
+    await unregisterPushOnLogout({ skipServerDelete: !authToken });
+    return {
+      synced: false,
+      permissionStatus: await getNotificationPermissionStatus(),
+      fcmConfigured: false,
+      hasFcmToken: false
+    };
+  }
+
+  try {
+    const apiBaseUrl = getApiBaseUrl() || DEFAULT_NATIVE_API_BASE;
+    await KaufpilotPush.syncPushState({
+      authToken,
+      apiBaseUrl,
+      userId: String(user?.id || ''),
+      enabled: true
+    });
+  } catch (e) {
+    console.warn('syncPushState error:', e);
+  }
+
+  const permissionStatus = await getNotificationPermissionStatus();
+  if (permissionStatus !== 'granted') {
+    return { synced: true, permissionStatus, fcmConfigured: false, hasFcmToken: false };
+  }
+
+  try {
+    const tokenRes = await KaufpilotPush.getFcmToken();
+    const fcmToken = (tokenRes?.token || '').trim();
+    const fcmConfigured = Boolean(tokenRes?.configured);
+    let hasFcmToken = false;
+    if (fcmToken) {
+      hasFcmToken = await registerNativeFcmToken(fcmToken);
+    }
+    return {
+      synced: true,
+      permissionStatus,
+      fcmConfigured,
+      hasFcmToken
+    };
+  } catch (e) {
+    console.warn('getFcmToken error:', e);
+    return { synced: true, permissionStatus, fcmConfigured: false, hasFcmToken: false };
+  }
+}
+
 export async function requestNotificationPermission() {
   let granted = false;
 
-  if (Capacitor.isNativePlatform()) {
+  if (Capacitor.isNativePlatform() && KaufpilotPush) {
     try {
-      const res = await LocalNotifications.requestPermissions();
-      granted = res.display === 'granted';
+      const res = await KaufpilotPush.requestPermission();
+      granted = Boolean(res?.granted || res?.receive === 'granted');
       if (granted) {
         await setupNotificationChannels();
+        await syncNativePushRegistration({ enabled: true });
       }
     } catch (e) {
-      console.error('Error requesting LocalNotifications permission:', e);
+      console.error('Error requesting native notification permission:', e);
     }
     return granted;
   }
@@ -90,7 +225,7 @@ export async function registerWebPushSubscription() {
     return null;
   }
 
-  const token = localStorage.getItem('token');
+  const token = getValidAuthToken();
   if (!token) return null;
 
   try {
@@ -131,7 +266,8 @@ export async function registerWebPushSubscription() {
 
 /**
  * Single delivery owner per platform with strict notification_id deduplication.
- * Background Android delivery will use FCM in a follow-up step; active native tests use LocalNotifications.
+ * Native Android deliveries are handled exclusively by KaufpilotFirebaseMessagingService -> KaufpilotNotificationHelper;
+ * this function only dispatches Web/PWA fallback notifications.
  */
 export async function showIncomingNotification({
   notificationId = null,
@@ -144,33 +280,7 @@ export async function showIncomingNotification({
   }
 
   if (Capacitor.isNativePlatform()) {
-    try {
-      const perm = await getNotificationPermissionStatus();
-      if (perm !== 'granted') return false;
-      await setupNotificationChannels();
-      const idNum = Math.abs(
-        String(notificationId || Date.now())
-          .split('')
-          .reduce((acc, ch) => ((acc * 31 + ch.charCodeAt(0)) | 0), 17)
-      ) || 1;
-      await LocalNotifications.schedule({
-        notifications: [
-          {
-            id: idNum,
-            title,
-            body,
-            channelId: 'kaufsync_alerts_channel',
-            smallIcon: 'ic_stat_kaufsync',
-            iconColor: '#0EA5E9',
-            extra: { url, notificationId }
-          }
-        ]
-      });
-      return true;
-    } catch (e) {
-      console.warn('Could not show native notification:', e);
-      return false;
-    }
+    return false;
   }
 
   if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
@@ -212,12 +322,18 @@ export async function showIncomingNotification({
 }
 
 export async function ensurePushSubscription() {
-  const token = localStorage.getItem('token');
-  if (!token) return;
+  const token = getValidAuthToken();
+  if (!token) {
+    if (Capacitor.isNativePlatform() && KaufpilotPush) {
+      await KaufpilotPush.clearPushState().catch(() => {});
+    }
+    return;
+  }
 
   try {
     if (Capacitor.isNativePlatform()) {
       await setupNotificationChannels();
+      await syncNativePushRegistration();
       return;
     }
     const status = await getNotificationPermissionStatus();
@@ -231,50 +347,63 @@ export async function ensurePushSubscription() {
 
 let listenersRegistered = false;
 
-export function setupNotificationListeners(router) {
+export function setupNotificationListeners(_router) {
   if (listenersRegistered) return;
   listenersRegistered = true;
 
-  if (Capacitor.isNativePlatform()) {
+  if (Capacitor.isNativePlatform() && KaufpilotPush) {
     try {
-      LocalNotifications.addListener('localNotificationActionPerformed', (action) => {
-        const url = action.notification?.extra?.url;
-        if (url && router) {
-          router.push(url);
+      KaufpilotPush.addListener('fcmTokenRefreshed', (data) => {
+        if (data?.token) {
+          registerNativeFcmToken(data.token).catch(() => {});
         }
       });
     } catch (err) {
-      console.warn('Error setting up LocalNotifications listener:', err);
+      console.warn('Error setting up KaufpilotPush listeners:', err);
     }
   }
 }
 
-export async function triggerTestNotification({ title = 'Kaufpilot Test', body = 'Benachrichtigungen funktionieren einwandfrei!' } = {}) {
-  let triggered = false;
-  const token = localStorage.getItem('token');
+export async function triggerTestNotification({
+  title = 'Kaufpilot Test',
+  body = 'Benachrichtigungen funktionieren einwandfrei!'
+} = {}) {
+  const result = {
+    triggered: false,
+    subscriptionsCount: 0,
+    fcmTokensCount: 0,
+    permissionStatus: await getNotificationPermissionStatus()
+  };
+  const token = getValidAuthToken();
+  if (!token) return result;
 
-  if (token) {
-    try {
-      const res = await fetch(apiUrl('/api/push/test'), {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
-      });
-      if (res.ok) {
-        const data = await res.json();
-        const notifId = data?.notification_id || null;
-        triggered = true;
-
-        // On Android (pending FCM rollout) or Web/PWA without an active push subscription, show a deduplicated OS notification
-        if (Capacitor.isNativePlatform() || !data?.subscriptions_count || data.subscriptions_count === 0) {
-          await showIncomingNotification({ notificationId: notifId, title, body, url: '/' });
-        }
-      }
-    } catch (e) {
-      console.warn('Backend push test error:', e);
-    }
+  if (Capacitor.isNativePlatform()) {
+    await ensurePushSubscription();
+    result.permissionStatus = await getNotificationPermissionStatus();
   }
 
-  return triggered;
+  try {
+    const res = await fetch(apiUrl('/api/push/test'), {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const notifId = data?.notification_id || null;
+      result.triggered = true;
+      result.subscriptionsCount = data?.subscriptions_count ?? 0;
+      result.fcmTokensCount = data?.fcm_tokens_count ?? 0;
+
+      // On Web/PWA without an active Web Push subscription, display a deduplicated local fallback
+      if (!Capacitor.isNativePlatform() && result.subscriptionsCount === 0) {
+        await showIncomingNotification({ notificationId: notifId, title, body, url: '/' });
+      }
+    }
+  } catch (e) {
+    console.warn('Backend push test error:', e);
+  }
+
+  return result;
 }

@@ -6,6 +6,10 @@ clientsClaim();
 cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST || []);
 
+self.addEventListener('activate', (event) => {
+    event.waitUntil(self.clients.claim());
+});
+
 const DEDUP_CACHE_NAME = 'ks-push-dedup-v1';
 const MAX_DEDUP_ENTRIES = 100;
 

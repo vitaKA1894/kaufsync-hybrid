@@ -349,6 +349,22 @@ onMounted(() => {
     window.__pendingAppShortcut = null;
   }
 
+  // Listen for native Android push notification tap deep-links
+  window.addEventListener('appNotificationNavigate', (e) => {
+    const dest = e?.detail;
+    if (typeof dest === 'string' && dest.trim()) {
+      router.push(dest.trim()).catch(() => {});
+    }
+  });
+
+  if (window.__pendingNotificationUrl) {
+    const pendingNotifUrl = window.__pendingNotificationUrl;
+    window.__pendingNotificationUrl = null;
+    if (typeof pendingNotifUrl === 'string' && pendingNotifUrl.trim()) {
+      router.push(pendingNotifUrl.trim()).catch(() => {});
+    }
+  }
+
   if (window.location?.search) {
     const initialUrlShortcut = parseShortcutIntent(window.location.href);
     if (initialUrlShortcut) {

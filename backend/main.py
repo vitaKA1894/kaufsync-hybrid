@@ -1,13 +1,21 @@
 import os
 import asyncio
 import logging
-from fastapi import FastAPI, Depends, HTTPException, WebSocket, WebSocketDisconnect, Response, BackgroundTasks, Query
+from fastapi import FastAPI, Depends, HTTPException, WebSocket, WebSocketDisconnect, Response, BackgroundTasks, Query, Body
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from typing import List, Dict, Optional, Any
 from datetime import timedelta, datetime, timezone
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
+
+try:
+    import firebase_admin
+    from firebase_admin import credentials as firebase_credentials, messaging as firebase_messaging
+except ImportError:
+    firebase_admin = None
+    firebase_credentials = None
+    firebase_messaging = None
 
 import models, schemas, auth, recipe_service, price_service
 from categories import (
@@ -154,6 +162,11 @@ def ensure_columns():
                             )
             except Exception as bf_err:
                 print(f"Backfill purchase_events notice: {bf_err}")
+
+            # Notification event_type migration
+            existing_notif_cols = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(notifications)").fetchall()]
+            if existing_notif_cols and "event_type" not in existing_notif_cols:
+                conn.exec_driver_sql("ALTER TABLE notifications ADD COLUMN event_type VARCHAR DEFAULT 'general'")
 
             # One-time idempotent migration to 15 aisle-optimized categories
             run_15_category_migration(conn)
@@ -311,8 +324,144 @@ def is_user_push_enabled(user: models.User, setting_name: str) -> bool:
     return True
 
 PUSH_REQUEST_TIMEOUT_SECONDS = 5
+FCM_REQUEST_TIMEOUT_SECONDS = 5
 WS_SEND_TIMEOUT_SECONDS = 1.0
 ws_logger = logging.getLogger("kaufpilot.realtime")
+
+_fcm_init_attempted = False
+_fcm_app = None
+_fcm_warned_missing = False
+
+def _reset_fcm_state():
+    global _fcm_init_attempted, _fcm_app, _fcm_warned_missing
+    _fcm_init_attempted = False
+    _fcm_app = None
+    _fcm_warned_missing = False
+
+def _get_fcm_app():
+    global _fcm_init_attempted, _fcm_app, _fcm_warned_missing
+    if firebase_admin is None or firebase_credentials is None or firebase_messaging is None:
+        if not _fcm_warned_missing:
+            ws_logger.warning("firebase-admin package unavailable; Android FCM push disabled.")
+            _fcm_warned_missing = True
+        return None
+
+    if _fcm_app is not None:
+        return _fcm_app
+
+    cred_path = (os.getenv("FIREBASE_CREDENTIALS_PATH") or "").strip()
+    if not cred_path or not os.path.isfile(cred_path):
+        if not _fcm_warned_missing:
+            ws_logger.warning(
+                "FIREBASE_CREDENTIALS_PATH unset or missing (%s); Android FCM push disabled.",
+                cred_path or "<unset>",
+            )
+            _fcm_warned_missing = True
+        return None
+
+    if _fcm_init_attempted:
+        return _fcm_app
+
+    _fcm_init_attempted = True
+    try:
+        if firebase_admin._apps:
+            _fcm_app = firebase_admin.get_app()
+        else:
+            cred = firebase_credentials.Certificate(cred_path)
+            _fcm_app = firebase_admin.initialize_app(
+                cred,
+                options={"httpTimeout": FCM_REQUEST_TIMEOUT_SECONDS},
+            )
+        return _fcm_app
+    except Exception as e:
+        ws_logger.warning("Failed to initialize Firebase Admin SDK: %s", e)
+        _fcm_app = None
+        return None
+
+def _remove_stale_fcm_token(fcm_token: str):
+    if not fcm_token:
+        return
+    db = SessionLocal()
+    try:
+        db.query(models.FcmDeviceToken).filter(
+            models.FcmDeviceToken.token == fcm_token
+        ).delete(synchronize_session=False)
+        db.commit()
+    except Exception as e:
+        db.rollback()
+        ws_logger.warning("Failed to remove stale FCM token: %s", e)
+    finally:
+        db.close()
+
+def send_fcm_wakeup(fcm_token: str, notification_id: str, event_type: str = "general") -> bool:
+    """Dispatches a high-priority data-only FCM wake-up ping with zero sensitive shopping list data."""
+    if not fcm_token or not notification_id:
+        return False
+    fcm_app = _get_fcm_app()
+    if fcm_app is None or firebase_messaging is None:
+        return False
+    try:
+        msg = firebase_messaging.Message(
+            token=fcm_token,
+            data={
+                "type": "wakeup",
+                "notification_id": str(notification_id),
+                "event_type": str(event_type or "general"),
+            },
+            android=firebase_messaging.AndroidConfig(priority="high"),
+        )
+        firebase_messaging.send(msg, app=fcm_app)
+        return True
+    except Exception as ex:
+        cls_name = type(ex).__name__
+        err_msg = str(ex).upper()
+        http_resp = getattr(ex, "http_response", None)
+        status_code = getattr(http_resp, "status_code", None) if http_resp is not None else None
+        if (
+            cls_name in ("UnregisteredError", "SenderIdMismatchError", "InvalidArgumentError")
+            or status_code in (400, 404, 410)
+            or "UNREGISTERED" in err_msg
+            or "REGISTRATION_TOKEN_NOT_REGISTERED" in err_msg
+        ):
+            _remove_stale_fcm_token(fcm_token)
+        else:
+            ws_logger.warning("FCM wakeup send error (%s): %s", cls_name, ex)
+        return False
+
+def dispatch_user_push_notifications(
+    background_tasks: BackgroundTasks,
+    db: Session,
+    user_id: str,
+    notif: models.Notification,
+    event_type: str = "general",
+) -> tuple[int, int]:
+    """Queues background Web Push + Privacy-Mode FCM wake-ups without blocking HTTP write responses."""
+    web_subs = db.query(models.PushSubscription).filter(models.PushSubscription.user_id == user_id).all()
+    for sub in web_subs:
+        background_tasks.add_task(
+            send_push_notification,
+            {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
+            {
+                "id": notif.id,
+                "notification_id": notif.id,
+                "title": notif.title,
+                "body": notif.body,
+                "url": notif.action_url,
+            },
+        )
+
+    fcm_tokens = db.query(models.FcmDeviceToken).filter(models.FcmDeviceToken.user_id == user_id).all()
+    effective_event_type = getattr(notif, "event_type", None) or event_type or "general"
+    for dev in fcm_tokens:
+        background_tasks.add_task(
+            send_fcm_wakeup,
+            dev.token,
+            notif.id,
+            effective_event_type,
+        )
+    return len(web_subs), len(fcm_tokens)
+
+_get_fcm_app()
 
 def _remove_stale_push_subscription(endpoint: str):
     if not endpoint:
@@ -564,6 +713,7 @@ def register(user_data: schemas.UserCreate, background_tasks: BackgroundTasks, d
             models.User.settings_push_admin_pending_users == True
         ).all()
 
+        created_admin_notifs = []
         for admin in admins:
             # Create notification
             notification = create_and_prune_notification(
@@ -571,28 +721,15 @@ def register(user_data: schemas.UserCreate, background_tasks: BackgroundTasks, d
                 user_id=admin.id,
                 title="Neuer Nutzer wartet auf Freigabe",
                 body=f"Der Nutzer {new_user.display_name} hat sich registriert und wartet auf Freigabe.",
-                action_url="/admin"
+                action_url="/admin",
+                event_type="admin_pending_user",
             )
-
-            # Send push notification
-            subscriptions = db.query(models.PushSubscription).filter(models.PushSubscription.user_id == admin.id).all()
-            for sub in subscriptions:
-                sub_info = {
-                    "endpoint": sub.endpoint,
-                    "keys": {
-                        "p256dh": sub.p256dh,
-                        "auth": sub.auth
-                    }
-                }
-                payload = {
-                    "id": notification.id,
-                    "notification_id": notification.id,
-                    "title": notification.title,
-                    "body": notification.body,
-                    "url": notification.action_url
-                }
-                background_tasks.add_task(send_push_notification, sub_info, payload)
+            created_admin_notifs.append((admin.id, notification))
         db.commit()
+        for admin_id, notification in created_admin_notifs:
+            dispatch_user_push_notifications(
+                background_tasks, db, admin_id, notification, event_type="admin_pending_user"
+            )
 
     return new_user
 
@@ -645,6 +782,8 @@ def get_admin_stats(db: Session = Depends(get_db), admin: models.User = Depends(
     users = db.query(models.User).order_by(models.User.created_at.desc()).all()
     push_user_ids = {
         row[0] for row in db.query(models.PushSubscription.user_id).distinct().all() if row[0]
+    } | {
+        row[0] for row in db.query(models.FcmDeviceToken.user_id).distinct().all() if row[0]
     }
     user_list_ids_map: Dict[str, set] = {}
     for row in db.query(models.List.id, models.List.created_by).all():
@@ -1274,16 +1413,29 @@ def _strip_notification_emojis(text: str) -> str:
     return " ".join("".join(cleaned_chars).split())
 
 
+def _normalize_notification_title(title: str) -> str:
+    clean = _strip_notification_emojis(title)
+    if clean == "KaufSync Test":
+        return "Kaufpilot Test"
+    return clean
+
+def _extract_list_id_from_action_url(action_url: Optional[str]) -> Optional[str]:
+    if not action_url or not action_url.startswith("/list/"):
+        return None
+    tail = action_url[len("/list/"):].split("?")[0].strip("/")
+    return tail or None
+
 def create_and_prune_notification(
     db: Session,
     user_id: str,
     title: str,
     body: str,
     action_url: str | None = None,
-    deduplicate: bool = True
+    deduplicate: bool = True,
+    event_type: str = "general"
 ) -> models.Notification:
     """Create (or replace/deduplicate) a notification for `user_id` with a fresh notification_id and enforce the 5-notification cap."""
-    clean_title = _strip_notification_emojis(title)
+    clean_title = _normalize_notification_title(title)
     clean_body = _strip_notification_emojis(body)
     if deduplicate:
         titles_to_replace = [clean_title]
@@ -1302,6 +1454,7 @@ def create_and_prune_notification(
         title=clean_title,
         body=clean_body,
         action_url=action_url,
+        event_type=event_type or "general",
     )
     db.add(notif)
     db.flush()
@@ -1316,7 +1469,30 @@ def get_notifications(unread_only: bool = False, db: Session = Depends(get_db), 
     q = db.query(models.Notification).filter(models.Notification.user_id == current_user.id)
     if unread_only:
         q = q.filter(models.Notification.is_read == False)
-    return q.order_by(models.Notification.created_at.desc(), models.Notification.id.desc()).limit(MAX_NOTIFICATIONS_PER_USER).all()
+    rows = q.order_by(models.Notification.created_at.desc(), models.Notification.id.desc()).limit(MAX_NOTIFICATIONS_PER_USER).all()
+    for row in rows:
+        row.title = _normalize_notification_title(row.title)
+        row.body = _strip_notification_emojis(row.body)
+    return rows
+
+@app.get("/api/notifications/{notification_id}", response_model=schemas.NotificationDetailResponse)
+def get_notification_detail(notification_id: str, db: Session = Depends(get_db), current_user: models.User = Depends(auth.get_current_user)):
+    notification = db.query(models.Notification).filter(
+        models.Notification.id == notification_id,
+        models.Notification.user_id == current_user.id
+    ).first()
+    if not notification:
+        raise HTTPException(status_code=404, detail="Notification not found")
+    deep_link = notification.action_url or "/"
+    return {
+        "notification_id": notification.id,
+        "title": _normalize_notification_title(notification.title),
+        "body": _strip_notification_emojis(notification.body),
+        "event_type": getattr(notification, "event_type", None) or "general",
+        "list_id": _extract_list_id_from_action_url(deep_link),
+        "deep_link_path": deep_link,
+        "created_at": notification.created_at,
+    }
 
 @app.patch("/api/notifications/{notification_id}/read")
 def read_notification(notification_id: str, db: Session = Depends(get_db), current_user: models.User = Depends(auth.get_current_user)):
@@ -1375,6 +1551,49 @@ def subscribe_push(sub_data: schemas.PushSubscriptionCreate, db: Session = Depen
         db.commit()
     return {"status": "ok"}
 
+@app.post("/api/push/fcm/register")
+def register_fcm_token(
+    payload: schemas.FcmTokenRegisterRequest,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.get_current_user)
+):
+    clean_token = (payload.token or "").strip()
+    if not clean_token:
+        raise HTTPException(status_code=400, detail="FCM-Token darf nicht leer sein")
+    platform = (payload.platform or "android").strip() or "android"
+
+    existing = db.query(models.FcmDeviceToken).filter(models.FcmDeviceToken.token == clean_token).first()
+    now = models.utc_now()
+    if existing:
+        existing.user_id = current_user.id
+        existing.platform = platform
+        existing.updated_at = now
+    else:
+        db.add(models.FcmDeviceToken(
+            user_id=current_user.id,
+            token=clean_token,
+            platform=platform,
+            created_at=now,
+            updated_at=now,
+        ))
+    db.commit()
+    return {"status": "ok"}
+
+@app.delete("/api/push/fcm/unregister")
+def unregister_fcm_token(
+    token: Optional[str] = Query(None),
+    payload: Optional[dict] = Body(None),
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.get_current_user)
+):
+    clean_token = (token or (payload or {}).get("token") or "").strip()
+    q = db.query(models.FcmDeviceToken).filter(models.FcmDeviceToken.user_id == current_user.id)
+    if clean_token:
+        q = q.filter(models.FcmDeviceToken.token == clean_token)
+    deleted = q.delete(synchronize_session=False)
+    db.commit()
+    return {"status": "ok", "deleted": deleted}
+
 @app.post("/api/push/test")
 async def test_push_notification(
     background_tasks: BackgroundTasks,
@@ -1386,22 +1605,13 @@ async def test_push_notification(
         user_id=current_user.id,
         title="Kaufpilot Test",
         body="Benachrichtigungen funktionieren einwandfrei!",
-        action_url="/"
+        action_url="/",
+        event_type="test",
     )
     db.commit()
-    subs = db.query(models.PushSubscription).filter(models.PushSubscription.user_id == current_user.id).all()
-    for sub in subs:
-        background_tasks.add_task(
-            send_push_notification,
-            {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
-            {
-                "id": notif.id,
-                "notification_id": notif.id,
-                "title": notif.title,
-                "body": notif.body,
-                "url": notif.action_url
-            }
-        )
+    subs_count, fcm_count = dispatch_user_push_notifications(
+        background_tasks, db, current_user.id, notif, event_type="test"
+    )
     manager.dispatch_user(str(current_user.id), {
         "event": "NEW_NOTIFICATION",
         "payload": {
@@ -1415,7 +1625,8 @@ async def test_push_notification(
     return {
         "status": "ok",
         "notification_id": notif.id,
-        "subscriptions_count": len(subs),
+        "subscriptions_count": subs_count,
+        "fcm_tokens_count": fcm_count,
         "message": "Testbenachrichtigung gesendet"
     }
 
@@ -1478,6 +1689,7 @@ def _permanently_delete_user_account(db: Session, target_user: models.User):
     db.query(models.PasswordResetToken).filter(models.PasswordResetToken.user_id == user_id).delete(synchronize_session=False)
     db.query(models.Notification).filter(models.Notification.user_id == user_id).delete(synchronize_session=False)
     db.query(models.PushSubscription).filter(models.PushSubscription.user_id == user_id).delete(synchronize_session=False)
+    db.query(models.FcmDeviceToken).filter(models.FcmDeviceToken.user_id == user_id).delete(synchronize_session=False)
     db.query(models.ListLoyaltyCard).filter(models.ListLoyaltyCard.user_id == user_id).delete(synchronize_session=False)
     db.query(models.ListPaybackLink).filter(models.ListPaybackLink.user_id == user_id).delete(synchronize_session=False)
     db.query(models.UserPaybackCard).filter(models.UserPaybackCard.user_id == user_id).delete(synchronize_session=False)
@@ -2571,23 +2783,14 @@ async def join_list(
             user_id=owner.id,
             title="Neue Beitrittsanfrage",
             body=f"{current_user.display_name} möchte der Liste '{db_list.name}' beitreten.",
-            action_url="/profile?tab=notifications"
+            action_url="/profile?tab=notifications",
+            event_type="join_request",
         )
         db.commit()
         if is_user_push_enabled(owner, 'settings_push_members'):
-            subs = db.query(models.PushSubscription).filter(models.PushSubscription.user_id == owner.id).all()
-            for sub in subs:
-                background_tasks.add_task(
-                    send_push_notification,
-                    {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
-                    {
-                        "id": notif.id,
-                        "notification_id": notif.id,
-                        "title": notif.title,
-                        "body": notif.body,
-                        "url": notif.action_url
-                    }
-                )
+            dispatch_user_push_notifications(
+                background_tasks, db, owner.id, notif, event_type="join_request"
+            )
         manager.dispatch_user(str(owner.id), {
             "event": "JOIN_REQUEST_RECEIVED",
             "payload": {
@@ -2720,24 +2923,15 @@ async def approve_join_request(
         user_id=target_user.id,
         title="Beitritt freigegeben",
         body=f"Du wurdest für die Liste '{db_list.name}' freigeschaltet!",
-        action_url=f"/list/{db_list.id}"
+        action_url=f"/list/{db_list.id}",
+        event_type="join_approved",
     )
     db.commit()
 
     if is_user_push_enabled(target_user, 'settings_push_members'):
-        subs = db.query(models.PushSubscription).filter(models.PushSubscription.user_id == target_user.id).all()
-        for sub in subs:
-            background_tasks.add_task(
-                send_push_notification,
-                {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
-                {
-                    "id": notif.id,
-                    "notification_id": notif.id,
-                    "title": notif.title,
-                    "body": notif.body,
-                    "url": notif.action_url
-                }
-            )
+        dispatch_user_push_notifications(
+            background_tasks, db, target_user.id, notif, event_type="join_approved"
+        )
         manager.dispatch_user(str(target_user.id), {
             "event": "NEW_NOTIFICATION",
             "payload": {
@@ -2899,24 +3093,15 @@ async def direct_grant_member(
         user_id=target_user.id,
         title="Liste freigegeben",
         body=f"{current_user.display_name} hat „{db_list.name}“ für dich freigegeben.",
-        action_url=f"/list/{db_list.id}"
+        action_url=f"/list/{db_list.id}",
+        event_type="member_granted",
     )
     db.commit()
 
     if is_user_push_enabled(target_user, 'settings_push_members'):
-        subs = db.query(models.PushSubscription).filter(models.PushSubscription.user_id == target_user.id).all()
-        for sub in subs:
-            background_tasks.add_task(
-                send_push_notification,
-                {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
-                {
-                    "id": notif.id,
-                    "notification_id": notif.id,
-                    "title": notif.title,
-                    "body": notif.body,
-                    "url": notif.action_url
-                }
-            )
+        dispatch_user_push_notifications(
+            background_tasks, db, target_user.id, notif, event_type="member_granted"
+        )
 
     manager.dispatch_user(str(target_user.id), {
         "event": "NEW_NOTIFICATION",
@@ -2997,24 +3182,15 @@ async def invite_user(
         user_id=invitee.id,
         title="Neue Listeneinladung",
         body=f"{current_user.display_name} hat dich zur Liste '{db_list.name}' eingeladen.",
-        action_url="/profile?tab=notifications"
+        action_url="/profile?tab=notifications",
+        event_type="invitation",
     )
     db.commit()
 
     if is_user_push_enabled(invitee, 'settings_push_members'):
-        subs = db.query(models.PushSubscription).filter(models.PushSubscription.user_id == invitee.id).all()
-        for sub in subs:
-            background_tasks.add_task(
-                send_push_notification,
-                {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
-                {
-                    "id": notif.id,
-                    "notification_id": notif.id,
-                    "title": notif.title,
-                    "body": notif.body,
-                    "url": notif.action_url
-                }
-            )
+        dispatch_user_push_notifications(
+            background_tasks, db, invitee.id, notif, event_type="invitation"
+        )
 
     manager.dispatch_user(str(invitee.id), {
         "event": "INVITATION_RECEIVED",
@@ -3137,6 +3313,7 @@ async def create_item(
     # Deduplicate members to prevent sending duplicate notifications to the creator
     members_list = db_list.members + ([db_list.creator] if db_list.creator else [])
     members = {member.id: member for member in members_list}.values()
+    item_push_targets = []
     item_ws_notifications = []
     for member in members:
         if member.id != current_user.id:
@@ -3145,22 +3322,11 @@ async def create_item(
                 user_id=member.id,
                 title="Neuer Artikel",
                 body=f"{current_user.display_name} hat {new_item.name} zu '{db_list.name}' hinzugefügt.",
-                action_url=f"/list/{db_list.id}"
+                action_url=f"/list/{db_list.id}",
+                event_type="item_added",
             )
             if is_user_push_enabled(member, 'settings_push_new_items'):
-                subs = db.query(models.PushSubscription).filter(models.PushSubscription.user_id == member.id).all()
-                for sub in subs:
-                    background_tasks.add_task(
-                        send_push_notification,
-                        {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
-                        {
-                            "id": notif.id,
-                            "notification_id": notif.id,
-                            "title": notif.title,
-                            "body": notif.body,
-                            "url": notif.action_url
-                        }
-                    )
+                item_push_targets.append((member.id, notif))
                 item_ws_notifications.append((str(member.id), {
                     "id": notif.id,
                     "notification_id": notif.id,
@@ -3170,6 +3336,10 @@ async def create_item(
                     "list_id": db_list.id
                 }))
     db.commit()
+    for target_member_id, notif in item_push_targets:
+        dispatch_user_push_notifications(
+            background_tasks, db, target_member_id, notif, event_type="item_added"
+        )
 
     for target_uid, ws_payload in item_ws_notifications:
         manager.dispatch_user(target_uid, {
@@ -3368,6 +3538,7 @@ async def create_items_bulk(
     try:
         members_list = db_list.members + ([db_list.creator] if db_list.creator else [])
         members = {member.id: member for member in members_list if member}.values()
+        bulk_push_targets = []
         bulk_ws_notifications = []
         for member in members:
             if member and member.id != current_user.id:
@@ -3376,22 +3547,11 @@ async def create_items_bulk(
                     user_id=member.id,
                     title="Neue Artikel hinzugefügt",
                     body=f"{current_user.display_name} hat {len(created_items)} Artikel{recipe_info} zu '{db_list.name}' hinzugefügt.",
-                    action_url=f"/list/{db_list.id}"
+                    action_url=f"/list/{db_list.id}",
+                    event_type="item_added",
                 )
                 if is_user_push_enabled(member, 'settings_push_new_items'):
-                    subs = db.query(models.PushSubscription).filter(models.PushSubscription.user_id == member.id).all()
-                    for sub in subs:
-                        background_tasks.add_task(
-                            send_push_notification,
-                            {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
-                            {
-                                "id": notif.id,
-                                "notification_id": notif.id,
-                                "title": notif.title,
-                                "body": notif.body,
-                                "url": notif.action_url
-                            }
-                        )
+                    bulk_push_targets.append((member.id, notif))
                     bulk_ws_notifications.append((str(member.id), {
                         "id": notif.id,
                         "notification_id": notif.id,
@@ -3401,6 +3561,10 @@ async def create_items_bulk(
                         "list_id": db_list.id
                     }))
         db.commit()
+        for target_member_id, notif in bulk_push_targets:
+            dispatch_user_push_notifications(
+                background_tasks, db, target_member_id, notif, event_type="item_added"
+            )
         for target_uid, ws_payload in bulk_ws_notifications:
             manager.dispatch_user(target_uid, {
                 "event": "NEW_NOTIFICATION",
@@ -3514,6 +3678,7 @@ async def start_shopping(
     user_display = current_user.display_name or "Ein Gruppenmitglied"
 
     # Push Notification & WebSocket Alert für Einkaufsstart an alle anderen Listenmitglieder
+    start_push_targets = []
     ws_start_notifs = []
     for member in members_dict.values():
         if member.id != current_user.id:
@@ -3522,22 +3687,11 @@ async def start_shopping(
                 user_id=member.id,
                 title="Ich gehe einkaufen!",
                 body=f"{user_display} ist jetzt für „{db_list.name}“ einkaufen. Brauchst du noch etwas?",
-                action_url=f"/list/{db_list.id}"
+                action_url=f"/list/{db_list.id}",
+                event_type="shopping_started",
             )
             if is_user_push_enabled(member, 'settings_push_shopping_started'):
-                subs = db.query(models.PushSubscription).filter(models.PushSubscription.user_id == member.id).all()
-                for sub in subs:
-                    background_tasks.add_task(
-                        send_push_notification,
-                        {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
-                        {
-                            "id": notif.id,
-                            "notification_id": notif.id,
-                            "title": notif.title,
-                            "body": notif.body,
-                            "url": notif.action_url
-                        }
-                    )
+                start_push_targets.append((member.id, notif))
                 ws_start_notifs.append((str(member.id), {
                     "id": notif.id,
                     "notification_id": notif.id,
@@ -3547,6 +3701,10 @@ async def start_shopping(
                     "list_id": list_id
                 }))
     db.commit()
+    for target_member_id, notif in start_push_targets:
+        dispatch_user_push_notifications(
+            background_tasks, db, target_member_id, notif, event_type="shopping_started"
+        )
 
     for target_uid, ws_payload in ws_start_notifs:
         manager.dispatch_user(target_uid, {
@@ -3591,6 +3749,7 @@ async def finish_shopping(
 
     user_display = current_user.display_name or "Ein Gruppenmitglied"
 
+    finish_push_targets = []
     ws_finish_notifs = []
     for member in members_dict.values():
         if member.id != current_user.id and is_user_push_enabled(member, 'settings_push_shopping_done'):
@@ -3599,21 +3758,10 @@ async def finish_shopping(
                 user_id=member.id,
                 title="Einkauf abgeschlossen",
                 body=f"{user_display} hat den Einkauf für „{db_list.name}“ beendet.",
-                action_url=f"/list/{db_list.id}"
+                action_url=f"/list/{db_list.id}",
+                event_type="shopping_finished",
             )
-            subs = db.query(models.PushSubscription).filter(models.PushSubscription.user_id == member.id).all()
-            for sub in subs:
-                background_tasks.add_task(
-                    send_push_notification,
-                    {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
-                    {
-                        "id": notif.id,
-                        "notification_id": notif.id,
-                        "title": notif.title,
-                        "body": notif.body,
-                        "url": notif.action_url
-                    }
-                )
+            finish_push_targets.append((member.id, notif))
             ws_finish_notifs.append((str(member.id), {
                 "id": notif.id,
                 "notification_id": notif.id,
@@ -3623,6 +3771,10 @@ async def finish_shopping(
                 "list_id": list_id
             }))
     db.commit()
+    for target_member_id, notif in finish_push_targets:
+        dispatch_user_push_notifications(
+            background_tasks, db, target_member_id, notif, event_type="shopping_finished"
+        )
 
     for target_uid, ws_payload in ws_finish_notifs:
         manager.dispatch_user(target_uid, {
@@ -3735,6 +3887,7 @@ async def update_item(
             db_list = db_item.shopping_list
             members_list = db_list.members + ([db_list.creator] if db_list.creator else [])
             members = {member.id: member for member in members_list if member}.values()
+            complete_push_targets = []
             item_complete_ws = []
             for member in members:
                 if member.id != current_user.id and is_user_push_enabled(member, 'settings_push_completed_items'):
@@ -3743,21 +3896,10 @@ async def update_item(
                         user_id=member.id,
                         title="Artikel erledigt",
                         body=f"{current_user.display_name} hat '{db_item.name}' in '{db_list.name}' abgehakt.",
-                        action_url=f"/list/{db_list.id}"
+                        action_url=f"/list/{db_list.id}",
+                        event_type="item_completed",
                     )
-                    subs = db.query(models.PushSubscription).filter(models.PushSubscription.user_id == member.id).all()
-                    for sub in subs:
-                        background_tasks.add_task(
-                            send_push_notification,
-                            {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
-                            {
-                                "id": notif.id,
-                                "notification_id": notif.id,
-                                "title": notif.title,
-                                "body": notif.body,
-                                "url": notif.action_url
-                            }
-                        )
+                    complete_push_targets.append((member.id, notif))
                     item_complete_ws.append((str(member.id), {
                         "id": notif.id,
                         "notification_id": notif.id,
@@ -3767,6 +3909,10 @@ async def update_item(
                         "list_id": db_list.id
                     }))
             db.commit()
+            for target_member_id, notif in complete_push_targets:
+                dispatch_user_push_notifications(
+                    background_tasks, db, target_member_id, notif, event_type="item_completed"
+                )
             for target_uid, ws_payload in item_complete_ws:
                 manager.dispatch_user(target_uid, {
                     "event": "NEW_NOTIFICATION",
@@ -4044,6 +4190,7 @@ async def sync_list(
     if new_item_names:
         title = "Neuer Artikel" if len(new_item_names) == 1 else "Neue Artikel hinzugefügt"
         body = f"{user_display} hat {new_item_names[0]} zu '{db_list.name}' hinzugefügt." if len(new_item_names) == 1 else f"{user_display} hat {len(new_item_names)} Artikel zu '{db_list.name}' hinzugefügt."
+        sync_new_push_targets = []
         sync_new_ws = []
         for member in members_dict.values():
             if member.id != current_user.id and is_user_push_enabled(member, 'settings_push_new_items'):
@@ -4052,21 +4199,10 @@ async def sync_list(
                     user_id=member.id,
                     title=title,
                     body=body,
-                    action_url=f"/list/{db_list.id}"
+                    action_url=f"/list/{db_list.id}",
+                    event_type="item_added",
                 )
-                subs = db.query(models.PushSubscription).filter(models.PushSubscription.user_id == member.id).all()
-                for sub in subs:
-                    background_tasks.add_task(
-                        send_push_notification,
-                        {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
-                        {
-                            "id": notif.id,
-                            "notification_id": notif.id,
-                            "title": notif.title,
-                            "body": notif.body,
-                            "url": notif.action_url
-                        }
-                    )
+                sync_new_push_targets.append((member.id, notif))
                 sync_new_ws.append((str(member.id), {
                     "id": notif.id,
                     "notification_id": notif.id,
@@ -4076,6 +4212,10 @@ async def sync_list(
                     "list_id": db_list.id
                 }))
         db.commit()
+        for target_member_id, notif in sync_new_push_targets:
+            dispatch_user_push_notifications(
+                background_tasks, db, target_member_id, notif, event_type="item_added"
+            )
         for target_uid, ws_payload in sync_new_ws:
             manager.dispatch_user(target_uid, {
                 "event": "NEW_NOTIFICATION",
@@ -4086,6 +4226,7 @@ async def sync_list(
     if completed_item_names:
         title = "Artikel erledigt"
         body = f"{user_display} hat '{completed_item_names[0]}' in '{db_list.name}' abgehakt." if len(completed_item_names) == 1 else f"{user_display} hat {len(completed_item_names)} Artikel in '{db_list.name}' abgehakt."
+        sync_comp_push_targets = []
         sync_comp_ws = []
         for member in members_dict.values():
             if member.id != current_user.id and is_user_push_enabled(member, 'settings_push_completed_items'):
@@ -4094,21 +4235,10 @@ async def sync_list(
                     user_id=member.id,
                     title=title,
                     body=body,
-                    action_url=f"/list/{db_list.id}"
+                    action_url=f"/list/{db_list.id}",
+                    event_type="item_completed",
                 )
-                subs = db.query(models.PushSubscription).filter(models.PushSubscription.user_id == member.id).all()
-                for sub in subs:
-                    background_tasks.add_task(
-                        send_push_notification,
-                        {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
-                        {
-                            "id": notif.id,
-                            "notification_id": notif.id,
-                            "title": notif.title,
-                            "body": notif.body,
-                            "url": notif.action_url
-                        }
-                    )
+                sync_comp_push_targets.append((member.id, notif))
                 sync_comp_ws.append((str(member.id), {
                     "id": notif.id,
                     "notification_id": notif.id,
@@ -4118,6 +4248,10 @@ async def sync_list(
                     "list_id": db_list.id
                 }))
         db.commit()
+        for target_member_id, notif in sync_comp_push_targets:
+            dispatch_user_push_notifications(
+                background_tasks, db, target_member_id, notif, event_type="item_completed"
+            )
         for target_uid, ws_payload in sync_comp_ws:
             manager.dispatch_user(target_uid, {
                 "event": "NEW_NOTIFICATION",

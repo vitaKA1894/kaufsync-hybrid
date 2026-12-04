@@ -16,3 +16,5 @@ services:
       - CORS_ORIGINS=http://localhost,https://localhost,capacitor://localhost
       # - VAPID_PUBLIC_KEY=
       # - VAPID_PRIVATE_KEY=
+      # Optional: Mount Firebase Admin SDK service-account JSON into ./data and set:
+      # - FIREBASE_CREDENTIALS_PATH=/app/data/firebase-service-account.json

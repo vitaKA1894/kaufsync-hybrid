@@ -69,6 +69,7 @@ class Notification(Base):
     title = Column(String)
     body = Column(String)
     action_url = Column(String, nullable=True)
+    event_type = Column(String, default="general")
     is_read = Column(Boolean, default=False)
     created_at = Column(DateTime, default=utc_now)
 
@@ -80,6 +81,15 @@ class PushSubscription(Base):
     p256dh = Column(String)
     auth = Column(String)
     created_at = Column(DateTime, default=utc_now)
+
+class FcmDeviceToken(Base):
+    __tablename__ = "fcm_device_tokens"
+    id = Column(String, primary_key=True, default=generate_uuid)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    token = Column(String, unique=True, index=True, nullable=False)
+    platform = Column(String, default="android", nullable=False)
+    created_at = Column(DateTime, default=utc_now)
+    updated_at = Column(DateTime, default=utc_now, onupdate=utc_now)
 
 class List(Base):
     __tablename__ = "lists"

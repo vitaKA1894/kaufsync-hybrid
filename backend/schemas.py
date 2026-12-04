@@ -85,16 +85,30 @@ class NotificationResponse(BaseModel):
     title: str
     body: str
     action_url: Optional[str] = None
+    event_type: Optional[str] = "general"
     is_read: bool
     created_at: UtcDatetime
     
     class Config:
         from_attributes = True
 
+class NotificationDetailResponse(BaseModel):
+    notification_id: str
+    title: str
+    body: str
+    event_type: str = "general"
+    list_id: Optional[str] = None
+    deep_link_path: str = "/"
+    created_at: UtcDatetime
+
 class PushSubscriptionCreate(BaseModel):
     endpoint: str
     p256dh: str
     auth: str
+
+class FcmTokenRegisterRequest(BaseModel):
+    token: str
+    platform: Optional[str] = "android"
 
 class LoginRequest(BaseModel):
     email: str

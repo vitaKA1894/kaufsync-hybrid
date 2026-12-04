@@ -24,3 +24,9 @@ Thumbs.db
 build-output/
 *.apk
 local.properties
+
+# Secrets & Signing Credentials
+frontend/android/app/google-services.json
+frontend/android/app/kaufpilot-signing.keystore
+*.jks
+firebase-service-account.json

@@ -55,18 +55,23 @@ assert.ok(viteConfig.includes('/kaufsync-icon-any-512.png'), 'Manifest must incl
 assert.ok(viteConfig.includes('/kaufsync-icon-maskable-192.png'), 'Manifest must include padded 192 maskable icon');
 assert.ok(viteConfig.includes('/kaufsync-icon-maskable-512.png'), 'Manifest must include padded 512 maskable icon');
 
-// 4. Verify Web Push (sw.js + notificationService.js) uses transparent icon + monochrome badge + Android ic_stat_kaufsync
+// 4. Verify Web Push (sw.js + notificationService.js) + native Android notification helper use brand assets cleanly
 const swSrc = fs.readFileSync(path.join(srcDir, 'sw.js'), 'utf-8');
 assert.ok(swSrc.includes('/kaufsync-icon-any-192.png'), 'sw.js must use transparent KaufSync icon');
 assert.ok(swSrc.includes('/kaufsync-badge-96.png'), 'sw.js must use monochrome white KaufSync badge');
 assert.strictEqual(swSrc.includes('/android-chrome-'), false, 'sw.js must not reference legacy android-chrome icons');
 
 const notifSrc = fs.readFileSync(path.join(srcDir, 'utils/notificationService.js'), 'utf-8');
-assert.ok(notifSrc.includes("smallIcon: 'ic_stat_kaufsync'"), 'LocalNotifications must use ic_stat_kaufsync as smallIcon');
-assert.strictEqual(notifSrc.includes("smallIcon: 'ic_launcher'"), false, 'LocalNotifications must not use ic_launcher as smallIcon');
+assert.strictEqual(notifSrc.includes('@capacitor/local-notifications'), false, 'notificationService must not import @capacitor/local-notifications');
+assert.strictEqual(notifSrc.includes("smallIcon: 'ic_launcher'"), false, 'notificationService must not use ic_launcher as smallIcon');
 assert.ok(notifSrc.includes('/kaufsync-icon-any-192.png'), 'Web Notification fallback must use transparent KaufSync icon');
 assert.ok(notifSrc.includes('/kaufsync-badge-96.png'), 'Web Notification fallback must use monochrome white badge');
 assert.ok(notifSrc.includes("title = 'Kaufpilot'"), 'Default notification title must be Kaufpilot');
+
+const helperJava = fs.readFileSync(path.join(frontendDir, 'android/app/src/main/java/com/kaufsync/app/KaufpilotNotificationHelper.java'), 'utf-8');
+assert.ok(helperJava.includes('R.drawable.ic_stat_kaufsync'), 'Android helper must use ic_stat_kaufsync as smallIcon');
+assert.ok(helperJava.includes('R.drawable.ic_kaufsync_logo'), 'Android helper must use ic_kaufsync_logo as largeIcon');
+assert.ok(helperJava.includes('R.color.notification_accent'), 'Android helper must use notification_accent');
 assert.strictEqual(fs.existsSync(path.join(frontendDir, 'android/app/src/main/java/com/kaufsync/app/KaufSyncNotificationService.java')), false, 'Foreground notification service must be removed');
 
 // 5. Verify In-App views use transparent /kaufsync-logo.png and zero generic cart SVG

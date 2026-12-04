@@ -92,5 +92,6 @@ const notifJs = fs.readFileSync(path.join(srcDir, 'utils/notificationService.js'
 assert.strictEqual(notifJs.includes('KaufSyncNotifications'), false, 'notificationService must not reference removed native plugin');
 assert.strictEqual(notifJs.includes('syncNativeNotificationService'), false, 'syncNativeNotificationService must be removed');
 assert.strictEqual(notifJs.includes('stopNativeNotificationService'), false, 'stopNativeNotificationService must be removed');
+assert.strictEqual(notifJs.includes('LocalNotifications'), false, 'LocalNotifications exact-alarm plugin usage must be removed');
 
 console.log('All notificationPipeline tests PASSED!');

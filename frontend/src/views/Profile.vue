@@ -1,13 +1,16 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
+import { Capacitor } from '@capacitor/core';
 import { apiUrl } from '../config/api';
 import { clearAllLocalData, db } from '../db/index';
 import { isOnline } from '../services/syncService';
 import {
   getNotificationPermissionStatus,
   requestNotificationPermission,
-  triggerTestNotification
+  syncNativePushRegistration,
+  triggerTestNotification,
+  unregisterPushOnLogout
 } from '../utils/notificationService';
 import { isWakeLockSupported } from '../utils/wakeLockService';
 import { isHapticFeedbackEnabled, setHapticFeedbackEnabled, triggerLightHaptic } from '../utils/hapticsService';
@@ -435,11 +438,27 @@ const sendTest = async () => {
     return;
   }
   isTestingNotification.value = true;
+  errorMessage.value = '';
   try {
-    await triggerTestNotification({
+    const result = await triggerTestNotification({
       title: 'Kaufpilot Test',
       body: 'Benachrichtigungen funktionieren einwandfrei!'
     });
+    await checkPermissions();
+    if (!result?.triggered) {
+      errorMessage.value = 'Test-Benachrichtigung konnte nicht gesendet werden.';
+      return;
+    }
+    if (Capacitor.isNativePlatform()) {
+      if (result.permissionStatus !== 'granted') {
+        errorMessage.value = 'Bitte erlaube Benachrichtigungen für Kaufpilot in den Geräte-Einstellungen.';
+        return;
+      }
+      if (!result.fcmTokensCount) {
+        errorMessage.value = 'Kein aktives FCM-Gerätetoken vorhanden. Bitte prüfe die Google-Services-Konfiguration.';
+        return;
+      }
+    }
     successMessage.value = 'Test-Benachrichtigung gesendet!';
     setTimeout(() => (successMessage.value = ''), 3000);
   } catch (err) {
@@ -539,6 +558,7 @@ const confirmDeleteAccount = async () => {
       return;
     }
     showDeleteAccountModal.value = false;
+    await unregisterPushOnLogout({ skipServerDelete: true });
     clearLocalUserMappings();
     clearLocalTemplates();
     clearLocalPrices();
@@ -553,6 +573,7 @@ const confirmDeleteAccount = async () => {
 };
 
 const logout = async () => {
+  await unregisterPushOnLogout();
   clearLocalUserMappings();
   clearLocalTemplates();
   clearLocalPrices();
@@ -573,6 +594,15 @@ const handleTogglePushAsync = async () => {
   }
   await checkPermissions();
   await updateProfile(true);
+  try {
+    const cached = JSON.parse(localStorage.getItem('user') || localStorage.getItem('cachedUser') || '{}');
+    cached.settings_push_async_events = Boolean(user.value.settings_push_async_events);
+    localStorage.setItem('user', JSON.stringify(cached));
+    localStorage.setItem('cachedUser', JSON.stringify(cached));
+  } catch {}
+  if (Capacitor.isNativePlatform()) {
+    await syncNativePushRegistration({ enabled: Boolean(user.value.settings_push_async_events) });
+  }
 };
 
 const handleToggleKeepScreenAwake = async () => {

@@ -56,35 +56,66 @@ jobs:
           cd frontend
           npx cap sync android
 
+      - name: Configure Google Services JSON (if secret present)
+        env:
+          GOOGLE_SERVICES_B64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_B64" ]; then
+            printf '%s' "$GOOGLE_SERVICES_B64" | tr -d '\r\n' | base64 -d > frontend/android/app/google-services.json
+            echo "google-services.json configured for FCM."
+          else
+            echo "No GOOGLE_SERVICES_JSON_BASE64 secret configured; FCM push will remain inactive in this APK."
+          fi
+
       - name: Configure Persistent Signing Keystore (if secret present)
+        id: signing
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PW: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > frontend/android/app/kaufpilot-signing.keystore
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PW" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PW" ]; then
+            printf '%s' "$KEYSTORE_B64" | tr -d '\r\n' | base64 -d > frontend/android/app/kaufpilot-signing.keystore
             echo "ANDROID_KEYSTORE_PATH=kaufpilot-signing.keystore" >> "$GITHUB_ENV"
             echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PW" >> "$GITHUB_ENV"
             echo "ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
             echo "ANDROID_KEY_PASSWORD=$KEY_PW" >> "$GITHUB_ENV"
-            echo "Persistent CI signing keystore configured."
+            echo "has_release_signing=true" >> "$GITHUB_OUTPUT"
+            echo "Persistent CI release signing keystore configured."
           else
-            echo "No ANDROID_KEYSTORE_BASE64 secret configured; falling back to repository debug keystore."
+            echo "has_release_signing=false" >> "$GITHUB_OUTPUT"
+            echo "Signing secrets incomplete or absent; falling back to repository debug keystore build."
           fi
 
-      - name: Build Android Debug APK
+      - name: Build Android APK (Release when signed, Debug fallback otherwise)
         run: |
           cd frontend/android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          RUN_NUM="${GITHUB_RUN_NUMBER:-0}"
+          VERSION_CODE=$((100 + RUN_NUM))
+          if [ "${{ steps.signing.outputs.has_release_signing }}" = "true" ]; then
+            echo "Building signed Release APK with versionCode=${VERSION_CODE}..."
+            ./gradlew assembleRelease -PANDROID_VERSION_CODE=${VERSION_CODE} --no-daemon
+          else
+            echo "Building Debug fallback APK with versionCode=${VERSION_CODE}..."
+            ./gradlew assembleDebug -PANDROID_VERSION_CODE=${VERSION_CODE} --no-daemon
+          fi
 
       - name: Prepare APK Output & Log Signing SHA-256
         run: |
           mkdir -p build-output
-          cp frontend/android/app/build/outputs/apk/debug/app-debug.apk build-output/Kaufpilot.apk
+          if [ "${{ steps.signing.outputs.has_release_signing }}" = "true" ]; then
+            cp frontend/android/app/build/outputs/apk/release/app-release.apk build-output/Kaufpilot.apk
+          else
+            cp frontend/android/app/build/outputs/apk/debug/app-debug.apk build-output/Kaufpilot.apk
+          fi
           keytool -printcert -jarfile build-output/Kaufpilot.apk | grep -E "SHA256:|Owner:|Issuer:" || true
+
+      - name: Clean up decoded secret files
+        if: always()
+        run: |
+          rm -f frontend/android/app/google-services.json frontend/android/app/kaufpilot-signing.keystore
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
