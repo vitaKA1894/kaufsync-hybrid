@@ -1,12 +1,18 @@
 import { ref } from 'vue';
 import { apiUrl } from '../config/api.js';
 import { isOnline } from './syncService.js';
-import { cleanBarcodeDigits, isBulkPackItem, resolveArticlePriceKeys } from '../utils/priceEstimator.js';
+import {
+  cleanBarcodeDigits,
+  detectItemPackInfo,
+  isBulkPackItem,
+  resolveArticlePriceKeys
+} from '../utils/priceEstimator.js';
 
 const USER_PRICES_PREFIX = 'ks_user_prices_';
 const PENDING_PRICES_PREFIX = 'ks_prices_pending_';
 const CROWD_PRICES_KEY = 'ks_crowd_prices_cache';
 const PREF_KEY = 'ks_show_price_estimate';
+const DEPOSIT_PREF_KEY = 'ks_include_deposit_in_estimate';
 
 // Reactive version counter so Vue components recompute price summaries in 0 ms
 export const priceSnapshotVersion = ref(0);
@@ -32,6 +38,18 @@ export function isPriceEstimateEnabled() {
 export function setPriceEstimateEnabled(enabled) {
   if (typeof localStorage === 'undefined') return;
   localStorage.setItem(PREF_KEY, String(!!enabled));
+  priceSnapshotVersion.value++;
+}
+
+export function isDepositEstimateEnabled() {
+  if (typeof localStorage === 'undefined') return true;
+  const val = localStorage.getItem(DEPOSIT_PREF_KEY);
+  return val === null ? true : val !== 'false';
+}
+
+export function setDepositEstimateEnabled(enabled) {
+  if (typeof localStorage === 'undefined') return;
+  localStorage.setItem(DEPOSIT_PREF_KEY, String(!!enabled));
   priceSnapshotVersion.value++;
 }
 
@@ -88,16 +106,24 @@ export function getPriceContext() {
   const userPricesMap = new Map();
   for (const row of getLocalUserPrices()) {
     if (row?.price_key_type && row?.price_key && row?.unit_price_eur > 0) {
-      userPricesMap.set(`${row.price_key_type}:${String(row.price_key).toLowerCase()}`, Number(row.unit_price_eur));
+      const pCount = Math.max(1, Number(row.pack_count) || 1);
+      userPricesMap.set(
+        `${row.price_key_type}:${String(row.price_key).toLowerCase()}#${pCount}`,
+        Number(row.unit_price_eur)
+      );
     }
   }
   const crowdPricesMap = new Map();
   for (const row of getLocalCrowdPrices()) {
     if (row?.price_key_type && row?.price_key && row?.median_price_eur > 0) {
-      crowdPricesMap.set(`${row.price_key_type}:${String(row.price_key).toLowerCase()}`, row);
+      const pCount = Math.max(1, Number(row.pack_count) || 1);
+      crowdPricesMap.set(
+        `${row.price_key_type}:${String(row.price_key).toLowerCase()}#${pCount}`,
+        row
+      );
     }
   }
-  return { userPricesMap, crowdPricesMap };
+  return { userPricesMap, crowdPricesMap, includeDeposit: isDepositEstimateEnabled() };
 }
 
 function applySnapshotResponse(data) {
@@ -119,12 +145,14 @@ export async function syncPriceSnapshot() {
     const upserts = [];
     const deletes = [];
     for (const op of pending) {
+      const pCount = Math.max(1, Math.min(48, Number(op.pack_count) || 1));
       if (op.type === 'delete') {
-        deletes.push({ price_key_type: op.price_key_type, price_key: op.price_key });
+        deletes.push({ price_key_type: op.price_key_type, price_key: op.price_key, pack_count: pCount });
       } else if (op.type === 'upsert') {
         upserts.push({
           price_key_type: op.price_key_type,
           price_key: op.price_key,
+          pack_count: pCount,
           unit_price_eur: op.unit_price_eur,
           is_bulk_variant: !!op.is_bulk_variant
         });
@@ -163,21 +191,31 @@ function resolvePriceTargetForItem(item) {
   return { price_key_type: 'article', price_key: primaryKey };
 }
 
-export async function savePersonalPrice({ item, unitPriceEur }) {
+export async function savePersonalPrice({ item, unitPriceEur, packCount = null }) {
   if (!item || !unitPriceEur || unitPriceEur <= 0 || unitPriceEur > 9999) return;
   const rounded = Math.round(Number(unitPriceEur) * 100) / 100;
   const { price_key_type, price_key } = resolvePriceTargetForItem(item);
   if (!price_key) return;
-  const is_bulk_variant = isBulkPackItem(item.tags);
+  const { taxMatch } = resolveArticlePriceKeys(item);
+  const resolvedPackCount = Math.max(
+    1,
+    Math.min(48, Number(packCount) || detectItemPackInfo(item, taxMatch).packCount || 1)
+  );
+  const is_bulk_variant = resolvedPackCount > 1 || isBulkPackItem(item.tags || item.note || item.notes);
 
-  // Optimistic local save
+  // Optimistic local save scoped to (price_key_type, price_key, pack_count)
   const current = getLocalUserPrices().filter(
-    r => !(r.price_key_type === price_key_type && String(r.price_key).toLowerCase() === price_key)
+    r => !(
+      r.price_key_type === price_key_type &&
+      String(r.price_key).toLowerCase() === price_key &&
+      Math.max(1, Number(r.pack_count) || 1) === resolvedPackCount
+    )
   );
   current.push({
     id: `local_price_${Date.now()}`,
     price_key_type,
     price_key,
+    pack_count: resolvedPackCount,
     unit_price_eur: rounded,
     is_bulk_variant,
     updated_at: new Date().toISOString()
@@ -191,7 +229,13 @@ export async function savePersonalPrice({ item, unitPriceEur }) {
       const res = await fetch(apiUrl('/api/users/me/prices'), {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-        body: JSON.stringify({ price_key_type, price_key, unit_price_eur: rounded, is_bulk_variant })
+        body: JSON.stringify({
+          price_key_type,
+          price_key,
+          pack_count: resolvedPackCount,
+          unit_price_eur: rounded,
+          is_bulk_variant
+        })
       });
       if (res.ok) {
         applySnapshotResponse(await res.json());
@@ -201,23 +245,42 @@ export async function savePersonalPrice({ item, unitPriceEur }) {
   }
 
   const pending = getPendingPriceOps().filter(
-    op => !(op.price_key_type === price_key_type && op.price_key === price_key)
+    op => !(
+      op.price_key_type === price_key_type &&
+      op.price_key === price_key &&
+      Math.max(1, Number(op.pack_count) || 1) === resolvedPackCount
+    )
   );
-  pending.push({ type: 'upsert', price_key_type, price_key, unit_price_eur: rounded, is_bulk_variant });
+  pending.push({
+    type: 'upsert',
+    price_key_type,
+    price_key,
+    pack_count: resolvedPackCount,
+    unit_price_eur: rounded,
+    is_bulk_variant
+  });
   setPendingPriceOps(pending);
 }
 
-export async function removePersonalPrice({ item }) {
+export async function removePersonalPrice({ item, packCount = null }) {
   if (!item) return;
   const { price_key_type, price_key } = resolvePriceTargetForItem(item);
   if (!price_key) return;
+  const { lowerName, taxMatch } = resolveArticlePriceKeys(item);
+  const resolvedPackCount = Math.max(
+    1,
+    Math.min(48, Number(packCount) || detectItemPackInfo(item, taxMatch).packCount || 1)
+  );
 
-  const { lowerName } = resolveArticlePriceKeys(item);
   const keysToClear = new Set([price_key]);
   if (price_key_type === 'article' && lowerName) keysToClear.add(lowerName);
 
   const next = getLocalUserPrices().filter(
-    r => !(r.price_key_type === price_key_type && keysToClear.has(String(r.price_key).toLowerCase()))
+    r => !(
+      r.price_key_type === price_key_type &&
+      keysToClear.has(String(r.price_key).toLowerCase()) &&
+      Math.max(1, Number(r.pack_count) || 1) === resolvedPackCount
+    )
   );
   setLocalUserPrices(next);
   priceSnapshotVersion.value++;
@@ -225,7 +288,9 @@ export async function removePersonalPrice({ item }) {
   const token = typeof localStorage !== 'undefined' ? localStorage.getItem('token') : null;
   if (isOnline.value && token) {
     try {
-      const url = apiUrl(`/api/users/me/prices?price_key_type=${encodeURIComponent(price_key_type)}&price_key=${encodeURIComponent(price_key)}`);
+      const url = apiUrl(
+        `/api/users/me/prices?price_key_type=${encodeURIComponent(price_key_type)}&price_key=${encodeURIComponent(price_key)}&pack_count=${resolvedPackCount}`
+      );
       const res = await fetch(url, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
@@ -238,9 +303,13 @@ export async function removePersonalPrice({ item }) {
   }
 
   const pending = getPendingPriceOps().filter(
-    op => !(op.price_key_type === price_key_type && keysToClear.has(op.price_key))
+    op => !(
+      op.price_key_type === price_key_type &&
+      keysToClear.has(op.price_key) &&
+      Math.max(1, Number(op.pack_count) || 1) === resolvedPackCount
+    )
   );
-  pending.push({ type: 'delete', price_key_type, price_key });
+  pending.push({ type: 'delete', price_key_type, price_key, pack_count: resolvedPackCount });
   setPendingPriceOps(pending);
 }
 

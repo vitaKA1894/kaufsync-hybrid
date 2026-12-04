@@ -5,6 +5,7 @@ import { apiUrl } from '../config/api';
 import StoreLogo from '../components/StoreLogo.vue';
 import CategoryIcon from '../components/CategoryIcon.vue';
 import UiIcon from '../components/UiIcon.vue';
+import CostBreakdownSheet from '../components/CostBreakdownSheet.vue';
 import {
   CATEGORIES,
   DEFAULT_CATEGORY_ORDER,
@@ -19,6 +20,7 @@ const router = useRouter();
 const token = route.params.token;
 
 const list = ref(null);
+const showCostBreakdown = ref(false);
 const isLoading = ref(true);
 const isRefreshing = ref(false);
 const errorMessage = ref('');
@@ -337,7 +339,9 @@ const formattedTime = computed(() => {
                 </template>
                 <template v-if="checkoutSummary.hasAnyPriced && checkoutSummary.totalEur > 0">
                   <span class="meta-dot">·</span>
-                  <span class="meta-cost">Geschätzt {{ checkoutSummary.pillLabel }}</span>
+                  <button type="button" class="meta-cost-btn" @click="showCostBreakdown = true">
+                    {{ checkoutSummary.pillLabel }}
+                  </button>
                 </template>
               </div>
             </div>
@@ -624,6 +628,14 @@ const formattedTime = computed(() => {
         </footer>
       </div>
     </main>
+
+    <CostBreakdownSheet
+      :is-open="showCostBreakdown"
+      :read-only="true"
+      :list-name="list?.name || ''"
+      :summary="checkoutSummary"
+      @close="showCostBreakdown = false"
+    />
   </div>
 </template>
 
@@ -814,9 +826,14 @@ const formattedTime = computed(() => {
   font-weight: 600;
 }
 
-.meta-cost {
-  color: #cbd5e1;
-  font-weight: 600;
+.meta-cost-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: #38bdf8;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .refresh-btn {

@@ -39,6 +39,8 @@ import { clearNativeWidgetOnLogout } from '../services/widgetBridgeService';
 import {
   isPriceEstimateEnabled,
   setPriceEstimateEnabled,
+  isDepositEstimateEnabled,
+  setDepositEstimateEnabled,
   clearLocalPrices
 } from '../services/priceService';
 import { currentDesignStyle, setDesignStyle } from '../utils/designStyle';
@@ -192,6 +194,7 @@ const user = ref({
   haptic_feedback_enabled: isHapticFeedbackEnabled(),
   show_restock_suggestions: isRestockSuggestionsEnabled(),
   show_price_estimate: isPriceEstimateEnabled(),
+  include_deposit_in_estimate: isDepositEstimateEnabled(),
   settings_push_async_events: true, // Master Switch
   settings_push_new_items: true,
   settings_push_completed_items: true,
@@ -327,6 +330,8 @@ const loadUserProfile = async () => {
     setRestockSuggestionsEnabled(user.value.show_restock_suggestions);
     user.value.show_price_estimate = data.show_price_estimate ?? isPriceEstimateEnabled();
     setPriceEstimateEnabled(user.value.show_price_estimate);
+    user.value.include_deposit_in_estimate = data.include_deposit_in_estimate ?? isDepositEstimateEnabled();
+    setDepositEstimateEnabled(user.value.include_deposit_in_estimate);
   } catch (error) {
     console.error(error);
   }
@@ -365,7 +370,8 @@ const updateProfile = async (silent = false) => {
         keep_screen_awake: user.value.keep_screen_awake,
         haptic_feedback_enabled: user.value.haptic_feedback_enabled,
         show_restock_suggestions: user.value.show_restock_suggestions,
-        show_price_estimate: user.value.show_price_estimate
+        show_price_estimate: user.value.show_price_estimate,
+        include_deposit_in_estimate: user.value.include_deposit_in_estimate
       })
     });
 
@@ -566,6 +572,11 @@ const handleToggleRestockSuggestions = async () => {
 
 const handleTogglePriceEstimate = async () => {
   setPriceEstimateEnabled(user.value.show_price_estimate);
+  await updateProfile(true);
+};
+
+const handleToggleDepositEstimate = async () => {
+  setDepositEstimateEnabled(user.value.include_deposit_in_estimate);
   await updateProfile(true);
 };
 
@@ -1092,6 +1103,24 @@ onMounted(async () => {
               </div>
               <label class="ks-switch">
                 <input type="checkbox" v-model="user.show_price_estimate" @change="handleTogglePriceEstimate" />
+                <span class="ks-switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="profile-row-divider"></div>
+
+            <div class="profile-toggle-row">
+              <div class="profile-row-leading">
+                <span class="profile-row-icon" style="color: #38bdf8;">
+                  <UiIcon name="ui-angebot" :size="18" color="#38bdf8" />
+                </span>
+                <div class="profile-row-text">
+                  <span class="profile-row-title">Pfand in Warenwert berücksichtigen</span>
+                  <span class="profile-row-sub">Geschätztes Flaschen- &amp; Kastenpfand im Listenkopf einrechnen und in der Übersicht separat ausweisen.</span>
+                </div>
+              </div>
+              <label class="ks-switch">
+                <input type="checkbox" v-model="user.include_deposit_in_estimate" @change="handleToggleDepositEstimate" />
                 <span class="ks-switch-slider"></span>
               </label>
             </div>

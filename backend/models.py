@@ -50,6 +50,7 @@ class User(Base):
     haptic_feedback_enabled = Column(Boolean, default=True)
     show_restock_suggestions = Column(Boolean, default=True)
     show_price_estimate = Column(Boolean, default=True)
+    include_deposit_in_estimate = Column(Boolean, default=True)
     created_at = Column(DateTime, default=utc_now)
 
 class PasswordResetToken(Base):
@@ -308,13 +309,14 @@ class TemplateItem(Base):
 class UserItemPrice(Base):
     __tablename__ = "user_item_prices"
     __table_args__ = (
-        UniqueConstraint('user_id', 'price_key_type', 'price_key', name='uq_user_item_price_key'),
+        UniqueConstraint('user_id', 'price_key_type', 'price_key', 'pack_count', name='uq_user_item_price_key'),
     )
 
     id = Column(String, primary_key=True, default=generate_uuid)
     user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
     price_key_type = Column(String, nullable=False)  # "barcode" | "article"
     price_key = Column(String, index=True, nullable=False)
+    pack_count = Column(Integer, default=1, nullable=False)
     unit_price_eur = Column(Float, nullable=False)
     is_bulk_variant = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime, default=utc_now)
@@ -326,12 +328,13 @@ class UserItemPrice(Base):
 class CrowdPriceAggregate(Base):
     __tablename__ = "crowd_price_aggregates"
     __table_args__ = (
-        UniqueConstraint('price_key_type', 'price_key', name='uq_crowd_price_type_key'),
+        UniqueConstraint('price_key_type', 'price_key', 'pack_count', name='uq_crowd_price_type_key'),
     )
 
     id = Column(String, primary_key=True, default=generate_uuid)
     price_key_type = Column(String, nullable=False)  # "barcode" | "article"
     price_key = Column(String, index=True, nullable=False)
+    pack_count = Column(Integer, default=1, nullable=False)
     median_price_eur = Column(Float, nullable=False)
     contributor_count = Column(Integer, default=0, nullable=False)
     source = Column(String, default="crowd", nullable=False)  # "crowd" | "external_open_prices"

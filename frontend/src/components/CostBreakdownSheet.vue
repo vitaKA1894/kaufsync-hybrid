@@ -17,10 +17,17 @@ const categoryColorMap = CATEGORY_COLORS;
 
 const props = defineProps({
   isOpen: Boolean,
+  readOnly: { type: Boolean, default: false },
   listName: { type: String, default: '' },
   summary: {
     type: Object,
     default: () => ({
+      goodsTotal: 0,
+      depositTotal: 0,
+      checkoutTotal: 0,
+      ratedCount: 0,
+      totalCount: 0,
+      depositEnabled: true,
       totalEur: 0,
       pricedCount: 0,
       unpricedCount: 0,
@@ -58,6 +65,30 @@ const combinedSheetStyle = computed(() => {
     s.maxHeight = viewportMaxHeight.value;
   }
   return s;
+});
+
+const showDepositBreakdown = computed(() => {
+  return Boolean(props.summary?.depositEnabled && (props.summary?.depositTotal || 0) > 0);
+});
+
+const displayGoodsTotal = computed(() => {
+  return typeof props.summary?.goodsTotal === 'number'
+    ? props.summary.goodsTotal
+    : (props.summary?.totalEur || 0);
+});
+
+const displayCheckoutTotal = computed(() => {
+  return typeof props.summary?.checkoutTotal === 'number'
+    ? props.summary.checkoutTotal
+    : (props.summary?.totalEur || 0);
+});
+
+const displayRatedCount = computed(() => {
+  return props.summary?.ratedCount ?? props.summary?.pricedCount ?? 0;
+});
+
+const displayTotalCount = computed(() => {
+  return props.summary?.totalCount ?? props.summary?.totalCountableCount ?? 0;
 });
 
 onMounted(() => {
@@ -102,7 +133,12 @@ const scrollEditedRowIntoView = (rowId) => {
   });
 };
 
+const isScaledSource = (priceSource) => {
+  return priceSource === 'scaled_user' || priceSource === 'scaled_global' || priceSource === 'scaled_reference';
+};
+
 const startInlineEdit = (row) => {
+  if (props.readOnly) return;
   triggerLightHaptic();
   if (editingRowId.value === row.id) {
     editingRowId.value = null;
@@ -110,34 +146,37 @@ const startInlineEdit = (row) => {
     return;
   }
   editingRowId.value = row.id;
-  editPriceInput.value = row.source === 'user' && row.unitPriceEur
-    ? row.unitPriceEur.toFixed(2).replace('.', ',')
+  const currentPackPrice = row.resolvedPackPrice ?? row.unitPriceEur;
+  editPriceInput.value = currentPackPrice && currentPackPrice > 0
+    ? Number(currentPackPrice).toFixed(2).replace('.', ',')
     : '';
   editPriceError.value = '';
   scrollEditedRowIntoView(row.id);
 };
 
 const saveInlinePrice = async (row) => {
+  if (props.readOnly) return;
   const parsed = parseGermanPriceInput(editPriceInput.value);
-  if (parsed.isEmpty) {
-    await removePersonalPrice({ item: row.item });
-    triggerConfirmationHaptic();
-    editingRowId.value = null;
-    editPriceError.value = '';
+  if (parsed.isEmpty || !parsed.valid) {
+    editPriceError.value = 'Bitte gültigen Preis ohne Pfand (0,01 – 9999 €) eingeben.';
     return;
   }
-  if (!parsed.valid) {
-    editPriceError.value = 'Bitte gültigen Preis (0,01 – 9999 €) eingeben.';
-    return;
-  }
-  await savePersonalPrice({ item: row.item, unitPriceEur: parsed.value });
+  await savePersonalPrice({
+    item: row.item,
+    unitPriceEur: parsed.value,
+    packCount: row.packCount || 1
+  });
   triggerConfirmationHaptic();
   editingRowId.value = null;
   editPriceError.value = '';
 };
 
 const resetInlinePrice = async (row) => {
-  await removePersonalPrice({ item: row.item });
+  if (props.readOnly) return;
+  await removePersonalPrice({
+    item: row.item,
+    packCount: row.packCount || 1
+  });
   triggerLightHaptic();
   editingRowId.value = null;
   editPriceError.value = '';
@@ -158,14 +197,36 @@ const resetInlinePrice = async (row) => {
           <div class="cb-header">
             <div class="cb-header-text">
               <div class="cb-kicker">{{ listName || 'Einkaufsliste' }}</div>
-              <h3 class="cb-total-title">
-                Geschätzter Warenwert:
-                <span class="cb-total-val">
-                  {{ summary.hasAnyPriced ? `~${formatEurExact(summary.totalEur)}` : '~ – €' }}
-                </span>
-              </h3>
+
+              <template v-if="showDepositBreakdown">
+                <h3 class="cb-total-title">
+                  Kasse gesamt:
+                  <span class="cb-total-val">
+                    {{ summary.hasAnyPriced ? `~${formatEurExact(displayCheckoutTotal)}` : '~ – €' }}
+                  </span>
+                </h3>
+                <div class="cb-split-summary">
+                  <div class="cb-split-chip">
+                    <span class="cb-split-label">Warenwert</span>
+                    <span class="cb-split-value">~{{ formatEurExact(displayGoodsTotal) }}</span>
+                  </div>
+                  <div class="cb-split-chip cb-split-chip--deposit">
+                    <span class="cb-split-label">Pfand</span>
+                    <span class="cb-split-value">~{{ formatEurExact(summary.depositTotal) }}</span>
+                  </div>
+                </div>
+              </template>
+              <template v-else>
+                <h3 class="cb-total-title">
+                  Warenwert:
+                  <span class="cb-total-val">
+                    {{ summary.hasAnyPriced ? `~${formatEurExact(displayGoodsTotal)}` : '~ – €' }}
+                  </span>
+                </h3>
+              </template>
+
               <p class="cb-meta-line">
-                {{ summary.pricedCount }} von {{ summary.totalCountableCount }} Artikeln bewertet<template v-if="summary.unpricedCount > 0"> · {{ summary.unpricedCount }} ohne Preis</template> · Richtwerte
+                {{ displayRatedCount }} von {{ displayTotalCount }} Artikeln bewertet<template v-if="summary.unpricedCount > 0"> · {{ summary.unpricedCount }} ohne Preis</template>
               </p>
               <p v-if="summary.excludedUnavailableCount > 0" class="cb-excluded-note">
                 {{ summary.excludedUnavailableCount }} ausverkaufte{{ summary.excludedUnavailableCount === 1 ? 'r Artikel' : ' Artikel' }} nicht eingerechnet
@@ -181,7 +242,7 @@ const resetInlinePrice = async (row) => {
 
         <div class="cb-rows-scroll" @touchstart.stop>
           <div v-for="row in summary.rows" :key="row.id" :id="`cb-row-${row.id}`" class="cb-row-wrap">
-            <div class="cb-row" @click="startInlineEdit(row)">
+            <div class="cb-row" :class="{ 'is-readonly': readOnly }" @click="startInlineEdit(row)">
               <div class="cb-row-icon" :style="{ color: getCatColor(row.category) }">
                 <CategoryIcon :name="row.name" :category="row.category" size="28" />
               </div>
@@ -189,54 +250,77 @@ const resetInlinePrice = async (row) => {
               <div class="cb-row-main">
                 <div class="cb-row-name-line">
                   <span class="cb-row-name" :class="{ 'is-checked': row.isChecked }">{{ row.name }}</span>
-                  <span v-if="row.isChecked" class="cb-checked-pill" title="Bereits im Wagen">✓</span>
+                  <span v-if="row.packCount > 1 && row.packLabel" class="cb-pack-pill">{{ row.packLabel }}</span>
+                  <span v-if="row.isChecked" class="cb-checked-pill" title="Bereits im Wagen">
+                    <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="3">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                    </svg>
+                  </span>
                 </div>
+
                 <div class="cb-row-sub-line">
-                  <span v-if="row.unitPriceEur !== null" class="cb-calc-text">
-                    {{ row.quantity }} × {{ formatEurExact(row.unitPriceEur) }}
+                  <span v-if="row.resolvedPackPrice !== null" class="cb-calc-text">
+                    <template v-if="isScaledSource(row.priceSource) && row.packCount > 1">
+                      {{ row.quantity }} × {{ row.packCount }} × {{ formatEurExact(row.unitPrice) }}
+                    </template>
+                    <template v-else>
+                      {{ row.quantity }} × {{ formatEurExact(row.resolvedPackPrice) }}
+                    </template>
                   </span>
                   <span class="cb-source-badge" :class="'cb-src--' + row.source">
                     {{ row.sourceLabel }}
                   </span>
                 </div>
+
+                <div v-if="summary.depositEnabled && row.depositTotal > 0" class="cb-deposit-line">
+                  <span class="cb-deposit-pill">
+                    + {{ formatEurExact(row.depositTotal) }} Pfand
+                    <template v-if="row.depositBreakdown"> · {{ row.depositBreakdown }}</template>
+                  </span>
+                </div>
               </div>
 
               <div class="cb-row-right">
-                <span v-if="row.lineTotalEur !== null" class="cb-line-total">
-                  {{ formatEurExact(row.lineTotalEur) }}
+                <span v-if="row.goodsTotal !== null" class="cb-line-total">
+                  {{ formatEurExact(row.goodsTotal) }}
                 </span>
                 <span v-else class="cb-line-unpriced">Ohne Preis</span>
               </div>
             </div>
 
-            <!-- Inline Quick Price Editor -->
-            <div v-if="editingRowId === row.id" class="cb-inline-edit" @click.stop>
-              <div class="cb-inline-input-wrap">
-                <input
-                  v-model="editPriceInput"
-                  type="text"
-                  inputmode="decimal"
-                  class="cb-inline-input"
-                  :placeholder="row.unitPriceEur ? row.unitPriceEur.toFixed(2).replace('.', ',') : 'z. B. 1,99'"
-                  aria-label="Preis pro Einheit in Euro"
-                  @focus="scrollEditedRowIntoView(row.id)"
-                  @keydown.enter.prevent="saveInlinePrice(row)"
-                />
-                <span class="cb-euro-suffix">€</span>
+            <!-- Inline Direct Price Editor (Goods price strictly excluding deposit) -->
+            <div v-if="!readOnly && editingRowId === row.id" class="cb-inline-edit" @click.stop>
+              <div class="cb-inline-hint">
+                Preis ohne Pfand · {{ row.packCount > 1 && row.packLabel ? row.packLabel : 'Einzelpreis' }}
               </div>
-              <button type="button" class="cb-save-btn" @click="saveInlinePrice(row)">Übernehmen</button>
-              <button
-                v-if="row.source === 'user'"
-                type="button"
-                class="cb-reset-btn"
-                @click="resetInlinePrice(row)"
-                aria-label="Eigenen Preis zurücksetzen"
-                title="Eigenen Preis entfernen"
-              >
-                Zurücksetzen
-              </button>
+              <div class="cb-inline-controls">
+                <div class="cb-inline-input-wrap">
+                  <input
+                    v-model="editPriceInput"
+                    type="text"
+                    inputmode="decimal"
+                    class="cb-inline-input"
+                    :placeholder="row.resolvedPackPrice ? row.resolvedPackPrice.toFixed(2).replace('.', ',') : 'z. B. 1,99'"
+                    aria-label="Preis ohne Pfand in Euro"
+                    @focus="scrollEditedRowIntoView(row.id)"
+                    @keydown.enter.prevent="saveInlinePrice(row)"
+                  />
+                  <span class="cb-euro-suffix">€</span>
+                </div>
+                <button type="button" class="cb-save-btn" @click="saveInlinePrice(row)">Speichern</button>
+                <button
+                  v-if="row.priceSource === 'user'"
+                  type="button"
+                  class="cb-reset-btn"
+                  @click="resetInlinePrice(row)"
+                  aria-label="Eigenen Preis zurücksetzen"
+                  title="Eigenen Preis entfernen"
+                >
+                  Zurücksetzen
+                </button>
+              </div>
             </div>
-            <div v-if="editingRowId === row.id && editPriceError" class="cb-inline-error">
+            <div v-if="!readOnly && editingRowId === row.id && editPriceError" class="cb-inline-error">
               {{ editPriceError }}
             </div>
           </div>
@@ -250,7 +334,7 @@ const resetInlinePrice = async (row) => {
 .cb-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(7, 11, 20, 0.56);
+  background: rgba(7, 11, 20, 0.72);
   z-index: 125;
   display: flex;
   align-items: flex-end;
@@ -261,7 +345,7 @@ const resetInlinePrice = async (row) => {
   width: 100%;
   max-width: 540px;
   max-height: 88vh;
-  background: rgba(15, 23, 42, 0.96);
+  background: #0f172a;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 24px 24px 0 0;
   padding: 12px 18px max(20px, env(safe-area-inset-bottom));
@@ -290,7 +374,7 @@ const resetInlinePrice = async (row) => {
   min-height: 44px;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(30, 41, 59, 0.85);
+  background: #1e293b;
   color: #e2e8f0;
   display: inline-flex;
   align-items: center;
@@ -301,7 +385,7 @@ const resetInlinePrice = async (row) => {
 }
 
 .cb-close-btn:hover {
-  background: rgba(51, 65, 85, 0.95);
+  background: #334155;
   color: #ffffff;
 }
 
@@ -315,7 +399,7 @@ const resetInlinePrice = async (row) => {
 
 .cb-total-title {
   margin: 3px 0 0;
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 800;
   color: #f8fafc;
 }
@@ -324,8 +408,45 @@ const resetInlinePrice = async (row) => {
   color: #38bdf8;
 }
 
+.cb-split-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.cb-split-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: #131b2e;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.cb-split-chip--deposit {
+  border-color: rgba(251, 191, 36, 0.28);
+}
+
+.cb-split-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+}
+
+.cb-split-value {
+  font-size: 12px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.cb-split-chip--deposit .cb-split-value {
+  color: #fbbf24;
+}
+
 .cb-meta-line {
-  margin: 4px 0 0;
+  margin: 6px 0 0;
   font-size: 12px;
   font-weight: 600;
   color: #cbd5e1;
@@ -351,8 +472,8 @@ const resetInlinePrice = async (row) => {
 .cb-row-wrap {
   flex-shrink: 0;
   border-radius: 14px;
-  background: rgba(30, 41, 59, 0.82);
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: #131b2e;
+  border: 1px solid rgba(148, 163, 184, 0.2);
 }
 
 .cb-row {
@@ -362,6 +483,10 @@ const resetInlinePrice = async (row) => {
   padding: 11px 12px;
   min-height: 54px;
   cursor: pointer;
+}
+
+.cb-row.is-readonly {
+  cursor: default;
 }
 
 .cb-row-icon {
@@ -379,6 +504,7 @@ const resetInlinePrice = async (row) => {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-wrap: wrap;
 }
 
 .cb-row-name {
@@ -394,10 +520,22 @@ const resetInlinePrice = async (row) => {
   color: #94a3b8;
 }
 
-.cb-checked-pill {
+.cb-pack-pill {
   font-size: 10px;
-  font-weight: 800;
-  padding: 1px 5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  background: rgba(56, 189, 248, 0.14);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.25);
+}
+
+.cb-checked-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
   border-radius: 9999px;
   background: rgba(16, 185, 129, 0.2);
   color: #34d399;
@@ -407,7 +545,7 @@ const resetInlinePrice = async (row) => {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-top: 2px;
+  margin-top: 3px;
   flex-wrap: wrap;
 }
 
@@ -442,6 +580,21 @@ const resetInlinePrice = async (row) => {
   display: none;
 }
 
+.cb-deposit-line {
+  margin-top: 4px;
+}
+
+.cb-deposit-pill {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.22);
+  padding: 1px 7px;
+  border-radius: 9999px;
+}
+
 .cb-row-right {
   flex-shrink: 0;
   text-align: right;
@@ -461,13 +614,25 @@ const resetInlinePrice = async (row) => {
 
 .cb-inline-edit {
   display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  background: #0a0f1a;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 0 0 14px 14px;
+}
+
+.cb-inline-hint {
+  font-size: 11px;
+  font-weight: 700;
+  color: #7dd3fc;
+}
+
+.cb-inline-controls {
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 10px 12px 12px;
-  background: rgba(15, 23, 42, 0.72);
-  border-top: 1px solid rgba(148, 163, 184, 0.16);
-  border-radius: 0 0 14px 14px;
 }
 
 .cb-inline-input-wrap {
@@ -483,7 +648,7 @@ const resetInlinePrice = async (row) => {
   min-height: 44px;
   padding: 8px 28px 8px 12px;
   border-radius: 10px;
-  background: rgba(30, 41, 59, 0.95);
+  background: #1e293b;
   border: 1px solid rgba(56, 189, 248, 0.5);
   color: #f8fafc;
   font-size: 15px;
@@ -492,7 +657,7 @@ const resetInlinePrice = async (row) => {
 }
 
 .cb-inline-input::placeholder {
-  color: #cbd5e1;
+  color: #94a3b8;
 }
 
 .cb-euro-suffix {
@@ -529,12 +694,8 @@ const resetInlinePrice = async (row) => {
 }
 
 .cb-inline-error {
-  padding: 0 12px 8px;
+  padding: 0 12px 10px;
   font-size: 11px;
   color: #fda4af;
-}
-
-.full-width {
-  width: 100%;
 }
 </style>

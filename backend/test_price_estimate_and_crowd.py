@@ -92,9 +92,49 @@ def test_user_prices_crowd_quorum_outliers_bulk_window_and_gdpr_delete():
         assert del_user.status_code == 200
         assert db.query(models.UserItemPrice).filter(models.UserItemPrice.user_id == u1_id).count() == 0
 
-        # 5. Settings opt-out toggle works
-        upd = client.put("/api/users/me", json={"display_name": "U2", "show_price_estimate": False}, headers=h2)
+        # 5. Settings opt-out toggle works (show_price_estimate & include_deposit_in_estimate)
+        assert me.json()["include_deposit_in_estimate"] is True
+        upd = client.put("/api/users/me", json={
+            "display_name": "U2",
+            "show_price_estimate": False,
+            "include_deposit_in_estimate": False
+        }, headers=h2)
         assert upd.status_code == 200
         assert upd.json()["show_price_estimate"] is False
+        assert upd.json()["include_deposit_in_estimate"] is False
+
+        # 6. Multipack slot isolation & community median bucketing (pack_count=1 vs pack_count=20)
+        bier_key = "97212e47-7cd1-4752-9a08-755021641434"  # Bier ref=1.19
+        assert price_service.is_plausible_crowd_price(17.99, 1.19, pack_count=20) is True
+        assert price_service.is_plausible_crowd_price(17.99, 1.19, pack_count=1) is False
+
+        client.put("/api/users/me/prices", json={
+            "price_key_type": "article",
+            "price_key": bier_key,
+            "pack_count": 20,
+            "unit_price_eur": 17.99
+        }, headers=h2)
+        client.put("/api/users/me/prices", json={
+            "price_key_type": "article",
+            "price_key": bier_key,
+            "pack_count": 1,
+            "unit_price_eur": 1.15
+        }, headers=h2)
+        snap_multi = client.get("/api/prices/snapshot", headers=h2).json()
+        bier_20 = [p for p in snap_multi["user_prices"] if p["price_key"] == bier_key and p["pack_count"] == 20]
+        bier_1 = [p for p in snap_multi["user_prices"] if p["price_key"] == bier_key and p["pack_count"] == 1]
+        assert len(bier_20) == 1 and bier_20[0]["unit_price_eur"] == 17.99
+        assert len(bier_1) == 1 and bier_1[0]["unit_price_eur"] == 1.15
+
+        crowd_20 = [c for c in snap_multi["crowd_prices"] if c["price_key"] == bier_key and c["pack_count"] == 20]
+        crowd_1 = [c for c in snap_multi["crowd_prices"] if c["price_key"] == bier_key and c["pack_count"] == 1]
+        assert len(crowd_20) == 1 and crowd_20[0]["median_price_eur"] == 17.99
+        assert len(crowd_1) == 1 and crowd_1[0]["median_price_eur"] == 1.15
+
+        # Deleting pack_count=20 leaves pack_count=1 intact
+        client.delete(f"/api/users/me/prices?price_key_type=article&price_key={bier_key}&pack_count=20", headers=h2)
+        snap_after_del = client.get("/api/prices/snapshot", headers=h2).json()
+        assert not any(p["price_key"] == bier_key and p["pack_count"] == 20 for p in snap_after_del["user_prices"])
+        assert any(p["price_key"] == bier_key and p["pack_count"] == 1 for p in snap_after_del["user_prices"])
     finally:
         db.close()

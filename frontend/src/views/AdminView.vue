@@ -904,7 +904,7 @@ onMounted(() => {
             <div v-else class="admin-row-list">
               <div
                 v-for="(row, idx) in pricesData.active_medians"
-                :key="`${row.price_key_type}-${row.price_key}`"
+                :key="`${row.price_key_type}-${row.price_key}-${row.pack_count || 1}`"
                 class="admin-data-row"
                 :class="{ 'has-border-top': idx > 0 }"
               >

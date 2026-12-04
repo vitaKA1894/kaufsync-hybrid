@@ -8,6 +8,7 @@ test-results/
 # Backend (Python/FastAPI)
 __pycache__/
 venv/
+.venv/
 env/
 *.pyc
 *.db

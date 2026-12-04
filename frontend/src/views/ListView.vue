@@ -96,6 +96,7 @@ import {
   syncPriceSnapshot,
   isPriceEstimateEnabled,
   setPriceEstimateEnabled,
+  setDepositEstimateEnabled,
   getPriceContext,
   priceSnapshotVersion
 } from '../services/priceService';
@@ -1765,6 +1766,9 @@ const loadCurrentUser = async () => {
       if (currentUser.value?.show_price_estimate !== undefined) {
         setPriceEstimateEnabled(currentUser.value.show_price_estimate);
       }
+      if (currentUser.value?.include_deposit_in_estimate !== undefined) {
+        setDepositEstimateEnabled(currentUser.value.include_deposit_in_estimate);
+      }
       if (currentUser.value?.keep_screen_awake !== undefined) {
         localStorage.setItem('ks_keep_screen_awake', String(currentUser.value.keep_screen_awake));
         if (currentUser.value.keep_screen_awake && isKeepAwakeSupported.value && !isScreenWakeLockActive()) {
@@ -2432,7 +2436,7 @@ onUnmounted(() => {
           aria-label="Geschätzten Warenwert und Aufschlüsselung öffnen"
         >
           <UiIcon name="ui-kassenbon" :size="15" color="#94a3b8" />
-          <span>Geschätzt {{ checkoutSummary.pillLabel }}</span>
+          <span>{{ checkoutSummary.pillLabel }}</span>
         </button>
       </div>
       <template v-if="groupedActiveItems.length > 0">

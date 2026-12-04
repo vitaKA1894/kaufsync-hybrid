@@ -46,6 +46,7 @@ def ensure_columns():
                 ("haptic_feedback_enabled", "BOOLEAN DEFAULT 1"),
                 ("show_restock_suggestions", "BOOLEAN DEFAULT 1"),
                 ("show_price_estimate", "BOOLEAN DEFAULT 1"),
+                ("include_deposit_in_estimate", "BOOLEAN DEFAULT 1"),
             ]
             for col_name, col_type in cols_to_add:
                 if col_name not in existing_cols:
@@ -71,6 +72,55 @@ def ensure_columns():
             for col_name, col_type in list_cols_to_add:
                 if col_name not in existing_list_cols:
                     conn.exec_driver_sql(f"ALTER TABLE lists ADD COLUMN {col_name} {col_type}")
+
+            # Multipack slot migration for user_item_prices & crowd_price_aggregates
+            existing_uip_cols = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(user_item_prices)").fetchall()]
+            if existing_uip_cols and "pack_count" not in existing_uip_cols:
+                conn.exec_driver_sql("""
+                    CREATE TABLE user_item_prices_new (
+                        id VARCHAR PRIMARY KEY,
+                        user_id VARCHAR NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                        price_key_type VARCHAR NOT NULL,
+                        price_key VARCHAR NOT NULL,
+                        pack_count INTEGER NOT NULL DEFAULT 1,
+                        unit_price_eur FLOAT NOT NULL,
+                        is_bulk_variant BOOLEAN NOT NULL DEFAULT 0,
+                        created_at DATETIME,
+                        updated_at DATETIME,
+                        CONSTRAINT uq_user_item_price_key UNIQUE (user_id, price_key_type, price_key, pack_count)
+                    )
+                """)
+                conn.exec_driver_sql("""
+                    INSERT INTO user_item_prices_new (id, user_id, price_key_type, price_key, pack_count, unit_price_eur, is_bulk_variant, created_at, updated_at)
+                    SELECT id, user_id, price_key_type, price_key, 1, unit_price_eur, is_bulk_variant, created_at, updated_at FROM user_item_prices
+                """)
+                conn.exec_driver_sql("DROP TABLE user_item_prices")
+                conn.exec_driver_sql("ALTER TABLE user_item_prices_new RENAME TO user_item_prices")
+                conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_user_item_prices_user_id ON user_item_prices (user_id)")
+                conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_user_item_prices_price_key ON user_item_prices (price_key)")
+
+            existing_cpa_cols = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(crowd_price_aggregates)").fetchall()]
+            if existing_cpa_cols and "pack_count" not in existing_cpa_cols:
+                conn.exec_driver_sql("""
+                    CREATE TABLE crowd_price_aggregates_new (
+                        id VARCHAR PRIMARY KEY,
+                        price_key_type VARCHAR NOT NULL,
+                        price_key VARCHAR NOT NULL,
+                        pack_count INTEGER NOT NULL DEFAULT 1,
+                        median_price_eur FLOAT NOT NULL,
+                        contributor_count INTEGER NOT NULL DEFAULT 0,
+                        source VARCHAR NOT NULL DEFAULT 'crowd',
+                        computed_at DATETIME,
+                        CONSTRAINT uq_crowd_price_type_key UNIQUE (price_key_type, price_key, pack_count)
+                    )
+                """)
+                conn.exec_driver_sql("""
+                    INSERT INTO crowd_price_aggregates_new (id, price_key_type, price_key, pack_count, median_price_eur, contributor_count, source, computed_at)
+                    SELECT id, price_key_type, price_key, 1, median_price_eur, contributor_count, source, computed_at FROM crowd_price_aggregates
+                """)
+                conn.exec_driver_sql("DROP TABLE crowd_price_aggregates")
+                conn.exec_driver_sql("ALTER TABLE crowd_price_aggregates_new RENAME TO crowd_price_aggregates")
+                conn.exec_driver_sql("CREATE INDEX IF NOT EXISTS ix_crowd_price_aggregates_price_key ON crowd_price_aggregates (price_key)")
             
             # Altlasten: Einkaufsstart-Einträge aus activity_logs entfernen (gehören nicht in Artikel-Historie)
             try:
@@ -917,10 +967,12 @@ def _build_admin_prices_overview(db: Session, purge_expired: bool = True) -> dic
         pk_type = agg.price_key_type
         pk = (agg.price_key or "").strip()
         pk_lower = pk.lower()
+        p_count = int(getattr(agg, "pack_count", 1) or 1)
 
         if pk_type == "article":
             tax = tax_by_id.get(pk_lower) or tax_by_name.get(pk_lower)
-            display_name = tax.get("name") if tax else pk.title()
+            base_display = tax.get("name") if tax else pk.title()
+            display_name = f"{base_display} · {p_count}er" if p_count > 1 else base_display
             if agg.source == "crowd":
                 active_article_keys.add(pk_lower)
                 if tax and tax.get("id"):
@@ -929,13 +981,15 @@ def _build_admin_prices_overview(db: Session, purge_expired: bool = True) -> dic
                     active_article_keys.add(str(tax["name"]).strip().lower())
                 global_median_article_count += 1
         else:
-            display_name = barcode_names.get(pk) or f"EAN {pk}"
+            base_display = barcode_names.get(pk) or f"EAN {pk}"
+            display_name = f"{base_display} · {p_count}er" if p_count > 1 else base_display
             if agg.source == "crowd":
                 global_median_article_count += 1
 
         active_medians.append({
             "price_key_type": pk_type,
             "price_key": pk,
+            "pack_count": p_count,
             "display_name": display_name,
             "median_price_eur": round(float(agg.median_price_eur), 2),
             "contributor_count": int(agg.contributor_count or 0),
@@ -1094,7 +1148,7 @@ def update_user_profile(
         'settings_push_members', 'settings_push_quiet_hours', 'settings_push_quiet_start',
         'settings_push_quiet_end', 'settings_sound_enabled', 'settings_vibration_enabled',
         'settings_push_admin_pending_users', 'keep_screen_awake', 'haptic_feedback_enabled',
-        'show_restock_suggestions', 'show_price_estimate'
+        'show_restock_suggestions', 'show_price_estimate', 'include_deposit_in_estimate'
     ]
     for f in fields:
         val = getattr(user_update, f, None)
@@ -3894,6 +3948,13 @@ def _normalize_price_key(price_key_type: str, raw_key: str) -> tuple[str, str]:
     return p_type, clean_key
 
 
+def _normalize_pack_count(raw_pack_count: int) -> int:
+    val = int(raw_pack_count if raw_pack_count is not None else 1)
+    if val < 1 or val > 48:
+        raise HTTPException(status_code=400, detail="Packungsgröße muss zwischen 1 und 48 liegen.")
+    return val
+
+
 @app.get("/api/prices/snapshot", response_model=schemas.PriceSnapshotResponse)
 def get_price_snapshot(
     db: Session = Depends(get_db),
@@ -3911,6 +3972,7 @@ def upsert_my_price(
     if req.unit_price_eur is None or req.unit_price_eur <= 0 or req.unit_price_eur > 9999:
         raise HTTPException(status_code=400, detail="Bitte einen gültigen Preis zwischen 0,01 € und 9999 € angeben.")
     p_type, p_key = _normalize_price_key(req.price_key_type, req.price_key)
+    p_count = _normalize_pack_count(req.pack_count)
     rounded_price = round(float(req.unit_price_eur), 2)
     now = datetime.now(timezone.utc)
 
@@ -3918,6 +3980,7 @@ def upsert_my_price(
         models.UserItemPrice.user_id == current_user.id,
         models.UserItemPrice.price_key_type == p_type,
         models.UserItemPrice.price_key == p_key,
+        models.UserItemPrice.pack_count == p_count,
     ).first()
     if existing:
         existing.unit_price_eur = rounded_price
@@ -3929,13 +3992,14 @@ def upsert_my_price(
             user_id=current_user.id,
             price_key_type=p_type,
             price_key=p_key,
+            pack_count=p_count,
             unit_price_eur=rounded_price,
             is_bulk_variant=bool(req.is_bulk_variant),
             created_at=now,
             updated_at=now,
         ))
     db.flush()
-    price_service.recompute_crowd_aggregate(db, p_type, p_key, now=now)
+    price_service.recompute_crowd_aggregate(db, p_type, p_key, pack_count=p_count, now=now)
     db.commit()
     return _build_price_snapshot_for_user(db, current_user.id)
 
@@ -3944,17 +4008,20 @@ def upsert_my_price(
 def delete_my_price(
     price_key_type: str = Query(...),
     price_key: str = Query(...),
+    pack_count: int = Query(1, ge=1, le=48),
     db: Session = Depends(get_db),
     current_user: models.User = Depends(auth.get_current_user)
 ):
     p_type, p_key = _normalize_price_key(price_key_type, price_key)
+    p_count = _normalize_pack_count(pack_count)
     db.query(models.UserItemPrice).filter(
         models.UserItemPrice.user_id == current_user.id,
         models.UserItemPrice.price_key_type == p_type,
         models.UserItemPrice.price_key == p_key,
+        models.UserItemPrice.pack_count == p_count,
     ).delete(synchronize_session=False)
     db.flush()
-    price_service.recompute_crowd_aggregate(db, p_type, p_key)
+    price_service.recompute_crowd_aggregate(db, p_type, p_key, pack_count=p_count)
     db.commit()
     return _build_price_snapshot_for_user(db, current_user.id)
 
@@ -3970,22 +4037,26 @@ def sync_my_prices(
 
     for d in req.deletes:
         p_type, p_key = _normalize_price_key(d.price_key_type, d.price_key)
+        p_count = _normalize_pack_count(d.pack_count)
         db.query(models.UserItemPrice).filter(
             models.UserItemPrice.user_id == current_user.id,
             models.UserItemPrice.price_key_type == p_type,
             models.UserItemPrice.price_key == p_key,
+            models.UserItemPrice.pack_count == p_count,
         ).delete(synchronize_session=False)
-        touched_keys.add((p_type, p_key))
+        touched_keys.add((p_type, p_key, p_count))
 
     for u in req.upserts:
         if u.unit_price_eur is None or u.unit_price_eur <= 0 or u.unit_price_eur > 9999:
             continue
         p_type, p_key = _normalize_price_key(u.price_key_type, u.price_key)
+        p_count = _normalize_pack_count(u.pack_count)
         rounded_price = round(float(u.unit_price_eur), 2)
         existing = db.query(models.UserItemPrice).filter(
             models.UserItemPrice.user_id == current_user.id,
             models.UserItemPrice.price_key_type == p_type,
             models.UserItemPrice.price_key == p_key,
+            models.UserItemPrice.pack_count == p_count,
         ).first()
         if existing:
             existing.unit_price_eur = rounded_price
@@ -3997,16 +4068,17 @@ def sync_my_prices(
                 user_id=current_user.id,
                 price_key_type=p_type,
                 price_key=p_key,
+                pack_count=p_count,
                 unit_price_eur=rounded_price,
                 is_bulk_variant=bool(u.is_bulk_variant),
                 created_at=now,
                 updated_at=now,
             ))
-        touched_keys.add((p_type, p_key))
+        touched_keys.add((p_type, p_key, p_count))
 
     db.flush()
-    for pk_type, pk_val in touched_keys:
-        price_service.recompute_crowd_aggregate(db, pk_type, pk_val, now=now)
+    for pk_type, pk_val, p_count in touched_keys:
+        price_service.recompute_crowd_aggregate(db, pk_type, pk_val, pack_count=p_count, now=now)
     db.commit()
     return _build_price_snapshot_for_user(db, current_user.id)
 

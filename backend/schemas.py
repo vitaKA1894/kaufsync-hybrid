@@ -1,4 +1,4 @@
-from pydantic import BaseModel, PlainSerializer
+from pydantic import BaseModel, Field, PlainSerializer
 from typing import Optional, List, Annotated
 from datetime import datetime, timezone
 
@@ -35,6 +35,7 @@ class UserUpdate(BaseModel):
     haptic_feedback_enabled: Optional[bool] = None
     show_restock_suggestions: Optional[bool] = None
     show_price_estimate: Optional[bool] = None
+    include_deposit_in_estimate: Optional[bool] = None
 
 # NEU: Für die Passwort-Änderung
 class PasswordUpdate(BaseModel):
@@ -67,6 +68,7 @@ class UserResponse(BaseModel):
     haptic_feedback_enabled: Optional[bool] = True
     show_restock_suggestions: Optional[bool] = True
     show_price_estimate: Optional[bool] = True
+    include_deposit_in_estimate: Optional[bool] = True
 
     class Config:
         from_attributes = True
@@ -468,12 +470,14 @@ class ShoppingTemplateResponse(BaseModel):
 class UserItemPriceUpsert(BaseModel):
     price_key_type: str  # "barcode" | "article"
     price_key: str
+    pack_count: int = Field(default=1, ge=1, le=48)
     unit_price_eur: float
     is_bulk_variant: bool = False
 
 class UserItemPriceDeleteKey(BaseModel):
     price_key_type: str
     price_key: str
+    pack_count: int = Field(default=1, ge=1, le=48)
 
 class UserItemPriceSyncRequest(BaseModel):
     upserts: List[UserItemPriceUpsert] = []
@@ -483,6 +487,7 @@ class UserItemPriceResponse(BaseModel):
     id: str
     price_key_type: str
     price_key: str
+    pack_count: int = 1
     unit_price_eur: float
     is_bulk_variant: bool
     updated_at: datetime
@@ -493,6 +498,7 @@ class UserItemPriceResponse(BaseModel):
 class CrowdPriceAggregateResponse(BaseModel):
     price_key_type: str
     price_key: str
+    pack_count: int = 1
     median_price_eur: float
     contributor_count: int
     source: str

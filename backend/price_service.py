@@ -65,11 +65,14 @@ def get_taxonomy_reference_price(price_key: str) -> Optional[float]:
     return idx.get(str(price_key).strip().lower())
 
 
-def is_plausible_crowd_price(unit_price: float, ref_price: Optional[float] = None) -> bool:
-    if unit_price is None or unit_price < MIN_PLAUSIBLE_EUR or unit_price > MAX_PLAUSIBLE_EUR:
+def is_plausible_crowd_price(unit_price: float, ref_price: Optional[float] = None, pack_count: int = 1) -> bool:
+    p_count = max(1, int(pack_count or 1))
+    max_cap = 9999.0 if p_count > 1 else MAX_PLAUSIBLE_EUR
+    if unit_price is None or unit_price < MIN_PLAUSIBLE_EUR or unit_price > max_cap:
         return False
     if ref_price is not None and ref_price > 0:
-        if unit_price < (0.25 * ref_price) or unit_price > (4.0 * ref_price):
+        expected_ref = ref_price * p_count
+        if unit_price < (0.25 * expected_ref) or unit_price > (4.0 * expected_ref):
             return False
     return True
 
@@ -108,23 +111,29 @@ def recompute_crowd_aggregate(
     db: Session,
     price_key_type: str,
     price_key: str,
+    pack_count: int = 1,
     now: Optional[datetime] = None,
 ) -> Optional[models.CrowdPriceAggregate]:
     """
-    Recomputes the anonymized global median price for (price_key_type, price_key)
-    using only non-bulk prices updated within the last 120 days, within plausibility
-    bounds, active once >= MIN_CROWD_QUORUM (1) distinct users have contributed.
+    Recomputes the anonymized global median price for (price_key_type, price_key, pack_count)
+    using prices updated within the last 120 days, within plausibility bounds,
+    active once >= MIN_CROWD_QUORUM (1) distinct users have contributed.
+    For pack_count == 1, legacy is_bulk_variant == True flags remain excluded.
     """
     now = now or datetime.now(timezone.utc)
     cutoff_naive = _normalize_dt_naive(now) - timedelta(days=WINDOW_DAYS)
+    p_count = max(1, min(48, int(pack_count or 1)))
 
     ref_price = get_taxonomy_reference_price(price_key) if price_key_type == "article" else None
 
-    rows = db.query(models.UserItemPrice).filter(
+    query = db.query(models.UserItemPrice).filter(
         models.UserItemPrice.price_key_type == price_key_type,
         models.UserItemPrice.price_key == price_key,
-        models.UserItemPrice.is_bulk_variant == False,
-    ).all()
+        models.UserItemPrice.pack_count == p_count,
+    )
+    if p_count == 1:
+        query = query.filter(models.UserItemPrice.is_bulk_variant == False)
+    rows = query.all()
 
     per_user_latest: Dict[str, tuple[datetime, float]] = {}
     for row in rows:
@@ -132,7 +141,7 @@ def recompute_crowd_aggregate(
         if row_dt < cutoff_naive:
             continue
         val = float(row.unit_price_eur or 0.0)
-        if not is_plausible_crowd_price(val, ref_price):
+        if not is_plausible_crowd_price(val, ref_price, pack_count=p_count):
             continue
         prev = per_user_latest.get(row.user_id)
         if prev is None or row_dt >= prev[0]:
@@ -142,6 +151,7 @@ def recompute_crowd_aggregate(
     existing = db.query(models.CrowdPriceAggregate).filter(
         models.CrowdPriceAggregate.price_key_type == price_key_type,
         models.CrowdPriceAggregate.price_key == price_key,
+        models.CrowdPriceAggregate.pack_count == p_count,
     ).first()
 
     if distinct_users < MIN_CROWD_QUORUM:
@@ -166,6 +176,7 @@ def recompute_crowd_aggregate(
         id=models.generate_uuid(),
         price_key_type=price_key_type,
         price_key=price_key,
+        pack_count=p_count,
         median_price_eur=median_val,
         contributor_count=distinct_users,
         source="crowd",
@@ -177,24 +188,32 @@ def recompute_crowd_aggregate(
 
 
 def recalculate_all_crowd_aggregates(db: Session, now: Optional[datetime] = None) -> dict:
-    """Recomputes all global medians from fresh user prices and purges expired aggregates."""
+    """Recomputes all global medians per (key_type, key, pack_count) and purges expired aggregates."""
     now = now or datetime.now(timezone.utc)
     expired_purged = purge_expired_crowd_aggregates(db, now=now)
 
-    key_pairs = set(
-        db.query(models.UserItemPrice.price_key_type, models.UserItemPrice.price_key).distinct().all()
+    key_triples = set(
+        db.query(
+            models.UserItemPrice.price_key_type,
+            models.UserItemPrice.price_key,
+            models.UserItemPrice.pack_count,
+        ).distinct().all()
     )
-    crowd_pairs = set(
-        db.query(models.CrowdPriceAggregate.price_key_type, models.CrowdPriceAggregate.price_key)
+    crowd_triples = set(
+        db.query(
+            models.CrowdPriceAggregate.price_key_type,
+            models.CrowdPriceAggregate.price_key,
+            models.CrowdPriceAggregate.pack_count,
+        )
         .filter(models.CrowdPriceAggregate.source == "crowd")
         .distinct()
         .all()
     )
-    all_pairs = key_pairs | crowd_pairs
+    all_triples = key_triples | crowd_triples
 
     active_count = 0
-    for pk_type, pk_val in all_pairs:
-        agg = recompute_crowd_aggregate(db, pk_type, pk_val, now=now)
+    for pk_type, pk_val, p_count in all_triples:
+        agg = recompute_crowd_aggregate(db, pk_type, pk_val, pack_count=p_count or 1, now=now)
         if agg and agg.source == "crowd":
             active_count += 1
     return {"recalculated": active_count, "expired_purged": expired_purged}
