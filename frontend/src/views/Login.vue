@@ -9,36 +9,8 @@ import {
   getLastOpenedListId
 } from '../utils/shortcutRouter';
 import { toastInfo, toastError } from '../utils/toastService';
-
-const handlePendingJoinAfterAuth = async (token, pendingJoinCode) => {
-  if (!pendingJoinCode) return false;
-  try {
-    const joinRes = await fetch(apiUrl('/api/lists/join'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-      body: JSON.stringify({ share_code: pendingJoinCode })
-    });
-    localStorage.removeItem('pending_join_code');
-    if (joinRes.ok) {
-      const data = await joinRes.json();
-      if (data.status === 'already_member' && data.list_id) {
-        router.push(`/list/${data.list_id}`);
-      } else {
-        toastInfo('Beitrittsanfrage gesendet');
-        router.push('/');
-      }
-      return true;
-    }
-    toastError('Ungültiger Einladungs-Link');
-    router.push('/');
-    return true;
-  } catch (e) {
-    console.error('Failed to join pending list', e);
-    toastError('Ungültiger Einladungs-Link');
-    router.push('/');
-    return true;
-  }
-};
+import { fetchWithTimeout } from '../utils/httpClient';
+import { peekPendingInviteCode } from '../utils/inviteService';
 
 const router = useRouter();
 
@@ -74,11 +46,15 @@ onMounted(async () => {
     }
 
     const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
-    const pendingJoinCode = localStorage.getItem('pending_join_code');
+    const pendingJoinCode = peekPendingInviteCode();
 
     if (isLoggedIn && pendingJoinCode) {
-      const token = localStorage.getItem('token');
-      await handlePendingJoinAfterAuth(token, pendingJoinCode);
+      router.push('/');
+      return;
+    }
+
+    if (!isLoggedIn && (router.currentRoute.value.query.invited === '1' || pendingJoinCode)) {
+      successMessage.value = 'Melde dich an, um der eingeladenen Liste beizutreten';
     }
 });
 
@@ -102,7 +78,7 @@ const submitForm = async () => {
     : { email: formData.value.email, password: formData.value.password, display_name: formData.value.displayName };
 
   try {
-    const response = await fetch(apiUrl(endpoint), {
+    const response = await fetchWithTimeout(apiUrl(endpoint), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
@@ -128,17 +104,17 @@ const submitForm = async () => {
       }
       window.dispatchEvent(new CustomEvent('ks-auth-changed'));
 
-      const pendingJoinCode = localStorage.getItem('pending_join_code');
+      const pendingJoinCode = peekPendingInviteCode();
       if (pendingJoinCode) {
-        const handled = await handlePendingJoinAfterAuth(data.access_token, pendingJoinCode);
-        if (handled) return;
+        router.push('/');
+        return;
       }
 
       const pendingShortcut = consumePendingShortcut();
       if (pendingShortcut) {
         let lists = [];
         try {
-          const listsRes = await fetch(apiUrl('/api/lists'), {
+          const listsRes = await fetchWithTimeout(apiUrl('/api/lists'), {
             headers: { 'Authorization': `Bearer ${data.access_token}` }
           });
           if (listsRes.ok) {

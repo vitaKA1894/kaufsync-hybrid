@@ -1,7 +1,9 @@
 import os
+import asyncio
+import logging
 from fastapi import FastAPI, Depends, HTTPException, WebSocket, WebSocketDisconnect, Response, BackgroundTasks, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from typing import List, Dict, Optional, Any
 from datetime import timedelta, datetime, timezone
 from sqlalchemy.orm import Session
@@ -308,12 +310,32 @@ def is_user_push_enabled(user: models.User, setting_name: str) -> bool:
         return False
     return True
 
+PUSH_REQUEST_TIMEOUT_SECONDS = 5
+WS_SEND_TIMEOUT_SECONDS = 1.0
+ws_logger = logging.getLogger("kaufpilot.realtime")
+
+def _remove_stale_push_subscription(endpoint: str):
+    if not endpoint:
+        return
+    db = SessionLocal()
+    try:
+        db.query(models.PushSubscription).filter(
+            models.PushSubscription.endpoint == endpoint
+        ).delete(synchronize_session=False)
+        db.commit()
+    except Exception as e:
+        db.rollback()
+        ws_logger.warning("Failed to remove stale push subscription: %s", e)
+    finally:
+        db.close()
+
 def send_push_notification(subscription_info: dict, payload: dict):
     if not VAPID_PRIVATE_KEY:
         init_vapid_keys()
     if not VAPID_PRIVATE_KEY:
         print("VAPID private key is missing; push notification skipped.")
         return
+    endpoint = (subscription_info or {}).get("endpoint")
     try:
         enriched_payload = dict(payload or {})
         enriched_payload.setdefault("icon", "/kaufsync-icon-any-192.png")
@@ -322,12 +344,15 @@ def send_push_notification(subscription_info: dict, payload: dict):
             subscription_info=subscription_info,
             data=json.dumps(enriched_payload),
             vapid_private_key=VAPID_PRIVATE_KEY,
-            vapid_claims=VAPID_CLAIMS
+            vapid_claims=VAPID_CLAIMS,
+            timeout=PUSH_REQUEST_TIMEOUT_SECONDS
         )
     except WebPushException as ex:
-        print("WebPushException:", repr(ex))
-        if ex.response and ex.response.json():
-            print("Remote push service replied:", ex.response.json())
+        status_code = getattr(ex.response, "status_code", None) if ex.response is not None else None
+        if status_code in (404, 410) and endpoint:
+            _remove_stale_push_subscription(endpoint)
+        else:
+            print("WebPushException:", repr(ex))
     except Exception as e:
         print("Error sending push notification:", e)
 
@@ -360,6 +385,37 @@ class ConnectionManager:
         self.active_connections: Dict[str, List[WebSocket]] = {}
         # Speichert aktive Verbindungen pro User (user_id)
         self.user_active_connections: Dict[str, List[WebSocket]] = {}
+        self._bg_tasks: set = set()
+
+    def _track_task(self, coro):
+        try:
+            loop = asyncio.get_running_loop()
+            task = loop.create_task(coro)
+            self._bg_tasks.add(task)
+            task.add_done_callback(self._on_task_done)
+            return task
+        except RuntimeError:
+            coro.close()
+            return None
+
+    def _on_task_done(self, task):
+        self._bg_tasks.discard(task)
+        try:
+            exc = task.exception()
+            if exc is not None:
+                ws_logger.debug("Background WS broadcast error: %s", exc)
+        except Exception:
+            pass
+
+    async def _send_json_bounded(self, websocket: WebSocket, message: dict, remove_fn):
+        try:
+            await asyncio.wait_for(websocket.send_json(message), timeout=WS_SEND_TIMEOUT_SECONDS)
+        except Exception:
+            remove_fn(websocket)
+            try:
+                await asyncio.wait_for(websocket.close(code=1001), timeout=0.25)
+            except Exception:
+                pass
 
     async def connect(self, websocket: WebSocket, list_id: str):
         await websocket.accept()
@@ -368,16 +424,24 @@ class ConnectionManager:
         self.active_connections[list_id].append(websocket)
 
     def disconnect(self, websocket: WebSocket, list_id: str):
-        if list_id in self.active_connections:
-            self.active_connections[list_id].remove(websocket)
+        conns = self.active_connections.get(list_id)
+        if conns and websocket in conns:
+            conns.remove(websocket)
+            if not conns:
+                self.active_connections.pop(list_id, None)
 
     async def broadcast(self, list_id: str, message: dict):
-        if list_id in self.active_connections:
-            for connection in self.active_connections[list_id]:
-                try:
-                    await connection.send_json(message)
-                except Exception:
-                    pass
+        conns = list(self.active_connections.get(list_id, ()))
+        if not conns:
+            return
+        await asyncio.gather(
+            *(self._send_json_bounded(ws, message, lambda sock: self.disconnect(sock, list_id)) for ws in conns),
+            return_exceptions=True
+        )
+
+    def dispatch(self, list_id: str, message: dict):
+        if list_id in self.active_connections and self.active_connections[list_id]:
+            self._track_task(self.broadcast(list_id, message))
 
     async def broadcast_to_list(self, list_id: str, message: dict):
         await self.broadcast(list_id, message)
@@ -389,16 +453,24 @@ class ConnectionManager:
         self.user_active_connections[user_id].append(websocket)
 
     def disconnect_user(self, websocket: WebSocket, user_id: str):
-        if user_id in self.user_active_connections:
-            self.user_active_connections[user_id].remove(websocket)
+        conns = self.user_active_connections.get(user_id)
+        if conns and websocket in conns:
+            conns.remove(websocket)
+            if not conns:
+                self.user_active_connections.pop(user_id, None)
 
     async def broadcast_user(self, user_id: str, message: dict):
-        if user_id in self.user_active_connections:
-            for connection in self.user_active_connections[user_id]:
-                try:
-                    await connection.send_json(message)
-                except Exception:
-                    pass
+        conns = list(self.user_active_connections.get(user_id, ()))
+        if not conns:
+            return
+        await asyncio.gather(
+            *(self._send_json_bounded(ws, message, lambda sock: self.disconnect_user(sock, user_id)) for ws in conns),
+            return_exceptions=True
+        )
+
+    def dispatch_user(self, user_id: str, message: dict):
+        if user_id in self.user_active_connections and self.user_active_connections[user_id]:
+            self._track_task(self.broadcast_user(user_id, message))
 
 manager = ConnectionManager()
 
@@ -416,15 +488,20 @@ async def websocket_endpoint(websocket: WebSocket, list_id: str, token: Optional
         if not db_list or (db_list.created_by != user.id and user not in db_list.members):
             await websocket.close(code=4003, reason="Keine Berechtigung für diese Liste")
             return
+    finally:
+        # DB-Verbindung sofort freigeben, damit offene WebSockets niemals den Pool erschöpfen
+        db.close()
 
-        await manager.connect(websocket, list_id)
+    await manager.connect(websocket, list_id)
+    try:
         while True:
-            # Verbindung offen halten und auf Disconnects warten
             await websocket.receive_text()
     except WebSocketDisconnect:
-        manager.disconnect(websocket, list_id)
+        pass
+    except Exception:
+        pass
     finally:
-        db.close()
+        manager.disconnect(websocket, list_id)
 
 
 @app.websocket("/ws/user/{user_id}")
@@ -435,14 +512,19 @@ async def user_websocket_endpoint(websocket: WebSocket, user_id: str, token: Opt
         if not user or user.status != "active" or user.id != user_id:
             await websocket.close(code=4001, reason="Nicht authentifiziert")
             return
+    finally:
+        db.close()
 
-        await manager.connect_user(websocket, user_id)
+    await manager.connect_user(websocket, user_id)
+    try:
         while True:
             await websocket.receive_text()
     except WebSocketDisconnect:
-        manager.disconnect_user(websocket, user_id)
+        pass
+    except Exception:
+        pass
     finally:
-        db.close()
+        manager.disconnect_user(websocket, user_id)
 
 # --- REST ENDPUNKTE ---
 @app.get("/api/health")
@@ -1320,7 +1402,7 @@ async def test_push_notification(
                 "url": notif.action_url
             }
         )
-    await manager.broadcast_user(str(current_user.id), {
+    manager.dispatch_user(str(current_user.id), {
         "event": "NEW_NOTIFICATION",
         "payload": {
             "id": notif.id,
@@ -1465,7 +1547,7 @@ async def create_list(
     db.add(new_list)
     db.commit()
     db.refresh(new_list)
-    await manager.broadcast_user(str(current_user.id), {
+    manager.dispatch_user(str(current_user.id), {
         "event": "LIST_UPDATED"
     })
     return new_list
@@ -1527,7 +1609,7 @@ async def delete_list(
                 models.ListPaybackLink.user_id == current_user.id
             ).delete(synchronize_session=False)
             db.commit()
-            await manager.broadcast_user(str(current_user.id), {
+            manager.dispatch_user(str(current_user.id), {
                 "event": "LIST_UPDATED"
             })
             return {"status": "ok", "message": "Liste verlassen"}
@@ -1551,7 +1633,7 @@ async def delete_list(
     db.commit()
 
     for uid in affected_user_ids:
-        await manager.broadcast_user(uid, {
+        manager.dispatch_user(uid, {
             "event": "LIST_UPDATED"
         })
 
@@ -2372,6 +2454,68 @@ def disable_readonly_link(
         "readonly_enabled": False
     }
 
+@app.get("/api/lists/invite/{invite_token}")
+def preview_list_invite(
+    invite_token: str,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.get_current_user)
+):
+    """Read-only Einladungs-Vorschau ohne Items/Mitglieder offenzulegen und ohne Beitrittsanfrage auszulösen."""
+    clean_code = (invite_token or "").strip().upper()
+    if not clean_code:
+        return {
+            "status": "invalid",
+            "list_name": "",
+            "owner_name": None,
+            "list_id": None,
+        }
+
+    db_list = db.query(models.List).filter(models.List.share_code == clean_code).first()
+    if not db_list:
+        return {
+            "status": "invalid",
+            "list_name": "",
+            "owner_name": None,
+            "list_id": None,
+        }
+
+    owner_name = None
+    if db_list.creator and db_list.creator.display_name:
+        owner_name = db_list.creator.display_name
+    elif db_list.created_by:
+        owner = db.query(models.User).filter(models.User.id == db_list.created_by).first()
+        if owner and owner.display_name:
+            owner_name = owner.display_name
+
+    if current_user.id == db_list.created_by or any(m.id == current_user.id for m in (db_list.members or [])):
+        return {
+            "status": "already_member",
+            "list_name": db_list.name,
+            "owner_name": owner_name,
+            "list_id": db_list.id,
+        }
+
+    existing_req = db.query(models.ListJoinRequest).filter(
+        models.ListJoinRequest.list_id == db_list.id,
+        models.ListJoinRequest.user_id == current_user.id,
+        models.ListJoinRequest.status == "pending",
+    ).first()
+    if existing_req:
+        return {
+            "status": "pending_approval",
+            "list_name": db_list.name,
+            "owner_name": owner_name,
+            "list_id": None,
+        }
+
+    return {
+        "status": "can_request",
+        "list_name": db_list.name,
+        "owner_name": owner_name,
+        "list_id": None,
+    }
+
+
 @app.post("/api/lists/join")
 async def join_list(
     join_data: schemas.JoinListRequest, 
@@ -2379,8 +2523,11 @@ async def join_list(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(auth.get_current_user)
 ):
+    clean_code = (join_data.share_code or "").strip().upper()
+    if not clean_code:
+        raise HTTPException(status_code=404, detail="Ungültiger Einladungs-Link")
     # Liste anhand des Codes suchen
-    db_list = db.query(models.List).filter(models.List.share_code == join_data.share_code.upper()).first()
+    db_list = db.query(models.List).filter(models.List.share_code == clean_code).first()
     if not db_list:
         raise HTTPException(status_code=404, detail="Ungültiger Einladungs-Link")
         
@@ -2441,7 +2588,7 @@ async def join_list(
                         "url": notif.action_url
                     }
                 )
-        await manager.broadcast_user(str(owner.id), {
+        manager.dispatch_user(str(owner.id), {
             "event": "JOIN_REQUEST_RECEIVED",
             "payload": {
                 "id": notif.id,
@@ -2545,6 +2692,8 @@ async def approve_join_request(
     ).first()
     if not join_req:
         raise HTTPException(status_code=404, detail="Anfrage nicht gefunden")
+    if join_req.status == "approved":
+        return {"status": "ok", "already_processed": True, "message": "Anfrage wurde bereits freigegeben"}
     if join_req.status != "pending":
         raise HTTPException(status_code=400, detail="Anfrage wurde bereits bearbeitet")
 
@@ -2589,7 +2738,7 @@ async def approve_join_request(
                     "url": notif.action_url
                 }
             )
-        await manager.broadcast_user(str(target_user.id), {
+        manager.dispatch_user(str(target_user.id), {
             "event": "NEW_NOTIFICATION",
             "payload": {
                 "id": notif.id,
@@ -2601,14 +2750,14 @@ async def approve_join_request(
             }
         })
 
-    await manager.broadcast_user(str(db_list.created_by), {
+    manager.dispatch_user(str(db_list.created_by), {
         "event": "LIST_UPDATED",
         "payload": {"list_id": db_list.id, "type": "join_request_processed"}
     })
-    await manager.broadcast_user(str(target_user.id), {
+    manager.dispatch_user(str(target_user.id), {
         "event": "LIST_UPDATED"
     })
-    await manager.broadcast(str(db_list.id), {
+    manager.dispatch(str(db_list.id), {
         "event": "MEMBER_JOINED",
         "payload": {"user_id": target_user.id, "display_name": target_user.display_name}
     })
@@ -2634,6 +2783,8 @@ async def reject_join_request(
     ).first()
     if not join_req:
         raise HTTPException(status_code=404, detail="Anfrage nicht gefunden")
+    if join_req.status == "rejected":
+        return {"status": "ok", "already_processed": True, "message": "Anfrage wurde bereits abgelehnt"}
     if join_req.status != "pending":
         raise HTTPException(status_code=400, detail="Anfrage wurde bereits bearbeitet")
 
@@ -2646,7 +2797,7 @@ async def reject_join_request(
     ).update({"is_read": True}, synchronize_session=False)
     db.commit()
 
-    await manager.broadcast_user(str(db_list.created_by), {
+    manager.dispatch_user(str(db_list.created_by), {
         "event": "LIST_UPDATED",
         "payload": {"list_id": db_list.id, "type": "join_request_processed"}
     })
@@ -2767,7 +2918,7 @@ async def direct_grant_member(
                 }
             )
 
-    await manager.broadcast_user(str(target_user.id), {
+    manager.dispatch_user(str(target_user.id), {
         "event": "NEW_NOTIFICATION",
         "payload": {
             "id": notif.id,
@@ -2779,12 +2930,12 @@ async def direct_grant_member(
             "push_enabled": is_user_push_enabled(target_user, 'settings_push_members')
         }
     })
-    await manager.broadcast_user(str(target_user.id), {"event": "LIST_UPDATED"})
-    await manager.broadcast_user(str(db_list.created_by), {
+    manager.dispatch_user(str(target_user.id), {"event": "LIST_UPDATED"})
+    manager.dispatch_user(str(db_list.created_by), {
         "event": "LIST_UPDATED",
         "payload": {"list_id": db_list.id, "type": "member_granted"}
     })
-    await manager.broadcast(str(db_list.id), {
+    manager.dispatch(str(db_list.id), {
         "event": "MEMBER_JOINED",
         "payload": {"user_id": target_user.id, "display_name": target_user.display_name}
     })
@@ -2865,7 +3016,7 @@ async def invite_user(
                 }
             )
 
-    await manager.broadcast_user(str(invitee.id), {
+    manager.dispatch_user(str(invitee.id), {
         "event": "INVITATION_RECEIVED",
         "payload": {
             "id": notif.id,
@@ -2917,7 +3068,7 @@ async def respond_to_invitation(
     db.commit()
 
     if action == "accept":
-        await manager.broadcast_user(str(current_user.id), {
+        manager.dispatch_user(str(current_user.id), {
             "event": "LIST_UPDATED"
         })
 
@@ -3021,13 +3172,13 @@ async def create_item(
     db.commit()
 
     for target_uid, ws_payload in item_ws_notifications:
-        await manager.broadcast_user(target_uid, {
+        manager.dispatch_user(target_uid, {
             "event": "NEW_NOTIFICATION",
             "payload": ws_payload
         })
 
     # WEBSOCKET BROADCAST - Jetzt inklusive Kategorie
-    await manager.broadcast(list_id, {
+    manager.dispatch(list_id, {
         "event": "ITEM_UPDATED",
         "payload": {
             "list_id": list_id,
@@ -3035,7 +3186,7 @@ async def create_item(
         }
     })
 
-    await manager.broadcast(list_id, {
+    manager.dispatch(list_id, {
         "event": "CHANGELOG_UPDATED",
         "payload": {}
     })
@@ -3251,7 +3402,7 @@ async def create_items_bulk(
                     }))
         db.commit()
         for target_uid, ws_payload in bulk_ws_notifications:
-            await manager.broadcast_user(target_uid, {
+            manager.dispatch_user(target_uid, {
                 "event": "NEW_NOTIFICATION",
                 "payload": ws_payload
             })
@@ -3261,7 +3412,7 @@ async def create_items_bulk(
     try:
         # Einzelne WebSocket-Events für Live-Reaktivität
         for it in created_items:
-            await manager.broadcast(list_id, {
+            manager.dispatch(list_id, {
                 "event": "ITEM_UPDATED",
                 "payload": {
                     "list_id": list_id,
@@ -3277,7 +3428,7 @@ async def create_items_bulk(
                 }
             })
 
-        await manager.broadcast(list_id, {
+        manager.dispatch(list_id, {
             "event": "CHANGELOG_UPDATED",
             "payload": {}
         })
@@ -3363,6 +3514,7 @@ async def start_shopping(
     user_display = current_user.display_name or "Ein Gruppenmitglied"
 
     # Push Notification & WebSocket Alert für Einkaufsstart an alle anderen Listenmitglieder
+    ws_start_notifs = []
     for member in members_dict.values():
         if member.id != current_user.id:
             notif = create_and_prune_notification(
@@ -3386,21 +3538,24 @@ async def start_shopping(
                             "url": notif.action_url
                         }
                     )
-                await manager.broadcast_user(str(member.id), {
-                    "event": "NEW_NOTIFICATION",
-                    "payload": {
-                        "id": notif.id,
-                        "notification_id": notif.id,
-                        "title": notif.title,
-                        "body": notif.body,
-                        "url": notif.action_url,
-                        "list_id": list_id
-                    }
-                })
+                ws_start_notifs.append((str(member.id), {
+                    "id": notif.id,
+                    "notification_id": notif.id,
+                    "title": notif.title,
+                    "body": notif.body,
+                    "url": notif.action_url,
+                    "list_id": list_id
+                }))
     db.commit()
 
+    for target_uid, ws_payload in ws_start_notifs:
+        manager.dispatch_user(target_uid, {
+            "event": "NEW_NOTIFICATION",
+            "payload": ws_payload
+        })
+
     # Live WebSocket Broadcast an alle aktiven Teilnehmer der Liste
-    await manager.broadcast(list_id, {
+    manager.dispatch(list_id, {
         "event": "SHOPPING_STARTED",
         "payload": {
             "list_id": list_id,
@@ -3436,6 +3591,7 @@ async def finish_shopping(
 
     user_display = current_user.display_name or "Ein Gruppenmitglied"
 
+    ws_finish_notifs = []
     for member in members_dict.values():
         if member.id != current_user.id and is_user_push_enabled(member, 'settings_push_shopping_done'):
             notif = create_and_prune_notification(
@@ -3458,20 +3614,23 @@ async def finish_shopping(
                         "url": notif.action_url
                     }
                 )
-            await manager.broadcast_user(str(member.id), {
-                "event": "NEW_NOTIFICATION",
-                "payload": {
-                    "id": notif.id,
-                    "notification_id": notif.id,
-                    "title": notif.title,
-                    "body": notif.body,
-                    "url": notif.action_url,
-                    "list_id": list_id
-                }
-            })
+            ws_finish_notifs.append((str(member.id), {
+                "id": notif.id,
+                "notification_id": notif.id,
+                "title": notif.title,
+                "body": notif.body,
+                "url": notif.action_url,
+                "list_id": list_id
+            }))
     db.commit()
 
-    await manager.broadcast(list_id, {
+    for target_uid, ws_payload in ws_finish_notifs:
+        manager.dispatch_user(target_uid, {
+            "event": "NEW_NOTIFICATION",
+            "payload": ws_payload
+        })
+
+    manager.dispatch(list_id, {
         "event": "SHOPPING_FINISHED",
         "payload": {
             "list_id": list_id,
@@ -3609,28 +3768,28 @@ async def update_item(
                     }))
             db.commit()
             for target_uid, ws_payload in item_complete_ws:
-                await manager.broadcast_user(target_uid, {
+                manager.dispatch_user(target_uid, {
                     "event": "NEW_NOTIFICATION",
                     "payload": ws_payload
                 })
 
-        await manager.broadcast(db_item.list_id, {
+        manager.dispatch(db_item.list_id, {
             "event": "CHANGELOG_UPDATED",
             "payload": {}
         })
 
     # WEBSOCKET BROADCAST - Jetzt inklusive Kategorie
-    await manager.broadcast(db_item.list_id, {
+    db_item.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(db_item)
+
+    manager.dispatch(db_item.list_id, {
         "event": "ITEM_UPDATED",
         "payload": {
             "list_id": db_item.list_id,
             "item": { "id": db_item.id, "name": db_item.name, "status": db_item.status, "quantity": db_item.quantity, "unit": db_item.unit, "category": db_item.category, "tags": db_item.tags }
         }
     })
-    
-    db_item.updated_at = datetime.now(timezone.utc)
-    db.commit()
-    db.refresh(db_item)
     
     return db_item
     
@@ -3665,7 +3824,7 @@ async def delete_item(
     db.commit()
 
     # WEBSOCKET BROADCAST
-    await manager.broadcast(list_id, {
+    manager.dispatch(list_id, {
         "event": "ITEM_DELETED",
         "payload": {
             "list_id": list_id,
@@ -3673,7 +3832,7 @@ async def delete_item(
         }
     })
     
-    await manager.broadcast(list_id, {
+    manager.dispatch(list_id, {
         "event": "CHANGELOG_UPDATED",
         "payload": {}
     })
@@ -3862,12 +4021,12 @@ async def sync_list(
     db.commit()
 
     if processed > 0:
-        await manager.broadcast(list_id, {
+        manager.dispatch(list_id, {
             "event": "LIST_SYNCED",
             "payload": { "list_id": list_id }
         })
         if activity_logs_to_add:
-            await manager.broadcast(list_id, {
+            manager.dispatch(list_id, {
                 "event": "CHANGELOG_UPDATED",
                 "payload": {}
             })
@@ -3885,6 +4044,7 @@ async def sync_list(
     if new_item_names:
         title = "Neuer Artikel" if len(new_item_names) == 1 else "Neue Artikel hinzugefügt"
         body = f"{user_display} hat {new_item_names[0]} zu '{db_list.name}' hinzugefügt." if len(new_item_names) == 1 else f"{user_display} hat {len(new_item_names)} Artikel zu '{db_list.name}' hinzugefügt."
+        sync_new_ws = []
         for member in members_dict.values():
             if member.id != current_user.id and is_user_push_enabled(member, 'settings_push_new_items'):
                 notif = create_and_prune_notification(
@@ -3907,23 +4067,26 @@ async def sync_list(
                             "url": notif.action_url
                         }
                     )
-                await manager.broadcast_user(str(member.id), {
-                    "event": "NEW_NOTIFICATION",
-                    "payload": {
-                        "id": notif.id,
-                        "notification_id": notif.id,
-                        "title": notif.title,
-                        "body": notif.body,
-                        "url": notif.action_url,
-                        "list_id": db_list.id
-                    }
-                })
+                sync_new_ws.append((str(member.id), {
+                    "id": notif.id,
+                    "notification_id": notif.id,
+                    "title": notif.title,
+                    "body": notif.body,
+                    "url": notif.action_url,
+                    "list_id": db_list.id
+                }))
         db.commit()
+        for target_uid, ws_payload in sync_new_ws:
+            manager.dispatch_user(target_uid, {
+                "event": "NEW_NOTIFICATION",
+                "payload": ws_payload
+            })
 
     # Push & WebSocket Notifications für abgehakte Artikel
     if completed_item_names:
         title = "Artikel erledigt"
         body = f"{user_display} hat '{completed_item_names[0]}' in '{db_list.name}' abgehakt." if len(completed_item_names) == 1 else f"{user_display} hat {len(completed_item_names)} Artikel in '{db_list.name}' abgehakt."
+        sync_comp_ws = []
         for member in members_dict.values():
             if member.id != current_user.id and is_user_push_enabled(member, 'settings_push_completed_items'):
                 notif = create_and_prune_notification(
@@ -3946,18 +4109,20 @@ async def sync_list(
                             "url": notif.action_url
                         }
                     )
-                await manager.broadcast_user(str(member.id), {
-                    "event": "NEW_NOTIFICATION",
-                    "payload": {
-                        "id": notif.id,
-                        "notification_id": notif.id,
-                        "title": notif.title,
-                        "body": notif.body,
-                        "url": notif.action_url,
-                        "list_id": db_list.id
-                    }
-                })
+                sync_comp_ws.append((str(member.id), {
+                    "id": notif.id,
+                    "notification_id": notif.id,
+                    "title": notif.title,
+                    "body": notif.body,
+                    "url": notif.action_url,
+                    "list_id": db_list.id
+                }))
         db.commit()
+        for target_uid, ws_payload in sync_comp_ws:
+            manager.dispatch_user(target_uid, {
+                "event": "NEW_NOTIFICATION",
+                "payload": ws_payload
+            })
 
     active_items = db.query(models.Item).filter(
         models.Item.list_id == list_id,
@@ -4065,9 +4230,9 @@ async def transfer_items(
         db.refresh(it)
 
     if moved_ids:
-        await manager.broadcast(req.source_list_id, {"event": "LIST_SYNCED", "payload": {"list_id": req.source_list_id}})
-        await manager.broadcast(req.target_list_id, {"event": "LIST_SYNCED", "payload": {"list_id": req.target_list_id}})
-        await manager.broadcast(req.target_list_id, {"event": "CHANGELOG_UPDATED", "payload": {}})
+        manager.dispatch(req.source_list_id, {"event": "LIST_SYNCED", "payload": {"list_id": req.source_list_id}})
+        manager.dispatch(req.target_list_id, {"event": "LIST_SYNCED", "payload": {"list_id": req.target_list_id}})
+        manager.dispatch(req.target_list_id, {"event": "CHANGELOG_UPDATED", "payload": {}})
 
     return {
         "status": "ok",
@@ -4306,6 +4471,27 @@ def lookup_barcode_community_price(
     }
 
 import pathlib
+
+# --- ANDROID APP LINKS (DIGITAL ASSET LINKS) ---
+@app.get("/.well-known/assetlinks.json")
+def get_android_assetlinks():
+    package_name = (os.getenv("ANDROID_APP_LINK_PACKAGE") or "com.kaufpilot.app").strip() or "com.kaufpilot.app"
+    raw_fingerprints = os.getenv("ANDROID_APP_LINK_SHA256_FINGERPRINTS", "")
+    fingerprints = [fp.strip() for fp in raw_fingerprints.split(",") if fp.strip()]
+    return JSONResponse(
+        content=[
+            {
+                "relation": ["delegate_permission/common.handle_all_urls"],
+                "target": {
+                    "namespace": "android_app",
+                    "package_name": package_name,
+                    "sha256_cert_fingerprints": fingerprints,
+                },
+            }
+        ],
+        media_type="application/json",
+    )
+
 
 # --- STATIC FILES & SPA FALLBACK ---
 @app.get("/{full_path:path}")

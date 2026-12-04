@@ -2,6 +2,7 @@
 import { ref, onMounted, onUnmounted, computed, nextTick, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { apiUrl, wsUrl } from '../config/api';
+import { fetchWithTimeout, extractErrorDetail } from '../utils/httpClient';
 import CategoryIcon from '../components/CategoryIcon.vue';
 import StoreLogo from '../components/StoreLogo.vue';
 import CulinaryBackdrop from '../components/CulinaryBackdrop.vue';
@@ -1569,22 +1570,21 @@ const notifyShoppingStarted = async () => {
   }
   try {
     const token = localStorage.getItem('token');
-    const response = await fetch(apiUrl(`/api/lists/${listId}/start-shopping`), {
+    const response = await fetchWithTimeout(apiUrl(`/api/lists/${listId}/start-shopping`), {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${token}` }
     });
     if (response.ok) {
       isShoppingSessionActive.value = true;
-      successMessage.value = 'Gruppenmitglieder benachrichtigt: Du gehst\u00A0einkaufen!\u00A0🛒';
+      successMessage.value = 'Gruppenmitglieder benachrichtigt: Du gehst\u00A0einkaufen!';
       setTimeout(() => successMessage.value = '', 3500);
       showSettingsSheet.value = false;
     } else {
-      const err = await response.json().catch(() => ({}));
-      errorMessage.value = err.detail || 'Fehler beim Senden der Benachrichtigung.';
+      errorMessage.value = await extractErrorDetail(response, 'Fehler beim Senden der Benachrichtigung.');
       setTimeout(() => errorMessage.value = '', 4000);
     }
   } catch (e) {
-    errorMessage.value = 'Verbindungsfehler beim Senden der Benachrichtigung.';
+    errorMessage.value = e?.message || 'Verbindungsfehler beim Senden der Benachrichtigung.';
     setTimeout(() => errorMessage.value = '', 4000);
   }
 };
@@ -1594,7 +1594,7 @@ const finishShopping = async () => {
   try {
     const token = localStorage.getItem('token');
     if (isOnline.value && token) {
-      const resp = await fetch(apiUrl(`/api/lists/${listId}/finish-shopping`), {
+      const resp = await fetchWithTimeout(apiUrl(`/api/lists/${listId}/finish-shopping`), {
         method: 'POST',
         headers: { 'Authorization': `Bearer ${token}` }
       }).catch(() => null);
@@ -1802,15 +1802,19 @@ const loadJoinRequests = async () => {
   }
 };
 
+const processingJoinRequestIds = ref(new Set());
+
 const approveJoinRequest = async (requestId) => {
+  if (!requestId || processingJoinRequestIds.value.has(requestId)) return;
   if (!isOnline.value) {
     errorMessage.value = 'Du bist offline. Beitrittsanfragen können derzeit nicht bearbeitet werden.';
     setTimeout(() => errorMessage.value = '', 3500);
     return;
   }
+  processingJoinRequestIds.value = new Set(processingJoinRequestIds.value).add(requestId);
   try {
     const token = localStorage.getItem('token');
-    const res = await fetch(apiUrl(`/api/lists/${listId}/join-requests/${requestId}/approve`), {
+    const res = await fetchWithTimeout(apiUrl(`/api/lists/${listId}/join-requests/${requestId}/approve`), {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${token}` }
     });
@@ -1820,25 +1824,30 @@ const approveJoinRequest = async (requestId) => {
       loadItems();
       setTimeout(() => successMessage.value = '', 3000);
     } else {
-      const err = await res.json().catch(() => ({}));
-      errorMessage.value = err.detail || "Fehler beim Freischalten.";
+      errorMessage.value = await extractErrorDetail(res, 'Fehler beim Freischalten.');
       setTimeout(() => errorMessage.value = '', 4000);
     }
   } catch (err) {
-    errorMessage.value = "Fehler beim Freischalten.";
+    errorMessage.value = err?.message || "Fehler beim Freischalten.";
     setTimeout(() => errorMessage.value = '', 4000);
+  } finally {
+    const next = new Set(processingJoinRequestIds.value);
+    next.delete(requestId);
+    processingJoinRequestIds.value = next;
   }
 };
 
 const rejectJoinRequest = async (requestId) => {
+  if (!requestId || processingJoinRequestIds.value.has(requestId)) return;
   if (!isOnline.value) {
     errorMessage.value = 'Du bist offline. Beitrittsanfragen können derzeit nicht bearbeitet werden.';
     setTimeout(() => errorMessage.value = '', 3500);
     return;
   }
+  processingJoinRequestIds.value = new Set(processingJoinRequestIds.value).add(requestId);
   try {
     const token = localStorage.getItem('token');
-    const res = await fetch(apiUrl(`/api/lists/${listId}/join-requests/${requestId}/reject`), {
+    const res = await fetchWithTimeout(apiUrl(`/api/lists/${listId}/join-requests/${requestId}/reject`), {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${token}` }
     });
@@ -1847,13 +1856,16 @@ const rejectJoinRequest = async (requestId) => {
       joinRequests.value = joinRequests.value.filter(r => r.id !== requestId);
       setTimeout(() => successMessage.value = '', 2000);
     } else {
-      const err = await res.json().catch(() => ({}));
-      errorMessage.value = err.detail || "Fehler beim Ablehnen der Anfrage.";
+      errorMessage.value = await extractErrorDetail(res, 'Fehler beim Ablehnen der Anfrage.');
       setTimeout(() => errorMessage.value = '', 4000);
     }
   } catch (err) {
-    errorMessage.value = "Fehler beim Ablehnen.";
+    errorMessage.value = err?.message || "Fehler beim Ablehnen.";
     setTimeout(() => errorMessage.value = '', 4000);
+  } finally {
+    const next = new Set(processingJoinRequestIds.value);
+    next.delete(requestId);
+    processingJoinRequestIds.value = next;
   }
 };
 

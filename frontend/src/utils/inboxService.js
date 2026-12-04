@@ -1,5 +1,6 @@
 import { ref, computed } from 'vue';
 import { apiUrl } from '../config/api.js';
+import { fetchWithTimeout } from './httpClient.js';
 import { isOnline } from '../services/syncService.js';
 
 export const incomingJoinRequests = ref([]);
@@ -45,9 +46,9 @@ export async function refreshKnownContacts() {
   const token = localStorage.getItem('token');
   if (!token || token === 'undefined' || !isOnline.value) return;
   try {
-    const res = await fetch(apiUrl('/api/users/me/known-contacts'), {
+    const res = await fetchWithTimeout(apiUrl('/api/users/me/known-contacts'), {
       headers: { Authorization: `Bearer ${token}` }
-    });
+    }, 9000);
     if (res.ok) {
       const data = await res.json();
       knownContacts.value = Array.isArray(data) ? data : [];
@@ -114,11 +115,11 @@ export async function refreshInbox({ includeNotifications = true } = {}) {
   try {
     const headers = { Authorization: `Bearer ${token}` };
     const tasks = [
-      fetch(apiUrl('/api/join-requests/incoming'), { headers }),
-      fetch(apiUrl('/api/invitations'), { headers })
+      fetchWithTimeout(apiUrl('/api/join-requests/incoming'), { headers }, 9000),
+      fetchWithTimeout(apiUrl('/api/invitations'), { headers }, 9000)
     ];
     if (includeNotifications) {
-      tasks.push(fetch(apiUrl('/api/notifications?limit=5'), { headers }));
+      tasks.push(fetchWithTimeout(apiUrl('/api/notifications?limit=5'), { headers }, 9000));
     }
 
     const [reqRes, invRes, notifRes] = await Promise.allSettled(tasks);
@@ -149,10 +150,10 @@ export async function markNotificationRead(notificationId) {
   const token = localStorage.getItem('token');
   if (!token || !isOnline.value) return;
   try {
-    await fetch(apiUrl(`/api/notifications/${notificationId}/read`), {
+    await fetchWithTimeout(apiUrl(`/api/notifications/${notificationId}/read`), {
       method: 'PATCH',
       headers: { Authorization: `Bearer ${token}` }
-    });
+    }, 9000);
   } catch {}
 }
 
@@ -173,11 +174,21 @@ export async function clearAllNotifications() {
   const token = localStorage.getItem('token');
   if (!token || !isOnline.value) return;
   try {
-    await fetch(apiUrl('/api/notifications'), {
+    await fetchWithTimeout(apiUrl('/api/notifications'), {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` }
-    });
+    }, 9000);
   } catch {}
+}
+
+export function removeIncomingJoinRequest(requestId) {
+  if (!requestId) return;
+  incomingJoinRequests.value = incomingJoinRequests.value.filter(r => r.id !== requestId);
+}
+
+export function removePendingInvitation(inviteId) {
+  if (!inviteId) return;
+  pendingInvitations.value = pendingInvitations.value.filter(inv => inv.id !== inviteId);
 }
 
 export function clearInboxState() {

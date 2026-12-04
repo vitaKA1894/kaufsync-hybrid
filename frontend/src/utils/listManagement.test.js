@@ -14,8 +14,8 @@ console.log('Testing list create/delete hardening and Kaufpilot rebranding...');
 const dashboardSrc = fs.readFileSync(path.join(srcDir, 'views/Dashboard.vue'), 'utf-8');
 assert.ok(dashboardSrc.includes('isCreatingList'), 'Dashboard must guard list creation against double-submit');
 assert.ok(dashboardSrc.includes('isDeletingList'), 'Dashboard must guard list deletion against double-submit');
-assert.ok(dashboardSrc.includes('errData?.detail'), 'Dashboard must extract backend detail message on failure');
-assert.ok(dashboardSrc.includes('await saveLocalLists(shoppingLists.value)'), 'Dashboard must persist list create/delete to Dexie');
+assert.ok(dashboardSrc.includes('extractErrorDetail'), 'Dashboard must extract backend detail message on failure');
+assert.ok(dashboardSrc.includes('upsertLocalList(created)') && dashboardSrc.includes('removeLocalList(deletedListId)'), 'Dashboard must persist list create/delete to Dexie cleanly');
 assert.ok(/if \(deleted\) \{\r?\n\s+showDeleteMarketConfirm\.value = false;/.test(dashboardSrc), 'Delete ConfirmModal must remain open until deletion completes');
 assert.ok(dashboardSrc.includes('requestDeleteMarket(selectedListForOptions); closeActionSheet();'), 'Options sheet delete must use ConfirmModal');
 

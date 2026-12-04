@@ -54,8 +54,11 @@ import {
   formattedBadgeCount,
   refreshInbox,
   clearAllNotifications,
-  formatRelativeTime
+  formatRelativeTime,
+  removeIncomingJoinRequest,
+  removePendingInvitation
 } from '../utils/inboxService';
+import { fetchWithTimeout, extractErrorDetail } from '../utils/httpClient';
 
 const router = useRouter();
 const route = useRoute();
@@ -87,8 +90,26 @@ watch(activeTab, (tab) => {
   }
 });
 
-const processingRequestIds = ref(new Set());
-const isProcessingReq = (id) => processingRequestIds.value.has(id);
+const processingRequestActions = ref({});
+const isProcessingReq = (id) => Boolean(processingRequestActions.value[id]);
+const getReqActionLabel = (id, action, defaultLabel) => {
+  const active = processingRequestActions.value[id];
+  if (active !== action) return defaultLabel;
+  if (action === 'approve') return 'Wird freigegeben…';
+  if (action === 'accept') return 'Wird angenommen…';
+  if (action === 'reject' || action === 'decline') return 'Wird abgelehnt…';
+  return defaultLabel;
+};
+
+const setReqActionBusy = (id, action) => {
+  processingRequestActions.value = { ...processingRequestActions.value, [id]: action };
+};
+
+const clearReqActionBusy = (id) => {
+  const next = { ...processingRequestActions.value };
+  delete next[id];
+  processingRequestActions.value = next;
+};
 
 const handleJoinRequestAction = async (req, action) => {
   if (!req || isProcessingReq(req.id)) return;
@@ -96,33 +117,31 @@ const handleJoinRequestAction = async (req, action) => {
     toastError('Offline – Aktion nicht möglich');
     return;
   }
-  const nextSet = new Set(processingRequestIds.value);
-  nextSet.add(req.id);
-  processingRequestIds.value = nextSet;
+  setReqActionBusy(req.id, action);
   try {
     const token = localStorage.getItem('token');
-    const res = await fetch(apiUrl(`/api/lists/${req.list_id}/join-requests/${req.id}/${action}`), {
+    const res = await fetchWithTimeout(apiUrl(`/api/lists/${req.list_id}/join-requests/${req.id}/${action}`), {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` }
     });
     if (res.status === 400 || res.status === 404) {
+      removeIncomingJoinRequest(req.id);
       toastInfo('Anfrage bereits bearbeitet');
-      await refreshInbox();
+      refreshInbox().catch(() => {});
       return;
     }
-    if (!res.ok) throw new Error();
+    if (!res.ok) throw new Error(await extractErrorDetail(res, 'Aktion fehlgeschlagen'));
+    removeIncomingJoinRequest(req.id);
     if (action === 'approve') {
       toastSuccess(`${req.display_name} freigegeben`);
     } else {
       toastInfo('Anfrage abgelehnt');
     }
-    await refreshInbox();
-  } catch {
-    toastError('Aktion fehlgeschlagen');
+    refreshInbox().catch(() => {});
+  } catch (err) {
+    toastError(err?.message || 'Aktion fehlgeschlagen');
   } finally {
-    const doneSet = new Set(processingRequestIds.value);
-    doneSet.delete(req.id);
-    processingRequestIds.value = doneSet;
+    clearReqActionBusy(req.id);
   }
 };
 
@@ -132,34 +151,32 @@ const handleInvitationAction = async (inv, action) => {
     toastError('Offline – Aktion nicht möglich');
     return;
   }
-  const nextSet = new Set(processingRequestIds.value);
-  nextSet.add(inv.id);
-  processingRequestIds.value = nextSet;
+  setReqActionBusy(inv.id, action);
   try {
     const token = localStorage.getItem('token');
-    const res = await fetch(apiUrl(`/api/invitations/${inv.id}/respond?action=${action}`), {
+    const res = await fetchWithTimeout(apiUrl(`/api/invitations/${inv.id}/respond?action=${action}`), {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` }
     });
     if (res.status === 400 || res.status === 404) {
+      removePendingInvitation(inv.id);
       toastInfo('Einladung bereits bearbeitet');
-      await refreshInbox();
+      refreshInbox().catch(() => {});
       return;
     }
-    if (!res.ok) throw new Error();
+    if (!res.ok) throw new Error(await extractErrorDetail(res, 'Aktion fehlgeschlagen'));
+    removePendingInvitation(inv.id);
     if (action === 'accept') {
       toastSuccess('Einladung angenommen');
     } else {
       toastInfo('Einladung abgelehnt');
     }
-    await refreshInbox();
-    await loadShoppingListsAndCards();
-  } catch {
-    toastError('Aktion fehlgeschlagen');
+    refreshInbox().catch(() => {});
+    loadShoppingListsAndCards().catch(() => {});
+  } catch (err) {
+    toastError(err?.message || 'Aktion fehlgeschlagen');
   } finally {
-    const doneSet = new Set(processingRequestIds.value);
-    doneSet.delete(inv.id);
-    processingRequestIds.value = doneSet;
+    clearReqActionBusy(inv.id);
   }
 };
 
@@ -1169,7 +1186,7 @@ onMounted(async () => {
                     :disabled="!isOnline || isProcessingReq(req.id)"
                     @click="handleJoinRequestAction(req, 'approve')"
                   >
-                    Freigeben
+                    {{ getReqActionLabel(req.id, 'approve', 'Freigeben') }}
                   </button>
                   <button
                     type="button"
@@ -1177,7 +1194,7 @@ onMounted(async () => {
                     :disabled="!isOnline || isProcessingReq(req.id)"
                     @click="handleJoinRequestAction(req, 'reject')"
                   >
-                    Ablehnen
+                    {{ getReqActionLabel(req.id, 'reject', 'Ablehnen') }}
                   </button>
                 </div>
               </div>
@@ -1202,7 +1219,7 @@ onMounted(async () => {
                     :disabled="!isOnline || isProcessingReq(inv.id)"
                     @click="handleInvitationAction(inv, 'accept')"
                   >
-                    Annehmen
+                    {{ getReqActionLabel(inv.id, 'accept', 'Annehmen') }}
                   </button>
                   <button
                     type="button"
@@ -1210,7 +1227,7 @@ onMounted(async () => {
                     :disabled="!isOnline || isProcessingReq(inv.id)"
                     @click="handleInvitationAction(inv, 'decline')"
                   >
-                    Ablehnen
+                    {{ getReqActionLabel(inv.id, 'decline', 'Ablehnen') }}
                   </button>
                 </div>
               </div>

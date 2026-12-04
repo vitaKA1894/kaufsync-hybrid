@@ -1,6 +1,7 @@
 import { ref } from 'vue';
 import { db } from '../db/index.js';
 import { apiUrl } from '../config/api.js';
+import { fetchWithTimeout } from '../utils/httpClient.js';
 import { normalizeCategory } from '../utils/categories.js';
 import { applyTransferOptimistically, isItemCompleted } from '../utils/itemTransfer.js';
 
@@ -155,6 +156,49 @@ export async function saveLocalLists(lists) {
 }
 
 /**
+ * Fast single-list local persistence after creating a list so UI never waits on full multi-list Dexie writes.
+ */
+export async function upsertLocalList(list) {
+  if (!list || !list.id) return;
+  try {
+    await db.lists.put({
+      id: list.id,
+      name: list.name,
+      icon_name: list.icon_name,
+      created_by: list.created_by,
+      creator: list.creator || null,
+      share_code: list.share_code,
+      readonly_token: list.readonly_token,
+      readonly_enabled: list.readonly_enabled,
+      updated_at: list.created_at,
+      members: list.members || [],
+      items: list.items || []
+    });
+  } catch (e) {
+    console.warn('Error upserting local list:', e);
+  }
+  notifyWidgetSyncHooks();
+}
+
+/**
+ * Fast single-list local removal after deleting/leaving a list.
+ */
+export async function removeLocalList(listId) {
+  if (!listId) return;
+  try {
+    await db.transaction('rw', db.lists, db.items, db.syncQueue, async () => {
+      await db.lists.delete(listId);
+      await db.items.where('list_id').equals(listId).delete();
+      await db.syncQueue.where('list_id').equals(listId).delete();
+    });
+    await updatePendingCount();
+  } catch (e) {
+    console.warn('Error removing local list:', e);
+  }
+  notifyWidgetSyncHooks();
+}
+
+/**
  * Read items for a specific list from Dexie (0 ms latency).
  */
 export async function getLocalListItems(listId) {
@@ -300,7 +344,7 @@ export async function processSyncQueue() {
         }))
       };
 
-      const response = await fetch(apiUrl(`/api/lists/${listId}/sync`), {
+      const response = await fetchWithTimeout(apiUrl(`/api/lists/${listId}/sync`), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -409,7 +453,7 @@ async function fetchServerListDelta(listId) {
 
   try {
     const lastSync = localStorage.getItem(`last_synced_${listId}`);
-    const response = await fetch(apiUrl(`/api/lists/${listId}/sync`), {
+    const response = await fetchWithTimeout(apiUrl(`/api/lists/${listId}/sync`), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -531,7 +575,7 @@ export async function transferItemsOfflineFirst({
         .filter(m => m.list_id === sourceListId || m.list_id === targetListId)
         .count();
       if (pendingForLists === 0) {
-        const res = await fetch(apiUrl('/api/items/transfer'), {
+        const res = await fetchWithTimeout(apiUrl('/api/items/transfer'), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

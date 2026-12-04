@@ -56,16 +56,35 @@ jobs:
           cd frontend
           npx cap sync android
 
+      - name: Configure Persistent Signing Keystore (if secret present)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PW: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > frontend/android/app/kaufpilot-signing.keystore
+            echo "ANDROID_KEYSTORE_PATH=kaufpilot-signing.keystore" >> "$GITHUB_ENV"
+            echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PW" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASSWORD=$KEY_PW" >> "$GITHUB_ENV"
+            echo "Persistent CI signing keystore configured."
+          else
+            echo "No ANDROID_KEYSTORE_BASE64 secret configured; falling back to repository debug keystore."
+          fi
+
       - name: Build Android Debug APK
         run: |
           cd frontend/android
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
-      - name: Prepare APK Output
+      - name: Prepare APK Output & Log Signing SHA-256
         run: |
           mkdir -p build-output
           cp frontend/android/app/build/outputs/apk/debug/app-debug.apk build-output/Kaufpilot.apk
+          keytool -printcert -jarfile build-output/Kaufpilot.apk | grep -E "SHA256:|Owner:|Issuer:" || true
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4

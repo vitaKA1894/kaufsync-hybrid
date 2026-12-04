@@ -17,12 +17,22 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    def ciKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+    def hasCiKeystore = ciKeystorePath != null && !ciKeystorePath.trim().isEmpty() && file(ciKeystorePath).exists()
+
     signingConfigs {
         appSign {
-            storeFile file('kaufsync.keystore')
-            storePassword 'kaufsyncpassword'
-            keyAlias 'kaufsync'
-            keyPassword 'kaufsyncpassword'
+            if (hasCiKeystore) {
+                storeFile file(ciKeystorePath)
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+            } else {
+                storeFile file('kaufsync.keystore')
+                storePassword 'kaufsyncpassword'
+                keyAlias 'kaufsync'
+                keyPassword 'kaufsyncpassword'
+            }
         }
     }
     buildTypes {

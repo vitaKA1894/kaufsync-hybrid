@@ -26,6 +26,10 @@ import { activeBottomToast, dismissBottomToast, toastSuccess } from './utils/toa
 import {
   refreshInbox
 } from './utils/inboxService';
+import {
+  extractInviteCodeFromInput,
+  savePendingInviteCode
+} from './utils/inviteService';
 
 initDesignStyle();
 
@@ -202,6 +206,29 @@ const handleAppResume = async () => {
   await ensurePushSubscription();
 };
 
+let lastHandledInviteUrl = '';
+let lastHandledInviteAt = 0;
+
+const routePendingInviteCode = (inviteCode) => {
+  if (!inviteCode) return;
+  const now = Date.now();
+  if (inviteCode === lastHandledInviteUrl && (now - lastHandledInviteAt) < 800) {
+    return;
+  }
+  lastHandledInviteUrl = inviteCode;
+  lastHandledInviteAt = now;
+
+  savePendingInviteCode(inviteCode);
+  const token = localStorage.getItem('token');
+  const isLoggedIn = Boolean(token && token !== 'undefined');
+  if (isLoggedIn) {
+    router.push('/').catch(() => {});
+    window.dispatchEvent(new CustomEvent('ks-pending-invite'));
+  } else {
+    router.push('/login?invited=1').catch(() => {});
+  }
+};
+
 const handleIncomingShare = (sharedText) => {
   if (!sharedText) return;
   const match = sharedText.match(/https?:\/\/[^\s]+/i);
@@ -215,17 +242,30 @@ const handleIncomingShare = (sharedText) => {
         return;
       }
     }
-    if (targetUrl.includes('/join')) {
-      const codeMatch = targetUrl.match(/code=([a-zA-Z0-9]+)/);
-      if (codeMatch) {
-        router.push(`/join?code=${codeMatch[1]}`);
-        return;
-      }
+    const inviteCode = extractInviteCodeFromInput(targetUrl);
+    if (inviteCode) {
+      routePendingInviteCode(inviteCode);
+      return;
     }
 
     localStorage.setItem('pending_recipe_import', JSON.stringify({ url: targetUrl }));
     router.push(`/share-target?url=${encodeURIComponent(targetUrl)}`);
   }
+};
+
+const handleIncomingAppUrl = (incomingUrl) => {
+  if (!incomingUrl) return;
+  const sc = parseShortcutIntent(incomingUrl);
+  if (sc) {
+    handleIncomingShortcut(sc);
+    return;
+  }
+  const inviteCode = extractInviteCodeFromInput(incomingUrl);
+  if (inviteCode) {
+    routePendingInviteCode(inviteCode);
+    return;
+  }
+  handleIncomingShare(incomingUrl);
 };
 
 const onVisibilityChange = () => {
@@ -316,18 +356,20 @@ onMounted(() => {
     }
   }
 
-  // Listen for deep link URLs opened via Capacitor App plugin
+  // Listen for deep link URLs (warm resume + cold launch) opened via Capacitor App plugin
   try {
     CapApp.addListener('appUrlOpen', (data) => {
       if (data && data.url) {
-        const sc = parseShortcutIntent(data.url);
-        if (sc) {
-          handleIncomingShortcut(sc);
-          return;
-        }
-        handleIncomingShare(data.url);
+        handleIncomingAppUrl(data.url);
       }
     });
+    CapApp.getLaunchUrl()
+      .then((launch) => {
+        if (launch && launch.url) {
+          handleIncomingAppUrl(launch.url);
+        }
+      })
+      .catch(() => {});
   } catch (err) {}
 
   // Native notification actions & routing

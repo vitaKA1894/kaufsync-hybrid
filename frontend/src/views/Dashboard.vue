@@ -13,8 +13,11 @@ import {
   knownContacts,
   refreshInbox,
   refreshKnownContacts,
-  formatRelativeTime
+  formatRelativeTime,
+  removeIncomingJoinRequest,
+  removePendingInvitation
 } from '../utils/inboxService';
+import { fetchWithTimeout, extractErrorDetail } from '../utils/httpClient';
 
 const getShareBaseUrl = () => (
   typeof window !== 'undefined' && window.location?.origin?.startsWith('http')
@@ -28,8 +31,10 @@ import CategoryIcon from '../components/CategoryIcon.vue';
 import CulinaryBackdrop from '../components/CulinaryBackdrop.vue';
 import UiIcon from '../components/UiIcon.vue';
 import ConfirmModal from '../components/ConfirmModal.vue';
+import InviteConfirmModal from '../components/InviteConfirmModal.vue';
+import { consumePendingInviteCode, extractInviteCodeFromInput } from '../utils/inviteService';
 import { useBottomSheetDrag } from '../utils/useBottomSheetDrag';
-import { getLocalLists, saveLocalLists, isOnline } from '../services/syncService';
+import { getLocalLists, saveLocalLists, upsertLocalList, removeLocalList, isOnline } from '../services/syncService';
 import { syncTemplates } from '../services/templateService';
 import { syncSnapshotToNativeWidget } from '../services/widgetBridgeService';
 import { clearListNoteHistory } from '../utils/articleNoteHistory';
@@ -172,6 +177,7 @@ watch(newListName, (newVal) => {
 });
 
 const selectPreset = (store) => {
+  if (isCreatingList.value) return;
   newListName.value = store.name;
   selectedIcon.value = store.name;
 };
@@ -289,14 +295,14 @@ const notifyShoppingStartedForMarket = async (list) => {
   }
   try {
     const token = localStorage.getItem('token');
-    const response = await fetch(apiUrl(`/api/lists/${list.id}/start-shopping`), {
+    const response = await fetchWithTimeout(apiUrl(`/api/lists/${list.id}/start-shopping`), {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${token}` }
     });
-    if (!response.ok) throw new Error();
+    if (!response.ok) throw new Error(await extractErrorDetail(response, 'Push nicht gesendet'));
     toastSuccess('Push an Gruppe gesendet');
-  } catch {
-    toastError('Push nicht gesendet');
+  } catch (err) {
+    toastError(err?.message || 'Push nicht gesendet');
   }
 };
 
@@ -309,8 +315,29 @@ const openMarketShareSheet = (list) => {
   refreshKnownContacts();
 };
 
-const processingShareActionIds = ref(new Set());
-const isShareActionBusy = (id) => processingShareActionIds.value.has(id);
+const processingShareActions = ref({});
+const isShareActionBusy = (id) => Boolean(processingShareActions.value[id]);
+const getShareActionLabel = (id, action, defaultLabel) => {
+  const active = processingShareActions.value[id];
+  if (!active) return defaultLabel;
+  if (active === action) {
+    if (action === 'approve' || action === 'grant') return 'Wird freigegeben…';
+    if (action === 'reject') return 'Wird abgelehnt…';
+  }
+  return defaultLabel;
+};
+const isSharingMarketLink = ref(false);
+const isSharingReadonlyLink = ref(false);
+
+const setShareActionBusy = (id, action) => {
+  processingShareActions.value = { ...processingShareActions.value, [id]: action };
+};
+
+const clearShareActionBusy = (id) => {
+  const next = { ...processingShareActions.value };
+  delete next[id];
+  processingShareActions.value = next;
+};
 
 const isShareTargetOwner = computed(() => {
   const list = shareTargetMarket.value;
@@ -331,21 +358,21 @@ const handleShareJoinRequest = async (req, action) => {
     toastError('Offline – Aktion nicht möglich');
     return;
   }
-  const next = new Set(processingShareActionIds.value);
-  next.add(req.id);
-  processingShareActionIds.value = next;
+  setShareActionBusy(req.id, action);
   try {
     const token = localStorage.getItem('token');
-    const res = await fetch(apiUrl(`/api/lists/${req.list_id}/join-requests/${req.id}/${action}`), {
+    const res = await fetchWithTimeout(apiUrl(`/api/lists/${req.list_id}/join-requests/${req.id}/${action}`), {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` }
     });
     if (res.status === 400 || res.status === 404) {
+      removeIncomingJoinRequest(req.id);
       toastInfo('Anfrage bereits bearbeitet');
-      await refreshInbox();
+      refreshInbox({ includeNotifications: false }).catch(() => {});
       return;
     }
-    if (!res.ok) throw new Error();
+    if (!res.ok) throw new Error(await extractErrorDetail(res, 'Aktion fehlgeschlagen'));
+    removeIncomingJoinRequest(req.id);
     if (action === 'approve') {
       if (shareTargetMarket.value && shareTargetMarket.value.id === req.list_id) {
         const members = Array.isArray(shareTargetMarket.value.members) ? [...shareTargetMarket.value.members] : [];
@@ -354,17 +381,16 @@ const handleShareJoinRequest = async (req, action) => {
           shareTargetMarket.value.members = members;
         }
       }
+      try { localStorage.setItem('cachedLists', JSON.stringify(shoppingLists.value)); } catch {}
       toastSuccess(`${req.display_name} freigegeben`);
     } else {
       toastInfo('Anfrage abgelehnt');
     }
-    await refreshInbox();
-  } catch {
-    toastError('Aktion fehlgeschlagen');
+    refreshInbox({ includeNotifications: false }).catch(() => {});
+  } catch (err) {
+    toastError(err?.message || 'Aktion fehlgeschlagen');
   } finally {
-    const done = new Set(processingShareActionIds.value);
-    done.delete(req.id);
-    processingShareActionIds.value = done;
+    clearShareActionBusy(req.id);
   }
 };
 
@@ -375,12 +401,10 @@ const grantKnownContact = async (contact) => {
     toastError('Offline – Aktion nicht möglich');
     return;
   }
-  const next = new Set(processingShareActionIds.value);
-  next.add(contact.id);
-  processingShareActionIds.value = next;
+  setShareActionBusy(contact.id, 'grant');
   try {
     const token = localStorage.getItem('token');
-    const res = await fetch(apiUrl(`/api/lists/${list.id}/members/direct`), {
+    const res = await fetchWithTimeout(apiUrl(`/api/lists/${list.id}/members/direct`), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -388,7 +412,7 @@ const grantKnownContact = async (contact) => {
       },
       body: JSON.stringify({ user_id: contact.id })
     });
-    if (!res.ok) throw new Error();
+    if (!res.ok) throw new Error(await extractErrorDetail(res, 'Freigabe fehlgeschlagen'));
     const data = await res.json();
     const members = Array.isArray(list.members) ? [...list.members] : [];
     if (!members.some(m => m.id === contact.id)) {
@@ -397,33 +421,36 @@ const grantKnownContact = async (contact) => {
     }
     try { localStorage.setItem('cachedLists', JSON.stringify(shoppingLists.value)); } catch {}
     toastSuccess(data.already_member ? `${contact.display_name} ist bereits Mitglied` : `${contact.display_name} freigegeben`);
-    await refreshInbox();
-  } catch {
-    toastError('Freigabe fehlgeschlagen');
+    refreshInbox({ includeNotifications: false }).catch(() => {});
+  } catch (err) {
+    toastError(err?.message || 'Freigabe fehlgeschlagen');
   } finally {
-    const done = new Set(processingShareActionIds.value);
-    done.delete(contact.id);
-    processingShareActionIds.value = done;
+    clearShareActionBusy(contact.id);
   }
 };
 
 const shareMarketJoinLink = async () => {
   const list = shareTargetMarket.value;
-  if (!list) return;
+  if (!list || isSharingMarketLink.value) return;
   if (!isOnline.value) {
     toastError('Offline – Teilen nicht möglich');
     return;
   }
-  const joinLink = `${getPublicAppUrl()}/join?code=${list.share_code}`;
-  const res = await shareLink({
-    title: `Kaufpilot - ${list.name}`,
-    text: `Tritt meiner Einkaufsliste „${list.name}“ auf Kaufpilot bei!`,
-    url: joinLink
-  });
-  if (res.outcome === 'copied') {
-    toastSuccess('Einladungs-Link kopiert');
-  } else if (res.outcome === 'error') {
-    toastError('Teilen fehlgeschlagen');
+  isSharingMarketLink.value = true;
+  try {
+    const joinLink = `${getPublicAppUrl()}/join?code=${list.share_code}`;
+    const res = await shareLink({
+      title: `Kaufpilot - ${list.name}`,
+      text: `Tritt meiner Einkaufsliste „${list.name}“ auf Kaufpilot bei!`,
+      url: joinLink
+    });
+    if (res.outcome === 'copied') {
+      toastSuccess('Einladungs-Link kopiert');
+    } else if (res.outcome === 'error') {
+      toastError('Teilen fehlgeschlagen');
+    }
+  } finally {
+    isSharingMarketLink.value = false;
   }
 };
 
@@ -448,7 +475,7 @@ const toggleMarketReadonly = async (event) => {
   const prev = !!list.readonly_enabled;
   try {
     const token = localStorage.getItem('token');
-    const res = await fetch(apiUrl(`/api/lists/${list.id}/readonly-link`), {
+    const res = await fetchWithTimeout(apiUrl(`/api/lists/${list.id}/readonly-link`), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -456,15 +483,15 @@ const toggleMarketReadonly = async (event) => {
       },
       body: JSON.stringify({ enabled: !prev })
     });
-    if (!res.ok) throw new Error();
+    if (!res.ok) throw new Error(await extractErrorDetail(res, 'Nur-Lesen Link fehlgeschlagen'));
     const data = await res.json();
     list.readonly_enabled = data.readonly_enabled;
     list.readonly_token = data.readonly_token;
     try { localStorage.setItem('cachedLists', JSON.stringify(shoppingLists.value)); } catch {}
     toastSuccess(data.readonly_enabled ? 'Nur-Lesen Link aktiv' : 'Nur-Lesen Link deaktiviert');
-  } catch {
+  } catch (err) {
     if (event?.target) event.target.checked = prev;
-    toastError('Nur-Lesen Link fehlgeschlagen');
+    toastError(err?.message || 'Nur-Lesen Link fehlgeschlagen');
   } finally {
     isTogglingMarketReadonly.value = false;
   }
@@ -739,7 +766,7 @@ const loadLists = async () => {
   // 2. Fetch fresh lists from API if online
   try {
     const token = localStorage.getItem('token');
-    const response = await fetch(apiUrl('/api/lists'), { headers: { 'Authorization': `Bearer ${token}` } });
+    const response = await fetchWithTimeout(apiUrl('/api/lists'), { headers: { 'Authorization': `Bearer ${token}` } }, 11000);
     if (response.status === 401) {
       localStorage.removeItem('token');
       localStorage.removeItem('isLoggedIn');
@@ -753,7 +780,7 @@ const loadLists = async () => {
     try {
       localStorage.setItem('cachedLists', JSON.stringify(data));
     } catch (e) {}
-    await saveLocalLists(data);
+    saveLocalLists(data).catch(() => {});
     if (isOnline.value && token) {
       getAllCards(token).catch(() => {});
     }
@@ -768,7 +795,7 @@ const loadLists = async () => {
 const loadInvitations = async () => {
   try {
     const token = localStorage.getItem('token');
-    const response = await fetch(apiUrl('/api/invitations'), { headers: { 'Authorization': `Bearer ${token}` } });
+    const response = await fetchWithTimeout(apiUrl('/api/invitations'), { headers: { 'Authorization': `Bearer ${token}` } }, 9000);
     if (!response.ok) throw new Error('Fehler beim Laden von Einladungen');
     const data = await response.json();
     invitations.value = data;
@@ -780,22 +807,24 @@ const loadInvitations = async () => {
 const respondToInvitation = async (inviteId, action) => {
   try {
     const token = localStorage.getItem('token');
-    const response = await fetch(apiUrl(`/api/invitations/${inviteId}/respond?action=${action}`), {
+    const response = await fetchWithTimeout(apiUrl(`/api/invitations/${inviteId}/respond?action=${action}`), {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${token}` }
     });
 
-    if (!response.ok) throw new Error('Fehler beim Antworten auf die Einladung');
+    if (!response.ok) throw new Error(await extractErrorDetail(response, 'Fehler beim Antworten auf die Einladung'));
 
+    removePendingInvitation(inviteId);
+    invitations.value = invitations.value.filter(i => i.id !== inviteId);
     successMessage.value = action === 'accept' ? 'Einladung angenommen' : 'Einladung abgelehnt';
     setTimeout(() => successMessage.value = '', 3000);
 
-    await loadInvitations();
+    loadInvitations();
     if (action === 'accept') {
       await loadLists();
     }
   } catch (error) {
-    errorMessage.value = error.message;
+    errorMessage.value = error?.message || 'Fehler beim Antworten auf die Einladung';
     setTimeout(() => errorMessage.value = '', 3000);
   }
 };
@@ -821,18 +850,13 @@ const createNewList = async () => {
     }
     const finalIcon = selectedIcon.value || fallbackCartIcon;
 
-    const response = await fetch(apiUrl('/api/lists'), {
+    const response = await fetchWithTimeout(apiUrl('/api/lists'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
       body: JSON.stringify({ name: trimmedName, icon_name: finalIcon })
     });
     if (!response.ok) {
-      let detail = '';
-      try {
-        const errData = await response.json();
-        detail = errData?.detail ? String(errData.detail) : '';
-      } catch {}
-      throw new Error(detail || 'Liste konnte nicht erstellt werden.');
+      throw new Error(await extractErrorDetail(response, 'Liste konnte nicht erstellt werden.'));
     }
     const created = await response.json();
     const existingIdx = shoppingLists.value.findIndex(l => l.id === created.id);
@@ -842,7 +866,7 @@ const createNewList = async () => {
       shoppingLists.value.push(created);
     }
     try { localStorage.setItem('cachedLists', JSON.stringify(shoppingLists.value)); } catch {}
-    await saveLocalLists(shoppingLists.value);
+    upsertLocalList(created).catch(() => {});
     syncSnapshotToNativeWidget();
     successMessage.value = 'Liste erstellt.';
     isCreatingList.value = false;
@@ -854,28 +878,32 @@ const createNewList = async () => {
   }
 };
 
-const handlePendingJoinCode = async () => {
-  const pendingCode = localStorage.getItem('pending_join_code') || router.currentRoute.value.query.code;
-  if (!pendingCode) return;
-  localStorage.removeItem('pending_join_code');
-  try {
-    const token = localStorage.getItem('token');
-    const response = await fetch(apiUrl('/api/lists/join'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-      body: JSON.stringify({ share_code: String(pendingCode).trim() })
-    });
-    if (!response.ok) throw new Error();
-    const res = await response.json();
-    if (res.status === 'already_member') {
-      router.push(`/list/${res.list_id}`);
-    } else {
-      successMessage.value = res.message || "Beitrittsanfrage gesendet. Der Besitzer muss dich freischalten.";
-      setTimeout(() => successMessage.value = '', 5000);
-    }
-  } catch (err) {
-    errorMessage.value = "Ungültiger Einladungs-Link oder Fehler beim Beitreten.";
-    setTimeout(() => errorMessage.value = '', 4000);
+const showInviteConfirmModal = ref(false);
+const pendingInviteCode = ref('');
+
+const handlePendingJoinCode = () => {
+  const queryCode = router.currentRoute.value.query.code
+    ? String(router.currentRoute.value.query.code).trim().toUpperCase()
+    : extractInviteCodeFromInput(router.currentRoute.value.fullPath);
+  const storedCode = consumePendingInviteCode();
+  const code = queryCode || storedCode;
+  if (!code) return;
+  pendingInviteCode.value = code;
+  showInviteConfirmModal.value = true;
+  if (router.currentRoute.value.query.code) {
+    router.replace({ path: '/' });
+  }
+};
+
+const closeInviteModal = () => {
+  showInviteConfirmModal.value = false;
+  pendingInviteCode.value = '';
+};
+
+const openInvitedList = (listId) => {
+  closeInviteModal();
+  if (listId) {
+    router.push(`/list/${listId}`);
   }
 };
 
@@ -898,23 +926,18 @@ const deleteList = async () => {
       router.push('/login');
       return false;
     }
-    const response = await fetch(apiUrl(`/api/lists/${targetList.id}`), {
+    const response = await fetchWithTimeout(apiUrl(`/api/lists/${targetList.id}`), {
       method: 'DELETE',
       headers: { 'Authorization': `Bearer ${token}` }
     });
     if (!response.ok) {
-      let detail = '';
-      try {
-        const errData = await response.json();
-        detail = errData?.detail ? String(errData.detail) : '';
-      } catch {}
-      throw new Error(detail || 'Liste konnte nicht gelöscht werden.');
+      throw new Error(await extractErrorDetail(response, 'Liste konnte nicht gelöscht werden.'));
     }
 
     const deletedListId = targetList.id;
     shoppingLists.value = shoppingLists.value.filter(l => l.id !== deletedListId);
     try { localStorage.setItem('cachedLists', JSON.stringify(shoppingLists.value)); } catch {}
-    await saveLocalLists(shoppingLists.value);
+    removeLocalList(deletedListId).catch(() => {});
     syncSnapshotToNativeWidget();
     clearListNoteHistory(deletedListId);
     clearListConsumptionData(deletedListId);
@@ -1003,14 +1026,17 @@ onMounted(() => {
   handlePendingJoinCode();
   handleDashboardShortcutQuery();
   watch(() => router.currentRoute.value.query, () => {
+    handlePendingJoinCode();
     handleDashboardShortcutQuery();
   });
+  window.addEventListener('ks-pending-invite', handlePendingJoinCode);
   window.addEventListener('online', updateOnlineStatus);
   window.addEventListener('offline', updateOnlineStatus);
 });
 
 onUnmounted(() => {
   closeWebSockets();
+  window.removeEventListener('ks-pending-invite', handlePendingJoinCode);
   window.removeEventListener('online', updateOnlineStatus);
   window.removeEventListener('offline', updateOnlineStatus);
 });
@@ -1194,7 +1220,7 @@ onUnmounted(() => {
     </div>
 
     <transition name="scrim-fade">
-      <div v-if="showOptionsSheet || activeModal === 'create'" class="ks-sheet-scrim" @click="closeActionSheet(); closeModal();"></div>
+      <div v-if="showOptionsSheet || activeModal === 'create'" class="ks-sheet-scrim" @click="if (!isCreatingList && !isDeletingList) { closeActionSheet(); closeModal(); }"></div>
     </transition>
 
     <!-- LIST OPTIONS SHEET -->
@@ -1244,7 +1270,7 @@ onUnmounted(() => {
             <h2 class="modern-modal-title">Neue Einkaufsliste</h2>
             <p class="modern-modal-subtitle">Wähle deinen Markt oder gib einen Namen ein</p>
           </div>
-          <button class="modal-close-icon-btn" @click="closeModal" aria-label="Schließen">
+          <button class="modal-close-icon-btn" :disabled="isCreatingList" @click="closeModal" aria-label="Schließen">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
               <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
             </svg>
@@ -1262,7 +1288,7 @@ onUnmounted(() => {
             :key="store.name"
             class="preset-btn"
             :class="{ 'active': newListName.toLowerCase() === store.name.toLowerCase() }"
-            :disabled="!isOnline"
+            :disabled="!isOnline || isCreatingList"
             @click="selectPreset(store)"
           >
             <div class="store-svg-container">
@@ -1349,6 +1375,14 @@ onUnmounted(() => {
       </div>
     </transition>
 
+    <!-- INVITATION CONFIRMATION MODAL -->
+    <InviteConfirmModal
+      :is-open="showInviteConfirmModal"
+      :invite-code="pendingInviteCode"
+      @close="closeInviteModal"
+      @open-list="openInvitedList"
+    />
+
     <!-- MANDATORY DELETE CONFIRMATION DIALOG -->
     <ConfirmModal
       :show="showDeleteMarketConfirm"
@@ -1405,7 +1439,7 @@ onUnmounted(() => {
                   :disabled="!isOnline || isShareActionBusy(req.id)"
                   @click="handleShareJoinRequest(req, 'approve')"
                 >
-                  Freigeben
+                  {{ getShareActionLabel(req.id, 'approve', 'Freigeben') }}
                 </button>
                 <button
                   type="button"
@@ -1413,7 +1447,7 @@ onUnmounted(() => {
                   :disabled="!isOnline || isShareActionBusy(req.id)"
                   @click="handleShareJoinRequest(req, 'reject')"
                 >
-                  Ablehnen
+                  {{ getShareActionLabel(req.id, 'reject', 'Ablehnen') }}
                 </button>
               </div>
             </div>
@@ -1441,15 +1475,15 @@ onUnmounted(() => {
                 :disabled="!isOnline || isShareActionBusy(contact.id)"
                 @click="grantKnownContact(contact)"
               >
-                + Freigeben
+                {{ getShareActionLabel(contact.id, 'grant', '+ Freigeben') }}
               </button>
             </div>
           </div>
 
           <!-- 3. LINK-SHARING CONTROLS -->
           <div class="market-share-row">
-            <button type="button" class="ks-btn-pill-primary market-share-main-btn" @click="shareMarketJoinLink">
-              Einladungs-Link teilen
+            <button type="button" class="ks-btn-pill-primary market-share-main-btn" :disabled="!isOnline || isSharingMarketLink" @click="shareMarketJoinLink">
+              {{ isSharingMarketLink ? 'Wird geteilt…' : 'Einladungs-Link teilen' }}
             </button>
             <button type="button" class="market-copy-icon-btn" @click="copyMarketJoinLinkOnly" aria-label="Einladungs-Link kopieren" title="Link kopieren">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>

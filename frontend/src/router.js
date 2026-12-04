@@ -9,6 +9,7 @@ import LockedView from './views/LockedView.vue';
 import ResetPassword from './views/ResetPassword.vue';
 import PublicListView from './views/PublicListView.vue';
 import DeleteAccount from './views/DeleteAccount.vue';
+import { extractInviteCodeFromInput, savePendingInviteCode } from './utils/inviteService';
 
 const routes = [
   {
@@ -72,7 +73,17 @@ const routes = [
   {
     path: '/join',
     name: 'JoinList',
-    component: Dashboard, // Doesn't matter, will be redirected by guard
+    component: Dashboard, // Handled in navigation guard
+  },
+  {
+    path: '/invite/:token',
+    name: 'InviteToken',
+    component: Dashboard, // Handled in navigation guard
+  },
+  {
+    path: '/lists/invite/:token',
+    name: 'ListsInviteToken',
+    component: Dashboard, // Handled in navigation guard
   },
   {
     path: '/share-target',
@@ -127,15 +138,15 @@ router.beforeEach((to, from, next) => {
     return;
   }
 
-  if (to.name === 'JoinList') {
-    const code = to.query.code;
+  if (to.name === 'JoinList' || to.name === 'InviteToken' || to.name === 'ListsInviteToken') {
+    const code = extractInviteCodeFromInput(to.fullPath) || to.params?.token || to.query?.code;
     if (code) {
-      localStorage.setItem('pending_join_code', code);
+      savePendingInviteCode(code);
     }
     if (isLoggedIn) {
       next('/');
     } else {
-      next('/login');
+      next('/login?invited=1');
     }
     return;
   }
