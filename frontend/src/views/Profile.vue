@@ -7,11 +7,7 @@ import { isOnline } from '../services/syncService';
 import {
   getNotificationPermissionStatus,
   requestNotificationPermission,
-  triggerTestNotification,
-  syncNativeNotificationService,
-  stopNativeNotificationService,
-  getNativeServiceDiagnostics,
-  openAndroidBatterySettings
+  triggerTestNotification
 } from '../utils/notificationService';
 import { isWakeLockSupported } from '../utils/wakeLockService';
 import { isHapticFeedbackEnabled, setHapticFeedbackEnabled, triggerLightHaptic } from '../utils/hapticsService';
@@ -285,16 +281,8 @@ const showBonusCardsSheet = ref(false);
 const bonusCardsDrag = useBottomSheetDrag(() => { showBonusCardsSheet.value = false; });
 const bonusCardsCount = computed(() => Object.keys(loyaltyCardsMap.value).length);
 
-const nativeDiagnostics = ref({
-  isNative: false,
-  running: false,
-  batteryOptimizationIgnored: true,
-  permissionGranted: true
-});
-
 const checkPermissions = async () => {
   permissionStatus.value = await getNotificationPermissionStatus();
-  nativeDiagnostics.value = await getNativeServiceDiagnostics();
 };
 
 const loadUserProfile = async () => {
@@ -338,7 +326,6 @@ const loadUserProfile = async () => {
     setPriceEstimateEnabled(user.value.show_price_estimate);
     user.value.include_deposit_in_estimate = data.include_deposit_in_estimate ?? isDepositEstimateEnabled();
     setDepositEstimateEnabled(user.value.include_deposit_in_estimate);
-    await syncNativeNotificationService({ enabled: user.value.settings_push_async_events });
     await checkPermissions();
   } catch (error) {
     console.error(error);
@@ -411,7 +398,6 @@ const enableNotifications = async () => {
 
     if (granted || permissionStatus.value === 'granted') {
       successMessage.value = 'Benachrichtigungen wurden erfolgreich aktiviert!';
-      await syncNativeNotificationService({ enabled: true });
       await updateProfile(true);
     } else if (permissionStatus.value === 'denied') {
       errorMessage.value = 'Benachrichtigungen sind im Android-System deaktiviert. Bitte in den Handy-Einstellungen aktivieren.';
@@ -434,7 +420,7 @@ const sendTest = async () => {
   isTestingNotification.value = true;
   try {
     await triggerTestNotification({
-      title: 'KaufSync Test',
+      title: 'Kaufpilot Test',
       body: 'Benachrichtigungen funktionieren einwandfrei!'
     });
     successMessage.value = 'Test-Benachrichtigung gesendet!';
@@ -539,7 +525,6 @@ const confirmDeleteAccount = async () => {
     clearLocalUserMappings();
     clearLocalTemplates();
     clearLocalPrices();
-    await stopNativeNotificationService();
     await clearNativeWidgetOnLogout();
     await clearAllLocalData();
     router.push('/login?deleted=1');
@@ -555,7 +540,6 @@ const logout = async () => {
   clearLocalTemplates();
   clearLocalPrices();
   clearLocalPaybackState();
-  await stopNativeNotificationService();
   await clearNativeWidgetOnLogout();
   await clearAllLocalData();
   router.push('/login');
@@ -567,14 +551,8 @@ const goBack = () => router.push('/');
 const isWakeLockAvail = ref(isWakeLockSupported());
 
 const handleTogglePushAsync = async () => {
-  if (user.value.settings_push_async_events) {
-    if (permissionStatus.value !== 'granted') {
-      await requestNotificationPermission();
-    }
-    await syncNativeNotificationService({ enabled: true });
-  } else {
-    await syncNativeNotificationService({ enabled: false });
-    await stopNativeNotificationService();
+  if (user.value.settings_push_async_events && permissionStatus.value !== 'granted') {
+    await requestNotificationPermission();
   }
   await checkPermissions();
   await updateProfile(true);
@@ -1305,28 +1283,6 @@ onMounted(async () => {
                 <span class="ks-switch-slider"></span>
               </label>
             </div>
-
-            <template v-if="user.settings_push_async_events && nativeDiagnostics.isNative && !nativeDiagnostics.batteryOptimizationIgnored">
-              <div class="profile-row-divider"></div>
-              <div class="profile-toggle-row">
-                <div class="profile-row-leading">
-                  <span class="profile-row-icon" style="color: #f59e0b;">
-                    <UiIcon name="ui-wenns-passt" :size="18" color="#f59e0b" />
-                  </span>
-                  <div class="profile-row-text">
-                    <span class="profile-row-title">Hintergrund-Zuverlässigkeit</span>
-                    <span class="profile-row-sub">Akku-Optimierung deaktivieren für sofortige Push-Zustellung</span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  class="profile-inline-pill-btn"
-                  @click="openAndroidBatterySettings"
-                >
-                  Akku-Einstellungen
-                </button>
-              </div>
-            </template>
 
             <template v-if="user.settings_push_async_events">
               <div class="profile-row-divider"></div>

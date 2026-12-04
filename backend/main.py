@@ -231,7 +231,7 @@ def run_15_category_migration(conn) -> bool:
 
 ensure_columns()
 
-app = FastAPI(title="KaufSync API", version="1.0.0")
+app = FastAPI(title="Kaufpilot API", version="1.0.0")
 
 VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY")
 VAPID_PUBLIC_KEY = os.getenv("VAPID_PUBLIC_KEY")
@@ -447,7 +447,7 @@ async def user_websocket_endpoint(websocket: WebSocket, user_id: str, token: Opt
 # --- REST ENDPUNKTE ---
 @app.get("/api/health")
 def health_check():
-    return {"status": "ok", "message": "KaufSync Backend läuft!"}
+    return {"status": "ok", "message": "Kaufpilot Backend läuft!"}
     
 # --- AUTHENTIFIZIERUNG ---
 
@@ -1205,13 +1205,13 @@ def create_and_prune_notification(
     clean_body = _strip_notification_emojis(body)
     if deduplicate:
         titles_to_replace = [clean_title]
-        if clean_title == "KaufSync Test":
-            titles_to_replace.append("🛒 KaufSync Test")
+        if clean_title == "Kaufpilot Test":
+            titles_to_replace.extend(["KaufSync Test", "🛒 KaufSync Test", "🛒 Kaufpilot Test"])
         q = db.query(models.Notification).filter(
             models.Notification.user_id == user_id,
             models.Notification.title.in_(titles_to_replace),
         )
-        if clean_title != "KaufSync Test":
+        if clean_title != "Kaufpilot Test":
             q = q.filter(models.Notification.action_url == action_url)
         q.delete(synchronize_session=False)
 
@@ -1302,7 +1302,7 @@ async def test_push_notification(
     notif = create_and_prune_notification(
         db,
         user_id=current_user.id,
-        title="KaufSync Test",
+        title="Kaufpilot Test",
         body="Benachrichtigungen funktionieren einwandfrei!",
         action_url="/"
     )
@@ -1445,17 +1445,21 @@ async def create_list(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(auth.get_current_user) # SCHUTZ
 ):
+    list_name = (list_data.name or "").strip()
+    if not list_name:
+        raise HTTPException(status_code=400, detail="Listenname darf nicht leer sein.")
+
     # Check if a list with the same name already exists for the user
     existing_list = db.query(models.List).filter(
-        models.List.name == list_data.name,
+        models.List.name == list_name,
         ((models.List.created_by == current_user.id) | (models.List.members.any(id=current_user.id)))
     ).first()
     if existing_list:
         return existing_list
 
     new_list = models.List(
-        name=list_data.name, 
-        icon_name=list_data.icon_name,
+        name=list_name,
+        icon_name=list_data.icon_name or "mdi-cart",
         created_by=current_user.id # Liste an User binden
     )
     db.add(new_list)
@@ -1529,6 +1533,16 @@ async def delete_list(
             return {"status": "ok", "message": "Liste verlassen"}
         raise HTTPException(status_code=403, detail="Keine Berechtigung")
         
+    affected_user_ids = {str(db_list.created_by)} if db_list.created_by else set()
+    affected_user_ids.update(str(m.id) for m in (db_list.members or []) if m and m.id)
+
+    db_list.members.clear()
+    db.flush()
+
+    db.query(models.Item).filter(models.Item.list_id == list_id).delete(synchronize_session=False)
+    db.query(models.ActivityLog).filter(models.ActivityLog.list_id == list_id).delete(synchronize_session=False)
+    db.query(models.ListInvitation).filter(models.ListInvitation.list_id == list_id).delete(synchronize_session=False)
+    db.query(models.ListJoinRequest).filter(models.ListJoinRequest.list_id == list_id).delete(synchronize_session=False)
     db.query(models.ListLoyaltyCard).filter(models.ListLoyaltyCard.list_id == list_id).delete(synchronize_session=False)
     db.query(models.ListPaybackLink).filter(models.ListPaybackLink.list_id == list_id).delete(synchronize_session=False)
     db.query(models.PurchaseEvent).filter(models.PurchaseEvent.list_id == list_id).delete(synchronize_session=False)
@@ -1536,9 +1550,10 @@ async def delete_list(
     db.delete(db_list)
     db.commit()
 
-    await manager.broadcast_user(str(current_user.id), {
-        "event": "LIST_UPDATED"
-    })
+    for uid in affected_user_ids:
+        await manager.broadcast_user(uid, {
+            "event": "LIST_UPDATED"
+        })
 
     return {"status": "ok", "message": "Liste erfolgreich gelöscht"}
 

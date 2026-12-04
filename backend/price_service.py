@@ -245,7 +245,7 @@ def lookup_external_open_price(
     )
     req = urllib.request.Request(
         url,
-        headers={"User-Agent": "KaufSync/1.2 (PriceLookup; contact@kaufsync.de)"},
+        headers={"User-Agent": "Kaufpilot/1.2 (PriceLookup)"},
     )
     try:
         with urllib.request.urlopen(req, timeout=timeout_sec) as resp:

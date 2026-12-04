@@ -271,7 +271,7 @@ const shareResetLink = async () => {
   if (!resetPasswordTarget.value?.url) return;
   const res = await shareLink({
     title: `Passwort-Reset für ${resetPasswordTarget.value.userName}`,
-    text: `Hier ist dein KaufSync Passwort-Reset-Link:`,
+    text: `Hier ist dein Kaufpilot Passwort-Reset-Link:`,
     url: resetPasswordTarget.value.url
   });
   if (res.outcome === 'copied') {
@@ -359,7 +359,7 @@ const loadTrendsData = async () => {
 };
 
 const exportCatalogGaps = async () => {
-  const lines = ['# KaufSync Katalog-Lücken (Anonymisiert)'];
+  const lines = ['# Kaufpilot Katalog-Lücken (Anonymisiert)'];
   lines.push('');
   lines.push('## 1. Kandidaten für neue Icons & Taxonomy');
   if (trendsData.value.missing_items.length === 0) {

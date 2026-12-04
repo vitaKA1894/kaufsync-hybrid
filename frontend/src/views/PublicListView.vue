@@ -291,8 +291,8 @@ const formattedTime = computed(() => {
     <header class="public-header">
       <div class="brand-row">
         <div class="brand-badge">
-          <img src="/kaufsync-logo.png" alt="KaufSync Logo" class="brand-logo-img" />
-          <span class="brand-text">KaufSync</span>
+          <img src="/kaufsync-logo.png" alt="Kaufpilot Logo" class="brand-logo-img" />
+          <span class="brand-text">Kaufpilot</span>
         </div>
         <div class="badge-readonly">
           <span class="pulse-dot"></span>
@@ -620,7 +620,7 @@ const formattedTime = computed(() => {
             <span>Automatische Aktualisierung aktiv (alle 15s)</span>
           </div>
           <div class="footer-app-banner">
-            <p>Gemeinsam smarter einkaufen mit <strong>KaufSync</strong></p>
+            <p>Gemeinsam smarter einkaufen mit <strong>Kaufpilot</strong></p>
             <button class="ks-btn-pill-secondary ks-btn-pill-sm" @click="router.push('/login')">
               Zum Login / App öffnen
             </button>

@@ -19,7 +19,7 @@ import {
 const getShareBaseUrl = () => (
   typeof window !== 'undefined' && window.location?.origin?.startsWith('http')
     ? window.location.origin
-    : 'https://kaufsync.de'
+    : 'https://einkaufsliste.kotrini.de'
 );
 import RecipeImportModal from '../components/RecipeImportModal.vue';
 import SyncStatusBadge from '../components/SyncStatusBadge.vue';
@@ -178,9 +178,9 @@ const selectPreset = (store) => {
 
 // Modals
 const openActionSheet = () => showActionSheet.value = true;
-const closeActionSheet = () => { showActionSheet.value = false; showOptionsSheet.value = false; };
+const closeActionSheet = () => { if (isDeletingList.value) return; showActionSheet.value = false; showOptionsSheet.value = false; };
 const openModal = (mode) => { activeModal.value = mode; showActionSheet.value = false; };
-const closeModal = () => { activeModal.value = null; newListName.value = ''; selectedIcon.value = fallbackCartIcon; };
+const closeModal = () => { if (isCreatingList.value) return; activeModal.value = null; newListName.value = ''; selectedIcon.value = fallbackCartIcon; };
 
 const openOptions = (list, evt = null) => {
   openMarketContextMenu(list, evt);
@@ -416,8 +416,8 @@ const shareMarketJoinLink = async () => {
   }
   const joinLink = `${getPublicAppUrl()}/join?code=${list.share_code}`;
   const res = await shareLink({
-    title: `KaufSync - ${list.name}`,
-    text: `Tritt meiner Einkaufsliste „${list.name}“ auf KaufSync bei!`,
+    title: `Kaufpilot - ${list.name}`,
+    text: `Tritt meiner Einkaufsliste „${list.name}“ auf Kaufpilot bei!`,
     url: joinLink
   });
   if (res.outcome === 'copied') {
@@ -475,7 +475,7 @@ const shareMarketReadonlyLink = async () => {
   if (!list?.readonly_token) return;
   const url = `${getPublicAppUrl()}/s/${list.readonly_token}`;
   const res = await shareLink({
-    title: `KaufSync - ${list.name} (Nur-Lesen)`,
+    title: `Kaufpilot - ${list.name} (Nur-Lesen)`,
     text: `Hier ist die Einkaufsliste „${list.name}“ (Nur-Lesen):`,
     url
   });
@@ -593,19 +593,24 @@ watch(showMarketSortSheet, async (isOpen) => {
   }
 });
 
+const isCreatingList = ref(false);
+const isDeletingList = ref(false);
+
 const requestDeleteMarket = (list) => {
   closeMarketContextMenu();
-  if (!list) return;
+  if (!list || isDeletingList.value) return;
   pendingDeleteMarket.value = list;
   showDeleteMarketConfirm.value = true;
 };
 
 const confirmDeleteMarket = async () => {
-  if (!pendingDeleteMarket.value) return;
+  if (!pendingDeleteMarket.value || isDeletingList.value) return;
   selectedListForOptions.value = pendingDeleteMarket.value;
-  showDeleteMarketConfirm.value = false;
-  pendingDeleteMarket.value = null;
-  await deleteList();
+  const deleted = await deleteList();
+  if (deleted) {
+    showDeleteMarketConfirm.value = false;
+    pendingDeleteMarket.value = null;
+  }
 };
 
 const goToProfile = () => {
@@ -796,27 +801,57 @@ const respondToInvitation = async (inviteId, action) => {
 };
 
 const createNewList = async () => {
+  if (isCreatingList.value) return;
   if (!isOnline.value) {
     errorMessage.value = "Du bist offline. Das Erstellen neuer Listen erfordert eine Internetverbindung.";
-    setTimeout(() => errorMessage.value = '', 4000);
     return;
   }
-  if (!newListName.value.trim()) return;
+  const trimmedName = newListName.value.trim();
+  if (!trimmedName) {
+    errorMessage.value = "Bitte gib einen Listennamen ein.";
+    return;
+  }
+  isCreatingList.value = true;
   errorMessage.value = '';
   try {
     const token = localStorage.getItem('token');
+    if (!token) {
+      router.push('/login');
+      return;
+    }
     const finalIcon = selectedIcon.value || fallbackCartIcon;
-    
+
     const response = await fetch(apiUrl('/api/lists'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-      body: JSON.stringify({ name: newListName.value.trim(), icon_name: finalIcon })
+      body: JSON.stringify({ name: trimmedName, icon_name: finalIcon })
     });
-    if (!response.ok) throw new Error();
+    if (!response.ok) {
+      let detail = '';
+      try {
+        const errData = await response.json();
+        detail = errData?.detail ? String(errData.detail) : '';
+      } catch {}
+      throw new Error(detail || 'Liste konnte nicht erstellt werden.');
+    }
     const created = await response.json();
-    shoppingLists.value.push(created);
+    const existingIdx = shoppingLists.value.findIndex(l => l.id === created.id);
+    if (existingIdx >= 0) {
+      shoppingLists.value[existingIdx] = created;
+    } else {
+      shoppingLists.value.push(created);
+    }
+    try { localStorage.setItem('cachedLists', JSON.stringify(shoppingLists.value)); } catch {}
+    await saveLocalLists(shoppingLists.value);
+    syncSnapshotToNativeWidget();
+    successMessage.value = 'Liste erstellt.';
+    isCreatingList.value = false;
     closeModal();
-  } catch { errorMessage.value = "Liste konnte nicht erstellt werden."; }
+  } catch (err) {
+    errorMessage.value = err?.message || 'Liste konnte nicht erstellt werden.';
+  } finally {
+    isCreatingList.value = false;
+  }
 };
 
 const handlePendingJoinCode = async () => {
@@ -850,31 +885,49 @@ const getInitial = (name) => {
 };
 
 const deleteList = async () => {
-  if (!selectedListForOptions.value) return;
+  const targetList = selectedListForOptions.value || pendingDeleteMarket.value;
+  if (!targetList || isDeletingList.value) return false;
   if (!isOnline.value) {
     errorMessage.value = "Du bist offline. Das Löschen von Listen erfordert eine Internetverbindung.";
-    setTimeout(() => errorMessage.value = '', 4000);
-    return;
+    return false;
   }
+  isDeletingList.value = true;
   try {
     const token = localStorage.getItem('token');
-    const response = await fetch(apiUrl(`/api/lists/${selectedListForOptions.value.id}`), {
+    if (!token) {
+      router.push('/login');
+      return false;
+    }
+    const response = await fetch(apiUrl(`/api/lists/${targetList.id}`), {
       method: 'DELETE',
       headers: { 'Authorization': `Bearer ${token}` }
     });
-    if (!response.ok) throw new Error();
-    
-    const deletedListId = selectedListForOptions.value.id;
+    if (!response.ok) {
+      let detail = '';
+      try {
+        const errData = await response.json();
+        detail = errData?.detail ? String(errData.detail) : '';
+      } catch {}
+      throw new Error(detail || 'Liste konnte nicht gelöscht werden.');
+    }
+
+    const deletedListId = targetList.id;
     shoppingLists.value = shoppingLists.value.filter(l => l.id !== deletedListId);
     try { localStorage.setItem('cachedLists', JSON.stringify(shoppingLists.value)); } catch {}
+    await saveLocalLists(shoppingLists.value);
     syncSnapshotToNativeWidget();
     clearListNoteHistory(deletedListId);
     clearListConsumptionData(deletedListId);
-    successMessage.value = "Liste entfernt.";
+    selectedListForOptions.value = null;
+    isDeletingList.value = false;
     closeActionSheet();
-    setTimeout(() => successMessage.value = '', 3000);
-  } catch {
-    errorMessage.value = "Fehler beim Löschen.";
+    successMessage.value = "Liste entfernt.";
+    return true;
+  } catch (err) {
+    errorMessage.value = err?.message || "Fehler beim Löschen.";
+    return false;
+  } finally {
+    isDeletingList.value = false;
   }
 };
 
@@ -969,7 +1022,7 @@ onUnmounted(() => {
 
     <header class="page-topbar" style="justify-content: space-between;">
       <div style="display: flex; align-items: center; gap: 8px;">
-        <img src="/kaufsync-logo.png" alt="KaufSync Logo" style="height: 48px; object-fit: contain;" />
+        <img src="/kaufsync-logo.png" alt="Kaufpilot Logo" style="height: 48px; object-fit: contain;" />
         <h1 style="margin: 0; font-size: 22px;">Meine Listen</h1>
       </div>
       <div style="display: flex; align-items: center; gap: 8px;">
@@ -1167,7 +1220,7 @@ onUnmounted(() => {
         </div>
 
         <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 8px;">
-          <button class="ks-btn-pill-danger full-width" :disabled="!isOnline" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;" @click="deleteList">
+          <button class="ks-btn-pill-danger full-width" :disabled="!isOnline || isDeletingList" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;" @click="requestDeleteMarket(selectedListForOptions); closeActionSheet();">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
             Liste löschen / verlassen
           </button>
@@ -1220,12 +1273,12 @@ onUnmounted(() => {
         </div>
 
         <div class="ks-field" style="margin-bottom: 24px;">
-          <input v-model="newListName" type="text" placeholder=" " :disabled="!isOnline" @keyup.enter="createNewList" />
+          <input v-model="newListName" type="text" placeholder=" " :disabled="!isOnline || isCreatingList" @keyup.enter="createNewList" />
           <label>Name der Einkaufsliste</label>
         </div>
         <div style="display: flex; gap: 12px; margin-top: auto; padding-top: 8px;">
-          <button class="ks-btn-pill-secondary" style="flex: 1;" @click="closeModal">Abbrechen</button>
-          <button class="ks-btn-pill-primary" style="flex: 1;" :disabled="!newListName.trim() || !isOnline" @click="createNewList">Liste erstellen</button>
+          <button class="ks-btn-pill-secondary" style="flex: 1;" :disabled="isCreatingList" @click="closeModal">Abbrechen</button>
+          <button class="ks-btn-pill-primary" style="flex: 1;" :disabled="!newListName.trim() || !isOnline || isCreatingList" @click="createNewList">{{ isCreatingList ? 'Wird erstellt…' : 'Liste erstellen' }}</button>
         </div>
       </div>
     </transition>
@@ -1300,13 +1353,13 @@ onUnmounted(() => {
     <ConfirmModal
       :show="showDeleteMarketConfirm"
       :is-open="showDeleteMarketConfirm"
-      :title="`„${pendingDeleteMarket?.name || ''}“ wirklich löschen?`"
+      :title="isDeletingList ? `Lösche „${pendingDeleteMarket?.name || ''}“…` : `„${pendingDeleteMarket?.name || ''}“ wirklich löschen?`"
       message="Die Liste und alle darin enthaltenen offenen Artikel werden unwiderruflich entfernt."
-      confirm-text="Endgültig löschen"
+      :confirm-text="isDeletingList ? 'Wird gelöscht…' : 'Endgültig löschen'"
       cancel-text="Abbrechen"
       :is-destructive="true"
       @confirm="confirmDeleteMarket"
-      @cancel="showDeleteMarketConfirm = false; pendingDeleteMarket = null;"
+      @cancel="if (!isDeletingList) { showDeleteMarketConfirm = false; pendingDeleteMarket = null; }"
     />
 
     <!-- MARKET SHARE SHEET -->

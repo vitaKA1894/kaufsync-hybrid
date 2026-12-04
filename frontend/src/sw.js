@@ -36,7 +36,7 @@ self.addEventListener('push', function(event) {
         try {
             data = event.data.json();
         } catch {
-            data = { title: 'KaufSync', body: event.data.text() || '' };
+            data = { title: 'Kaufpilot', body: event.data.text() || '' };
         }
 
         const notifId = data.notification_id || data.id || null;
@@ -56,7 +56,7 @@ self.addEventListener('push', function(event) {
         event.waitUntil(
             isDuplicatePushNotification(notifId).then((isDup) => {
                 if (isDup) return;
-                return self.registration.showNotification(data.title || 'KaufSync', options);
+                return self.registration.showNotification(data.title || 'Kaufpilot', options);
             })
         );
     }

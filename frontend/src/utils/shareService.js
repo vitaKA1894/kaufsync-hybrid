@@ -46,7 +46,7 @@ export async function shareLink({ title, text, url }) {
   if (Capacitor.isNativePlatform()) {
     try {
       await Share.share({
-        title: title || 'KaufSync',
+        title: title || 'Kaufpilot',
         text: text || '',
         url,
         dialogTitle: title || 'Teilen'

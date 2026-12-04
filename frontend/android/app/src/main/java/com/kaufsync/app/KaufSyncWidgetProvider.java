@@ -192,13 +192,13 @@ public class KaufSyncWidgetProvider extends AppWidgetProvider {
         PendingIntent openAppPi = PendingIntent.getActivity(context, appWidgetId * 10 + 1, launchIntent, immutableFlags);
 
         if (!isAuth) {
-            views.setTextViewText(R.id.widget_list_title, "KaufSync");
+            views.setTextViewText(R.id.widget_list_title, "Kaufpilot");
             views.setTextViewText(R.id.widget_open_count, "–");
             views.setViewVisibility(R.id.widget_switch_chevron, View.GONE);
             views.setViewVisibility(R.id.widget_items_list, View.GONE);
             views.setViewVisibility(R.id.widget_empty_view, View.GONE);
             views.setViewVisibility(R.id.widget_message_container, View.VISIBLE);
-            views.setTextViewText(R.id.widget_message_title, "Bitte in KaufSync anmelden");
+            views.setTextViewText(R.id.widget_message_title, "Bitte in Kaufpilot anmelden");
             views.setTextViewText(R.id.widget_message_sub, "Tippen zum Anmelden");
             views.setOnClickPendingIntent(R.id.widget_message_container, openAppPi);
             views.setOnClickPendingIntent(R.id.widget_open_app_icon, openAppPi);
@@ -210,13 +210,13 @@ public class KaufSyncWidgetProvider extends AppWidgetProvider {
 
         JSONArray lists = snapshot.optJSONArray("lists_summary");
         if (lists == null || lists.length() == 0) {
-            views.setTextViewText(R.id.widget_list_title, "KaufSync");
+            views.setTextViewText(R.id.widget_list_title, "Kaufpilot");
             views.setTextViewText(R.id.widget_open_count, "0");
             views.setViewVisibility(R.id.widget_switch_chevron, View.GONE);
             views.setViewVisibility(R.id.widget_items_list, View.GONE);
             views.setViewVisibility(R.id.widget_empty_view, View.GONE);
             views.setViewVisibility(R.id.widget_message_container, View.VISIBLE);
-            views.setTextViewText(R.id.widget_message_title, "Erste Liste in KaufSync erstellen");
+            views.setTextViewText(R.id.widget_message_title, "Erste Liste in Kaufpilot erstellen");
             views.setTextViewText(R.id.widget_message_sub, "Tippen zum Starten");
             views.setOnClickPendingIntent(R.id.widget_message_container, openAppPi);
             views.setOnClickPendingIntent(R.id.widget_open_app_icon, openAppPi);
@@ -225,7 +225,7 @@ public class KaufSyncWidgetProvider extends AppWidgetProvider {
         }
 
         String listId = WidgetDataStore.resolveEffectiveListId(context, snapshot, appWidgetId);
-        String listName = "KaufSync";
+        String listName = "Kaufpilot";
         int openCount = 0;
         for (int i = 0; i < lists.length(); i++) {
             JSONObject obj = lists.optJSONObject(i);

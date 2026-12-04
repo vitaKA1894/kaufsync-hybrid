@@ -15,7 +15,7 @@ const logout = () => {
   <div class="page-shell login-view">
     <div class="page-panel login-panel" style="text-align: center; padding: 48px 24px;">
       <div class="status-brand-logo">
-        <img src="/kaufsync-logo.png" alt="KaufSync Logo" />
+        <img src="/kaufsync-logo.png" alt="Kaufpilot Logo" />
       </div>
       <h1 style="color: var(--ks-error); margin-bottom: 16px;">Account gesperrt</h1>
       <p style="color: var(--ks-text); font-size: 16px; margin-bottom: 32px;">

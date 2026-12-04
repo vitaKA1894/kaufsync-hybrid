@@ -1027,7 +1027,7 @@ def fetch_mealie_recipe(url: str) -> Optional[Dict[str, Any]]:
         try:
             resp = requests.get(
                 api_url,
-                headers={"Accept": "application/json", "User-Agent": "KaufSync-RecipeImport/1.0"},
+                headers={"Accept": "application/json", "User-Agent": "Kaufpilot-RecipeImport/1.0"},
                 timeout=8
             )
             if resp.status_code == 200:

@@ -94,7 +94,7 @@ const handleResetAll = async () => {
             </div>
             <p class="empty-title">Noch keine eigenen Zuordnungen gelernt</p>
             <p class="empty-hint">
-              Ändere im Artikel-Detail, beim Rezept-Import oder nach einem Barcode-Scan eine Kategorie – KaufSync merkt sich das ab sofort automatisch.
+              Ändere im Artikel-Detail, beim Rezept-Import oder nach einem Barcode-Scan eine Kategorie – Kaufpilot merkt sich das ab sofort automatisch.
             </p>
           </div>
 

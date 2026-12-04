@@ -66,9 +66,9 @@ const submitForm = async () => {
       <div class="branding">
         <picture class="login-logo">
           <source srcset="/kaufsync-logo.png" media="(-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi)" />
-          <img src="/kaufsync-icon-any-192.png" srcset="/kaufsync-logo.png 2x" alt="KaufSync Logo" />
+          <img src="/kaufsync-icon-any-192.png" srcset="/kaufsync-logo.png 2x" alt="Kaufpilot Logo" />
         </picture>
-        <h1 style="color: var(--ks-primary);">KaufSync</h1>
+        <h1 style="color: var(--ks-primary);">Kaufpilot</h1>
         <p>Neues Passwort vergeben</p>
       </div>
 

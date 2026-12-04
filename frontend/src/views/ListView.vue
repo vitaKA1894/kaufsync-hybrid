@@ -1876,8 +1876,8 @@ const shareOrCopyLink = async () => {
   if (navigator.share) {
     try {
       await navigator.share({
-        title: `KaufSync - ${currentList.value.name}`,
-        text: `Tritt meiner Einkaufsliste „${currentList.value.name}“ auf KaufSync bei!`,
+        title: `Kaufpilot - ${currentList.value.name}`,
+        text: `Tritt meiner Einkaufsliste „${currentList.value.name}“ auf Kaufpilot bei!`,
         url: joinLink
       });
       return;
@@ -2241,7 +2241,7 @@ onUnmounted(() => {
 
     <header class="page-topbar list-topbar">
       <div class="list-topbar-left">
-        <img src="/kaufsync-logo.png" alt="KaufSync Logo" class="list-topbar-logo">
+        <img src="/kaufsync-logo.png" alt="Kaufpilot Logo" class="list-topbar-logo">
         <button class="ks-icon-btn" @click.stop="router.push('/')" aria-label="Zurück">
           <svg viewBox="0 0 24 24"><path d="M11.175 19 4 12l7.175-7 1.425 1.4L7.85 11H20v2H7.85l4.75 4.6Z"/></svg>
         </button>

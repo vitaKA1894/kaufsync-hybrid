@@ -8,7 +8,7 @@
         android:shortcutLongLabel="@string/shortcut_add_long">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="com.kaufsync.app"
+            android:targetPackage="com.kaufpilot.app"
             android:targetClass="com.kaufsync.app.MainActivity"
             android:data="kaufsync://shortcut?action=add" />
     </shortcut>
@@ -21,7 +21,7 @@
         android:shortcutLongLabel="@string/shortcut_scan_long">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="com.kaufsync.app"
+            android:targetPackage="com.kaufpilot.app"
             android:targetClass="com.kaufsync.app.MainActivity"
             android:data="kaufsync://shortcut?action=scan" />
     </shortcut>
@@ -34,7 +34,7 @@
         android:shortcutLongLabel="@string/shortcut_recipe_long">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="com.kaufsync.app"
+            android:targetPackage="com.kaufpilot.app"
             android:targetClass="com.kaufsync.app.MainActivity"
             android:data="kaufsync://shortcut?action=recipe" />
     </shortcut>

@@ -274,8 +274,9 @@ def test_notification_5_cap_dedup_and_join_request_protection():
         assert len(rows) == 5, f"Expected 5 notifications, got {len(rows)}"
         assert [r["title"] for r in rows] == ["Event 8", "Event 7", "Event 6", "Event 5", "Event 4"]
 
-        # Legacy emoji test entries + repeated KaufSync Test calls must deduplicate into 1 emoji-free entry with fresh IDs
+        # Legacy emoji/KaufSync test entries + repeated Kaufpilot Test calls must deduplicate into 1 emoji-free entry with fresh IDs
         db.add(models.Notification(user_id=owner.id, title="🛒 KaufSync Test", body="Alt 🎉", action_url="/"))
+        db.add(models.Notification(user_id=owner.id, title="KaufSync Test", body="Alt2", action_url="/"))
         db.commit()
 
         test_ids = []
@@ -290,9 +291,9 @@ def test_notification_5_cap_dedup_and_join_request_protection():
         assert resp2.status_code == 200
         rows2 = resp2.json()
         assert len(rows2) == 5
-        test_entries = [r for r in rows2 if "KaufSync Test" in r["title"]]
-        assert len(test_entries) == 1, f"Expected 1 deduplicated KaufSync Test entry, got {len(test_entries)}"
-        assert test_entries[0]["title"] == "KaufSync Test"
+        test_entries = [r for r in rows2 if "Kaufpilot Test" in r["title"] or "KaufSync Test" in r["title"]]
+        assert len(test_entries) == 1, f"Expected 1 deduplicated Kaufpilot Test entry, got {len(test_entries)}"
+        assert test_entries[0]["title"] == "Kaufpilot Test"
         assert "🎉" not in test_entries[0]["body"] and "🛒" not in test_entries[0]["title"]
 
         # Pending join request must remain completely untouched

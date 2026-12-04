@@ -7,8 +7,7 @@ import { isOnline, getLocalLists } from './services/syncService';
 import ShareLoyaltyCardModal from './components/ShareLoyaltyCardModal.vue';
 import {
   ensurePushSubscription,
-  setupNotificationListeners,
-  stopNativeNotificationService
+  setupNotificationListeners
 } from './utils/notificationService';
 import {
   parseShortcutIntent,
@@ -244,7 +243,6 @@ const onStorageChange = (e) => {
         try { userWs.close(); } catch (err) {}
         userWs = null;
       }
-      stopNativeNotificationService();
     }
   }
 };
@@ -334,18 +332,6 @@ onMounted(() => {
 
   // Native notification actions & routing
   setupNotificationListeners(router);
-
-  window.addEventListener('appNotificationNavigate', (e) => {
-    const targetUrl = e?.detail?.url;
-    if (targetUrl && typeof targetUrl === 'string') {
-      router.push(targetUrl);
-    }
-  });
-  if (window.__pendingNotificationUrl) {
-    const targetUrl = window.__pendingNotificationUrl;
-    window.__pendingNotificationUrl = null;
-    router.push(targetUrl);
-  }
 
   // Initial connect & poll
   handleAppResume();

@@ -134,9 +134,9 @@ const executeAccountDeletion = async () => {
       <!-- HEADER & BRANDING -->
       <header class="delete-header">
         <div class="brand-badge">
-          <img src="/kaufsync-logo.png" alt="KaufSync Logo" class="brand-logo-img" />
+          <img src="/kaufsync-logo.png" alt="Kaufpilot Logo" class="brand-logo-img" />
         </div>
-        <h1 class="brand-title">KaufSync</h1>
+        <h1 class="brand-title">Kaufpilot</h1>
         <p class="brand-subtitle">Konto & Daten dauerhaft löschen</p>
       </header>
 
@@ -145,14 +145,14 @@ const executeAccountDeletion = async () => {
         <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
           <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
         </svg>
-        <span>Du bist offline. Das Löschen eines KaufSync-Kontos erfordert eine aktive Internetverbindung.</span>
+        <span>Du bist offline. Das Löschen eines Kaufpilot-Kontos erfordert eine aktive Internetverbindung.</span>
       </div>
 
       <!-- INFORMATION / COMPLIANCE CARD -->
       <section class="page-panel info-card">
         <h2 class="card-headline">Informationen zur Kontolöschung</h2>
         <p class="card-desc">
-          Gemäß den Richtlinien von KaufSync und dem Google Play Store kannst du dein Konto und sämtliche damit verbundenen personenbezogenen Daten jederzeit vollständig und unwiderruflich löschen – auch wenn du die Android-App bereits deinstalliert hast.
+          Gemäß den Richtlinien von Kaufpilot und dem Google Play Store kannst du dein Konto und sämtliche damit verbundenen personenbezogenen Daten jederzeit vollständig und unwiderruflich löschen – auch wenn du die Android-App bereits deinstalliert hast.
         </p>
 
         <div class="data-section">
@@ -186,7 +186,7 @@ const executeAccountDeletion = async () => {
         <div v-if="isLoggedIn" class="logged-in-box">
           <div class="logged-in-status">
             <span class="status-indicator"></span>
-            <span>Angemeldet als aktiver KaufSync-Nutzer</span>
+            <span>Angemeldet als aktiver Kaufpilot-Nutzer</span>
           </div>
           <p class="action-desc">
             Klicke auf die folgende Schaltfläche, um die Löschung deines Kontos mit deinem aktuellen Passwort zu bestätigen.
@@ -204,7 +204,7 @@ const executeAccountDeletion = async () => {
         <div v-else class="logged-out-box">
           <h3 class="card-headline">1. Zur Verifizierung anmelden</h3>
           <p class="action-desc">
-            Um Missbrauch zu verhindern, melde dich bitte mit deinen KaufSync-Zugangsdaten an. Danach kannst du die endgültige Löschung bestätigen.
+            Um Missbrauch zu verhindern, melde dich bitte mit deinen Kaufpilot-Zugangsdaten an. Danach kannst du die endgültige Löschung bestätigen.
           </p>
 
           <div v-if="loginError" class="ks-error-banner">
@@ -251,7 +251,7 @@ const executeAccountDeletion = async () => {
       <!-- FOOTER -->
       <footer class="delete-footer">
         <router-link to="/login" class="back-link">← Zurück zum Login</router-link>
-        <span class="copyright">KaufSync &bull; Datenschutz & Kontoverwaltung</span>
+        <span class="copyright">Kaufpilot &bull; Datenschutz & Kontoverwaltung</span>
       </footer>
     </div>
 
@@ -267,7 +267,7 @@ const executeAccountDeletion = async () => {
         </div>
 
         <p class="modal-text">
-          Bitte bestätige die endgültige Löschung deines KaufSync-Kontos durch Eingabe deines Passworts. Alle persönlichen Listen und Kontodaten werden sofort gelöscht.
+          Bitte bestätige die endgültige Löschung deines Kaufpilot-Kontos durch Eingabe deines Passworts. Alle persönlichen Listen und Kontodaten werden sofort gelöscht.
         </p>
 
         <div v-if="deleteError" class="ks-error-banner" style="margin-bottom: 16px;">

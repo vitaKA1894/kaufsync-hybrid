@@ -34,9 +34,9 @@ export default defineConfig({
         'kaufsync-badge-96.png'
       ],
       manifest: {
-        name: 'KaufSync',
-        short_name: 'KaufSync',
-        title: 'KaufSync',
+        name: 'Kaufpilot',
+        short_name: 'Kaufpilot',
+        title: 'Kaufpilot',
         theme_color: '#0a0f1a',
         background_color: '#0a0f1a',
         display: 'standalone',

@@ -546,7 +546,7 @@ const createQuickListFromRecipe = async () => {
   }
 };
 
-// Import into KaufSync list
+// Import into Kaufpilot list
 const importSelectedItems = async () => {
   const targetId = selectedListId.value;
   if (!recipeData.value || selectedCount.value === 0 || !targetId || targetId === '__NEW__') return;
@@ -781,7 +781,7 @@ const getHostname = (link) => {
           <div class="hint-box">
             <div class="hint-title">💡 Tipp für Rezept-Apps &amp; Browser:</div>
             <p class="hint-text">
-              Du kannst direkt in deinem Handy-Browser oder in einer Rezept-App auf <strong>„Teilen“</strong> tippen und <strong>KaufSync</strong> auswählen!
+              Du kannst direkt in deinem Handy-Browser oder in einer Rezept-App auf <strong>„Teilen“</strong> tippen und <strong>Kaufpilot</strong> auswählen!
             </p>
           </div>
         </div>

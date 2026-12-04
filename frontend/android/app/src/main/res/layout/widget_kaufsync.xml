@@ -38,7 +38,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="KaufSync"
+                android:text="Kaufpilot"
                 android:textColor="#F8FAFC"
                 android:textSize="15sp"
                 android:textStyle="bold" />
@@ -122,7 +122,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:gravity="center"
-            android:text="Bitte in KaufSync anmelden"
+            android:text="Bitte in Kaufpilot anmelden"
             android:textColor="#F8FAFC"
             android:textSize="14sp"
             android:textStyle="bold" />

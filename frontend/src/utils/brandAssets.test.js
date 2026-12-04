@@ -9,7 +9,7 @@ const publicDir = path.join(frontendDir, 'public');
 const srcDir = path.join(frontendDir, 'src');
 const androidResDir = path.join(frontendDir, 'android/app/src/main/res');
 
-console.log('Testing unified KaufSync brand assets, manifest, notifications, and Android configs...');
+console.log('Testing unified Kaufpilot brand assets, manifest, notifications, and Android configs...');
 
 // 1. Verify required brand files in public/
 const requiredPublicFiles = [
@@ -36,6 +36,7 @@ assert.strictEqual(fs.existsSync(path.join(publicDir, 'favicon.svg')), false, 'B
 
 // 2. Verify index.html metadata & Midnight-Slate theme
 const indexHtml = fs.readFileSync(path.join(frontendDir, 'index.html'), 'utf-8');
+assert.ok(indexHtml.includes('<title>Kaufpilot</title>'), 'index.html title must be Kaufpilot');
 assert.ok(indexHtml.includes('/favicon-32x32.png?v=2'), 'index.html must reference cache-busted 32x32 favicon');
 assert.ok(indexHtml.includes('/kaufsync-icon-any-192.png'), 'index.html must reference transparent 192 icon');
 assert.ok(indexHtml.includes('/apple-touch-icon-180.png'), 'index.html must reference opaque apple-touch-icon-180');
@@ -44,6 +45,8 @@ assert.strictEqual(indexHtml.includes('/android-chrome-'), false, 'index.html mu
 
 // 3. Verify vite.config.js strictly separates "any" and "maskable" manifest entries
 const viteConfig = fs.readFileSync(path.join(frontendDir, 'vite.config.js'), 'utf-8');
+assert.ok(viteConfig.includes("name: 'Kaufpilot'"), 'Manifest name must be Kaufpilot');
+assert.ok(viteConfig.includes("short_name: 'Kaufpilot'"), 'Manifest short_name must be Kaufpilot');
 assert.strictEqual(/purpose:\s*['"]any maskable['"]/.test(viteConfig), false, 'Manifest must never combine "any maskable"');
 assert.ok(viteConfig.includes("theme_color: '#0a0f1a'"), 'Manifest theme_color must be Midnight-Slate');
 assert.ok(viteConfig.includes("background_color: '#0a0f1a'"), 'Manifest background_color must be Midnight-Slate');
@@ -59,14 +62,12 @@ assert.ok(swSrc.includes('/kaufsync-badge-96.png'), 'sw.js must use monochrome w
 assert.strictEqual(swSrc.includes('/android-chrome-'), false, 'sw.js must not reference legacy android-chrome icons');
 
 const notifSrc = fs.readFileSync(path.join(srcDir, 'utils/notificationService.js'), 'utf-8');
+assert.ok(notifSrc.includes("smallIcon: 'ic_stat_kaufsync'"), 'LocalNotifications must use ic_stat_kaufsync as smallIcon');
 assert.strictEqual(notifSrc.includes("smallIcon: 'ic_launcher'"), false, 'LocalNotifications must not use ic_launcher as smallIcon');
 assert.ok(notifSrc.includes('/kaufsync-icon-any-192.png'), 'Web Notification fallback must use transparent KaufSync icon');
 assert.ok(notifSrc.includes('/kaufsync-badge-96.png'), 'Web Notification fallback must use monochrome white badge');
-
-const javaServiceSrc = fs.readFileSync(path.join(frontendDir, 'android/app/src/main/java/com/kaufsync/app/KaufSyncNotificationService.java'), 'utf-8');
-assert.ok(javaServiceSrc.includes('R.drawable.ic_stat_kaufsync'), 'Android Foreground Service must use monochrome ic_stat_kaufsync');
-assert.ok(javaServiceSrc.includes('R.drawable.ic_kaufsync_logo'), 'Android Foreground Service must use full-color ic_kaufsync_logo as largeIcon');
-assert.ok(javaServiceSrc.includes('R.color.notification_accent'), 'Android Foreground Service must use notification_accent');
+assert.ok(notifSrc.includes("title = 'Kaufpilot'"), 'Default notification title must be Kaufpilot');
+assert.strictEqual(fs.existsSync(path.join(frontendDir, 'android/app/src/main/java/com/kaufsync/app/KaufSyncNotificationService.java')), false, 'Foreground notification service must be removed');
 
 // 5. Verify In-App views use transparent /kaufsync-logo.png and zero generic cart SVG
 const appVue = fs.readFileSync(path.join(srcDir, 'App.vue'), 'utf-8');
@@ -106,6 +107,7 @@ assert.strictEqual(fs.existsSync(path.join(androidResDir, 'drawable/ic_launcher_
 
 const widgetXml = fs.readFileSync(path.join(androidResDir, 'layout/widget_kaufsync.xml'), 'utf-8');
 assert.ok(widgetXml.includes('@drawable/ic_kaufsync_logo'), 'Widget header must use @drawable/ic_kaufsync_logo');
+assert.ok(widgetXml.includes('android:text="Kaufpilot"'), 'Widget header label must be Kaufpilot');
 
 const manifestXml = fs.readFileSync(path.join(frontendDir, 'android/app/src/main/AndroidManifest.xml'), 'utf-8');
 assert.ok(manifestXml.includes('com.google.firebase.messaging.default_notification_icon'), 'AndroidManifest must set default notification icon');

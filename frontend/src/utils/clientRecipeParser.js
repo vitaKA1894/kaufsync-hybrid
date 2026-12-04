@@ -1121,7 +1121,7 @@ export async function parseRecipeClientSide(url, userMappings = []) {
         url: targetUrl,
         headers: {
           'Accept': 'text/html,application/xhtml+xml,application/xml,application/json;q=0.9,*/*;q=0.8',
-          'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 KaufSync/1.0'
+          'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 Kaufpilot/1.0'
         }
       });
       rawContent = resp.data;

@@ -1031,7 +1031,7 @@ const handleScan = async (barcode) => {
         const nativeResp = await CapacitorHttp.get({
           url: `https://world.openfoodfacts.org/api/v3/product/${barcode}`,
           headers: {
-            'User-Agent': 'KaufSync - Android - Version 1.0 (admin@kaufsync.com)'
+            'User-Agent': 'Kaufpilot - Android - Version 1.0'
           }
         });
         if (nativeResp.status === 200 && nativeResp.data && nativeResp.data.product) {
