@@ -213,9 +213,10 @@ public class MainActivity extends BridgeActivity {
                     @Override
                     public void run() {
                         try {
-                            String encoded = URLEncoder.encode(textToShare, "UTF-8");
-                            String js = "window.dispatchEvent(new CustomEvent('appShareTarget', { detail: { text: decodeURIComponent('" + encoded + "') } }));";
+                            String quoted = JSONObject.quote(textToShare);
+                            String js = "window.dispatchEvent(new CustomEvent('appShareTarget', { detail: { text: " + quoted + " } }));";
                             bridge.getWebView().evaluateJavascript(js, null);
+                            String encoded = URLEncoder.encode(textToShare, "UTF-8");
                             bridge.getWebView().loadUrl("https://localhost/share-target?text=" + encoded);
                         } catch (Exception e) {
                             e.printStackTrace();

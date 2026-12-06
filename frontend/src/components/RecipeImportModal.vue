@@ -8,7 +8,9 @@ import {
   parseRecipeClientSide,
   parseTextRecipe,
   formatGermanQuantity,
-  scaleRecipeIngredients
+  scaleRecipeIngredients,
+  extractRecipeUrlFromInput,
+  isTikTokUrl
 } from '../utils/clientRecipeParser';
 import { countActiveItems } from '../utils/itemTransfer';
 import {
@@ -52,12 +54,20 @@ const isLoading = ref(false);
 const isImporting = ref(false);
 const errorMessage = ref('');
 const errorCode = ref('');
+const rawFallbackDescription = ref('');
+const fallbackRecipeTitle = ref('');
 const clipboardHint = ref('');
 let clipboardHintTimer = null;
 const recipeData = ref(null);
 const currentServings = ref(4);
 const inputRef = ref(null);
 const textareaRef = ref(null);
+
+const isTikTokInput = computed(() => isTikTokUrl(url.value));
+const isLoadingTikTok = computed(() => isLoading.value && importMode.value === 'link' && isTikTokInput.value);
+const isInfoFallbackError = computed(() =>
+  ['no_ingredients_in_description', 'no_recipe_found'].includes(errorCode.value)
+);
 
 // Sheet Dragging Logic
 const {
@@ -75,18 +85,34 @@ const predefinedCategories = DEFAULT_CATEGORY_ORDER;
 
 // Error Categorization & Actions
 const canSwitchToText = computed(() => {
-  return ['blocked_or_auth', 'no_recipe_found', 'timeout_or_network'].includes(errorCode.value) ||
+  return [
+    'blocked_or_auth',
+    'blocked_or_unavailable',
+    'no_recipe_found',
+    'no_ingredients_in_description',
+    'timeout_or_network',
+    'invalid_url'
+  ].includes(errorCode.value) ||
     (importMode.value === 'link' && !!errorMessage.value);
 });
 
 const canRetry = computed(() => {
-  return errorCode.value === 'timeout_or_network' && importMode.value === 'link';
+  return ['timeout_or_network', 'blocked_or_unavailable'].includes(errorCode.value) && importMode.value === 'link';
 });
 
-const switchToTextMode = () => {
+const switchToTextMode = (prefillRawDescription = false) => {
+  const shouldPrefill = prefillRawDescription === true && Boolean(rawFallbackDescription.value);
+  const rawDesc = rawFallbackDescription.value;
+  const fallbackTitle = fallbackRecipeTitle.value;
   importMode.value = 'text';
   errorMessage.value = '';
   errorCode.value = '';
+  if (shouldPrefill) {
+    textInput.value = rawDesc;
+    if (fallbackTitle && !textTitleInput.value.trim()) {
+      textTitleInput.value = fallbackTitle;
+    }
+  }
   nextTick(() => {
     if (textareaRef.value) textareaRef.value.focus();
   });
@@ -96,11 +122,32 @@ const normalizeError = (err) => {
   const msg = err?.message || String(err || '');
   const code = err?.code || '';
 
-  // Intercept CORS / Failed to fetch
-  if (/failed to fetch|networkerror|load failed|network request failed/i.test(msg)) {
+  if (code === 'no_ingredients_in_description') {
+    return {
+      code: 'no_ingredients_in_description',
+      message: 'In dieser TikTok-Beschreibung wurden keine Zutaten gefunden. Steht das Rezept im Video oder in den Kommentaren?'
+    };
+  }
+
+  if (code === 'blocked_or_unavailable') {
+    return {
+      code: 'blocked_or_unavailable',
+      message: msg || 'Dieses TikTok-Video ist privat, nicht verfügbar oder blockiert den Abruf. Du kannst die Zutaten einfach manuell als Text einfügen.'
+    };
+  }
+
+  if (code === 'invalid_url') {
+    return {
+      code: 'invalid_url',
+      message: msg || 'Dieser Link konnte nicht als gültige Rezept- oder TikTok-URL erkannt werden.'
+    };
+  }
+
+  // Intercept AbortError / CORS / Failed to fetch
+  if (err?.name === 'AbortError' || /aborted|failed to fetch|networkerror|load failed|network request failed/i.test(msg)) {
     return {
       code: 'timeout_or_network',
-      message: 'Die Rezeptseite antwortet gerade nicht oder die Verbindung wurde unterbrochen. Bitte versuche es erneut oder nutze den Text-Import.'
+      message: 'Die Rezeptseite antwortet gerade nicht oder die Verbindung wurde unterbrochen. Bitte versuche es erneut oder nutze „Text manuell einfügen“.'
     };
   }
 
@@ -128,13 +175,13 @@ const normalizeError = (err) => {
   if (code === 'timeout_or_network' || /timeout|zeitüberschreitung|unterbrochen|verbindung/i.test(msg)) {
     return {
       code: 'timeout_or_network',
-      message: 'Die Rezeptseite antwortet gerade nicht oder die Verbindung wurde unterbrochen. Bitte versuche es erneut oder nutze den Text-Import.'
+      message: 'Die Rezeptseite antwortet gerade nicht oder die Verbindung wurde unterbrochen. Bitte versuche es erneut oder nutze „Text manuell einfügen“.'
     };
   }
 
   return {
     code: code || 'error',
-    message: msg || 'Rezept konnte nicht geladen werden. Bitte nutze den Text-Import.'
+    message: msg || 'Rezept konnte nicht geladen werden. Bitte nutze „Text manuell einfügen“.'
   };
 };
 
@@ -244,6 +291,8 @@ const resetState = () => {
   isImporting.value = false;
   errorMessage.value = '';
   errorCode.value = '';
+  rawFallbackDescription.value = '';
+  fallbackRecipeTitle.value = '';
   recipeData.value = null;
   currentServings.value = 4;
   selectedListId.value = props.listId || '';
@@ -339,7 +388,13 @@ const fetchRecipe = async () => {
   isLoading.value = true;
   errorMessage.value = '';
   errorCode.value = '';
+  rawFallbackDescription.value = '';
+  fallbackRecipeTitle.value = '';
   recipeData.value = null;
+
+  const requestUrl = extractRecipeUrlFromInput(targetUrl) || targetUrl;
+  const controller = new AbortController();
+  const timeoutTimer = setTimeout(() => controller.abort(), 11500);
 
   try {
     const token = localStorage.getItem('token');
@@ -352,30 +407,53 @@ const fetchRecipe = async () => {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify({ url: targetUrl })
+        body: JSON.stringify({ url: requestUrl }),
+        signal: controller.signal
       });
 
       if (response.ok) {
-        data = await response.json();
+        const parsed = await response.json();
+        if (parsed && Array.isArray(parsed.ingredients)) {
+          data = parsed;
+        }
       } else {
         const errJson = await response.json().catch(() => ({}));
         const errDetail = errJson.detail;
         if (errDetail && typeof errDetail === 'object') {
           const err = new Error(errDetail.message || 'Rezept konnte nicht geladen werden.');
-          err.code = errDetail.code;
+          err.code = errDetail.failure_reason || errDetail.code;
           throw err;
         }
         throw new Error(typeof errDetail === 'string' ? errDetail : 'Rezept konnte nicht geladen werden.');
       }
     } catch (netErr) {
       if (netErr.code) throw netErr;
-      // If server unreachable, try client parser with user mappings layer
-      data = await parseRecipeClientSide(targetUrl, getUserMappingsSnapshot());
+      if (netErr?.name === 'AbortError') throw netErr;
+      // If server unreachable, try client parser with user mappings layer (skip unreachable CORS for TikTok)
+      data = await parseRecipeClientSide(requestUrl, getUserMappingsSnapshot());
+    }
+
+    if (data?.raw_description) {
+      rawFallbackDescription.value = data.raw_description;
+      if (data.source_type === 'tiktok' || data.source === 'tiktok') {
+        fallbackRecipeTitle.value = data.title || '';
+      }
+    }
+
+    if (data?.failure_reason === 'no_ingredients_in_description' || data?.status === 'no_ingredients_in_description') {
+      const err = new Error('In dieser TikTok-Beschreibung wurden keine Zutaten gefunden. Steht das Rezept im Video oder in den Kommentaren?');
+      err.code = 'no_ingredients_in_description';
+      throw err;
     }
 
     if (!data || !data.ingredients || data.ingredients.length === 0) {
-      const err = new Error('Auf dieser Seite wurden keine Zutaten erkannt. Du kannst sie einfach über den Text-Import einfügen.');
-      err.code = 'no_recipe_found';
+      const isTt = data?.source_type === 'tiktok' || data?.source === 'tiktok' || isTikTokUrl(requestUrl);
+      const err = new Error(
+        isTt
+          ? 'In dieser TikTok-Beschreibung wurden keine Zutaten gefunden. Steht das Rezept im Video oder in den Kommentaren?'
+          : 'Auf dieser Seite wurden keine Zutaten erkannt. Du kannst sie einfach über den Text-Import einfügen.'
+      );
+      err.code = isTt ? 'no_ingredients_in_description' : 'no_recipe_found';
       throw err;
     }
 
@@ -386,6 +464,7 @@ const fetchRecipe = async () => {
     errorMessage.value = norm.message;
     errorCode.value = norm.code;
   } finally {
+    clearTimeout(timeoutTimer);
     isLoading.value = false;
   }
 };
@@ -429,7 +508,10 @@ const handleTextParse = async () => {
       });
 
       if (response.ok) {
-        data = await response.json();
+        const parsed = await response.json();
+        if (parsed && Array.isArray(parsed.ingredients)) {
+          data = parsed;
+        }
       }
     } catch (e) {
       // Backend unavailable -> fallback to client-side
@@ -691,7 +773,7 @@ const getHostname = (link) => {
             </div>
             <div>
               <h2 class="modal-title">Rezept importieren</h2>
-              <p class="modal-subtitle">Chefkoch, Allrecipes &amp; viele weitere Kochwebseiten</p>
+              <p class="modal-subtitle">Chefkoch, Allrecipes, TikTok &amp; weitere Rezepte</p>
             </div>
           </div>
           <button class="close-btn" @click="emit('close')" aria-label="Schließen">
@@ -700,18 +782,27 @@ const getHostname = (link) => {
         </div>
       </div>
 
-      <!-- ERROR MESSAGE BANNER WITH ACTION BUTTONS -->
-      <div v-if="errorMessage" class="error-banner">
+      <!-- ERROR / FALLBACK BANNER WITH ACTION BUTTONS -->
+      <div v-if="errorMessage" :class="['error-banner', { 'is-info-fallback': isInfoFallbackError }]">
         <div class="error-main-row">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" class="error-icon"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+          <svg v-if="isInfoFallbackError" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" class="error-icon"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+          <svg v-else viewBox="0 0 24 24" width="18" height="18" fill="currentColor" class="error-icon"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
           <span class="error-text">{{ errorMessage }}</span>
         </div>
         <div v-if="canSwitchToText || canRetry" class="error-actions-row">
           <button v-if="canRetry" type="button" class="error-pill-btn secondary" @click="fetchRecipe">
             Erneut versuchen
           </button>
-          <button v-if="canSwitchToText" type="button" class="error-pill-btn primary" @click="switchToTextMode">
-            Als Text einfügen
+          <button
+            v-if="rawFallbackDescription && canSwitchToText"
+            type="button"
+            class="error-pill-btn secondary"
+            @click="switchToTextMode(true)"
+          >
+            Beschreibung bearbeiten
+          </button>
+          <button v-if="canSwitchToText" type="button" class="error-pill-btn primary" @click="switchToTextMode(false)">
+            Text manuell einfügen
           </button>
         </div>
       </div>
@@ -755,10 +846,11 @@ const getHostname = (link) => {
           <div class="input-wrapper">
             <input
               ref="inputRef"
-              type="url"
+              type="text"
+              inputmode="url"
               v-model="url"
               class="url-input"
-              placeholder="Rezept-Link einfügen (z. B. Chefkoch, Allrecipes)…"
+              placeholder="Link einfügen (Chefkoch, Allrecipes, TikTok)…"
               :disabled="isLoading || !isOnline"
               @keyup.enter="fetchRecipe"
             />
@@ -774,14 +866,22 @@ const getHostname = (link) => {
           <p v-if="clipboardHint && importMode === 'link'" class="clipboard-hint-msg">{{ clipboardHint }}</p>
 
           <button class="ks-btn-pill-primary full-width" :disabled="isLoading || !url.trim() || !isOnline" @click="fetchRecipe" style="width: 100%;">
-            <span v-if="isLoading" class="spinner"></span>
+            <template v-if="isLoading">
+              <span class="spinner"></span>
+              <span>{{ isLoadingTikTok ? 'TikTok-Beschreibung wird ausgelesen...' : 'Rezept wird geladen...' }}</span>
+            </template>
             <span v-else>Rezept laden</span>
           </button>
 
           <div class="hint-box">
-            <div class="hint-title">💡 Tipp für Rezept-Apps &amp; Browser:</div>
+            <div class="hint-title">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
+                <path d="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z"/>
+              </svg>
+              <span>Tipp für Rezeptseiten &amp; TikTok</span>
+            </div>
             <p class="hint-text">
-              Du kannst direkt in deinem Handy-Browser oder in einer Rezept-App auf <strong>„Teilen“</strong> tippen und <strong>Kaufpilot</strong> auswählen!
+              Unterstützt Kochwebseiten (Chefkoch, Allrecipes u. a.) sowie TikTok-Beiträge mit Zutaten in der Beschreibung – auch direkt über <strong>„Teilen → Kaufpilot“</strong>.
             </p>
           </div>
         </div>
@@ -869,7 +969,9 @@ const getHostname = (link) => {
               @click="toggleStaples"
               title="Gewürze & Vorratsartikel ein- oder abwählen"
             >
-              <span class="toggle-icon">🧂</span>
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" class="toggle-icon" aria-hidden="true">
+                <path d="M12 2c-1.1 0-2 .9-2 2h4c0-1.1-.9-2-2-2zm-4 4v2h8V6H8zm-1 4l-1 9a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l-1-9H7zm5 2.5a1 1 0 1 1 0 2 1 1 0 0 1 0-2zm-2 3a1 1 0 1 1 0 2 1 1 0 0 1 0-2zm4 0a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"/>
+              </svg>
               <span>Gewürze & Vorrat {{ areStaplesSelected ? 'abwählen' : 'auswählen' }}</span>
             </button>
             <div class="selection-actions">
@@ -1055,8 +1157,8 @@ const getHostname = (link) => {
 }
 
 .recipe-modal-sheet {
-  background-color: #161a22;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: #0f172a;
+  border: 1px solid rgba(148, 163, 184, 0.16);
   border-bottom: none;
   width: 100%;
   max-width: var(--ks-page-width, 600px);
@@ -1137,8 +1239,8 @@ const getHostname = (link) => {
 }
 
 .close-btn {
-  background: #212631;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #131b2e;
+  border: 1px solid rgba(148, 163, 184, 0.18);
   color: #e2e8f0;
   border-radius: 50%;
   width: 44px;
@@ -1152,13 +1254,13 @@ const getHostname = (link) => {
 }
 
 .close-btn:hover {
-  background: #2e3646;
+  background: #1e293b;
   color: #fff;
 }
 
-/* ERROR BANNER WITH ACTION BUTTONS */
+/* ERROR / FALLBACK BANNER WITH ACTION BUTTONS */
 .error-banner {
-  background: rgba(239, 68, 68, 0.15);
+  background: rgba(239, 68, 68, 0.14);
   border: 1px solid rgba(239, 68, 68, 0.3);
   color: #fca5a5;
   padding: 12px 14px;
@@ -1168,6 +1270,16 @@ const getHostname = (link) => {
   flex-direction: column;
   gap: 10px;
   margin-bottom: 14px;
+}
+
+.error-banner.is-info-fallback {
+  background: rgba(56, 189, 248, 0.11);
+  border-color: rgba(56, 189, 248, 0.28);
+  color: #e2e8f0;
+}
+
+.error-banner.is-info-fallback .error-icon {
+  color: #38bdf8;
 }
 
 .error-main-row {
@@ -1188,48 +1300,54 @@ const getHostname = (link) => {
 
 .error-actions-row {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
-  padding-top: 4px;
+  padding-top: 2px;
 }
 
 .error-pill-btn {
   border: none;
   border-radius: 9999px;
-  padding: 6px 14px;
-  font-size: 12px;
+  min-height: 44px;
+  padding: 10px 16px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   transition: all 0.2s;
 }
 
 .error-pill-btn.primary {
-  background: #3b82f6;
-  color: #fff;
+  background: #38bdf8;
+  color: #082f49;
 }
 
 .error-pill-btn.primary:hover {
-  background: #2563eb;
+  background: #7dd3fc;
 }
 
 .error-pill-btn.secondary {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(148, 163, 184, 0.14);
+  border: 1px solid rgba(148, 163, 184, 0.22);
   color: #f8fafc;
 }
 
 .error-pill-btn.secondary:hover {
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(148, 163, 184, 0.24);
 }
 
 /* MODE TABS */
 .import-mode-tabs {
   display: flex;
-  background: #1e2430;
+  background: #131b2e;
   border-radius: 14px;
   padding: 3px;
   gap: 4px;
   margin-bottom: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(148, 163, 184, 0.14);
 }
 
 .mode-tab-btn {
@@ -1254,7 +1372,7 @@ const getHostname = (link) => {
 }
 
 .mode-tab-btn.active {
-  background: #2a3344;
+  background: #1e293b;
   color: #38bdf8;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
 }
@@ -1281,8 +1399,8 @@ const getHostname = (link) => {
 .url-input {
   width: 100%;
   min-height: 48px;
-  background: #212631;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #131b2e;
+  border: 1px solid rgba(148, 163, 184, 0.18);
   border-radius: 14px;
   padding: 14px 116px 14px 16px;
   font-size: 14px;
@@ -1298,15 +1416,15 @@ const getHostname = (link) => {
 }
 
 .url-input:focus {
-  border-color: #3b82f6;
+  border-color: #38bdf8;
 }
 
 .paste-btn, .clear-btn {
   position: absolute;
   right: 8px;
   min-height: 36px;
-  background: #2e3646;
-  border: none;
+  background: #1e293b;
+  border: 1px solid rgba(148, 163, 184, 0.18);
   color: #e2e8f0;
   font-size: 12px;
   font-weight: 600;
@@ -1336,8 +1454,8 @@ const getHostname = (link) => {
 .text-title-input {
   width: 100%;
   min-height: 44px;
-  background: #212631;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #131b2e;
+  border: 1px solid rgba(148, 163, 184, 0.18);
   border-radius: 12px;
   padding: 10px 14px;
   font-size: 14px;
@@ -1357,8 +1475,8 @@ const getHostname = (link) => {
 
 .text-recipe-input {
   width: 100%;
-  background: #212631;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #131b2e;
+  border: 1px solid rgba(148, 163, 184, 0.18);
   border-radius: 14px;
   padding: 12px 116px 12px 14px;
   font-size: 14px;
@@ -1379,9 +1497,8 @@ const getHostname = (link) => {
   position: absolute;
   top: 8px;
   right: 8px;
-  background: rgba(46, 54, 70, 0.9);
-  backdrop-filter: blur(4px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(30, 41, 59, 0.94);
+  border: 1px solid rgba(148, 163, 184, 0.2);
   color: #cbd5e1;
   font-size: 11px;
   font-weight: 600;
@@ -1397,8 +1514,8 @@ const getHostname = (link) => {
   position: absolute;
   top: 8px;
   right: 8px;
-  background: rgba(46, 54, 70, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(30, 41, 59, 0.94);
+  border: 1px solid rgba(148, 163, 184, 0.2);
   color: #cbd5e1;
   padding: 4px;
   border-radius: 50%;
@@ -1409,17 +1526,21 @@ const getHostname = (link) => {
 }
 
 .hint-box {
-  background: #1e2430;
+  background: #131b2e;
+  border: 1px solid rgba(148, 163, 184, 0.14);
   border-radius: 12px;
   padding: 10px 14px;
   margin-top: 4px;
 }
 
 .hint-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 12px;
   font-weight: 700;
-  color: #f59e0b;
-  margin-bottom: 2px;
+  color: #38bdf8;
+  margin-bottom: 4px;
 }
 
 .hint-text {
@@ -1453,7 +1574,8 @@ const getHostname = (link) => {
 .recipe-card {
   display: flex;
   gap: 14px;
-  background: #212631;
+  background: #131b2e;
+  border: 1px solid rgba(148, 163, 184, 0.14);
   border-radius: 16px;
   padding: 12px;
   align-items: center;
@@ -1472,7 +1594,7 @@ const getHostname = (link) => {
   width: 72px;
   height: 72px;
   border-radius: 12px;
-  background: #2d3446;
+  background: #1e293b;
   color: #64748b;
   display: flex;
   align-items: center;
@@ -1517,9 +1639,9 @@ const getHostname = (link) => {
 .stepper-controls {
   display: inline-flex;
   align-items: center;
-  background: #161a22;
+  background: #0a0f1a;
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(148, 163, 184, 0.16);
   overflow: hidden;
 }
 
@@ -1647,8 +1769,8 @@ const getHostname = (link) => {
   display: flex;
   align-items: center;
   gap: 12px;
-  background: #212631;
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  background: #131b2e;
+  border: 1px solid rgba(148, 163, 184, 0.12);
   border-radius: 14px;
   padding: 8px 12px;
   cursor: pointer;
@@ -1656,8 +1778,8 @@ const getHostname = (link) => {
 }
 
 .ingredient-row.is-selected {
-  background: #242c3b;
-  border-color: rgba(59, 130, 246, 0.3);
+  background: #1e293b;
+  border-color: rgba(56, 189, 248, 0.35);
 }
 
 .ingredient-row:not(.is-selected) {
@@ -1799,7 +1921,7 @@ const getHostname = (link) => {
 
 /* INLINE INGREDIENT EDIT CARD */
 .ingredient-edit-card {
-  background: #1e2430;
+  background: #131b2e;
   border: 1.5px solid #38bdf8;
   border-radius: 16px;
   padding: 14px;
@@ -1865,8 +1987,8 @@ const getHostname = (link) => {
 
 .edit-input {
   width: 100%;
-  background: #161a22;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #0a0f1a;
+  border: 1px solid rgba(148, 163, 184, 0.18);
   border-radius: 10px;
   padding: 8px 10px;
   font-size: 13px;
@@ -1891,8 +2013,8 @@ const getHostname = (link) => {
 }
 
 .edit-cat-chip {
-  background: #161a22;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0f172a;
+  border: 1px solid rgba(148, 163, 184, 0.16);
   border-radius: 9999px;
   padding: 4px 10px;
   font-size: 11px;

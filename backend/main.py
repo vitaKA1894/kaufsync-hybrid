@@ -36,6 +36,7 @@ from pywebpush import webpush, WebPushException
 from dotenv import load_dotenv
 
 load_dotenv()
+logger = logging.getLogger("kaufpilot")
 
 # Erstellt alle Tabellen in der Datenbank
 models.Base.metadata.create_all(bind=engine)
@@ -4339,25 +4340,50 @@ async def parse_recipe(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(auth.get_current_user)
 ):
+    is_tiktok = recipe_service.is_tiktok_url(request.url)
     try:
         user_mappings = _serialize_user_mappings(db, current_user.id)
-        result = recipe_service.parse_recipe_url(request.url, user_mappings=user_mappings)
+        result = await asyncio.to_thread(recipe_service.parse_recipe_url, request.url, user_mappings)
         return result
     except recipe_service.RecipeImportError as e:
         logger.warning(f"Recipe parse error [{e.code}]: {e.user_message}")
         raise HTTPException(
             status_code=e.status_code,
-            detail={"code": e.code, "message": e.user_message}
+            detail={
+                "code": e.code,
+                "status": e.code,
+                "failure_reason": e.code,
+                "source_type": "tiktok" if is_tiktok else "web",
+                "message": e.user_message,
+            }
         )
     except ValueError as e:
-        raise HTTPException(status_code=400, detail={"code": "invalid_value", "message": str(e)})
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "code": "invalid_url" if is_tiktok else "invalid_value",
+                "status": "invalid_url" if is_tiktok else "invalid_value",
+                "failure_reason": "invalid_url" if is_tiktok else "invalid_value",
+                "source_type": "tiktok" if is_tiktok else "web",
+                "message": str(e),
+            }
+        )
     except Exception as e:
         logger.error(f"Fehler beim Verarbeiten des Rezepts: {e}", exc_info=True)
+        code = "blocked_or_unavailable" if is_tiktok else "timeout_or_network"
+        msg = (
+            "TikTok konnte nicht abgerufen werden. Kopiere die Zutaten einfach in den Text-Import."
+            if is_tiktok
+            else "Die Rezeptseite antwortet gerade nicht oder die Verbindung wurde unterbrochen. Bitte versuche es erneut oder nutze den Text-Import."
+        )
         raise HTTPException(
-            status_code=500,
+            status_code=504 if not is_tiktok else 502,
             detail={
-                "code": "timeout_or_network",
-                "message": "Die Rezeptseite antwortet gerade nicht oder die Verbindung wurde unterbrochen. Bitte versuche es erneut oder nutze den Text-Import."
+                "code": code,
+                "status": code,
+                "failure_reason": code,
+                "source_type": "tiktok" if is_tiktok else "web",
+                "message": msg,
             }
         )
 
@@ -4370,7 +4396,7 @@ async def parse_recipe_text(
 ):
     try:
         user_mappings = _serialize_user_mappings(db, current_user.id)
-        result = recipe_service.parse_recipe_text(request.text, request.title, user_mappings=user_mappings)
+        result = await asyncio.to_thread(recipe_service.parse_recipe_text, request.text, request.title, user_mappings)
         return result
     except recipe_service.RecipeImportError as e:
         raise HTTPException(

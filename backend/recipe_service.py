@@ -6,6 +6,13 @@ import logging
 from typing import Dict, Any, List, Optional, Tuple
 from urllib.parse import urlparse
 import requests
+from tiktok_recipe_parser import (
+    TikTokFetchError,
+    extract_social_caption_candidates,
+    extract_url_from_input,
+    fetch_tiktok_caption_cascade,
+    is_tiktok_url,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -1318,6 +1325,7 @@ def process_ingredient_lines(
             'original_lines': [item_data['raw']],
             'was_merged': False,
             'raw': item_data['raw'],
+            'raw_line': item_data['raw'],
             'original_name': item_data['name'],
             'recipe_quantity': qty,
             'recipe_unit': unit,
@@ -1330,9 +1338,105 @@ def process_ingredient_lines(
     merged_ingredients = merge_duplicate_ingredients(parsed_ingredients)
     return merged_ingredients
 
+
+def _build_caption_matchers(
+    taxonomy_data: List[Dict[str, Any]],
+    user_mappings: Optional[List[Dict[str, Any]]] = None,
+):
+    def _match_fn(candidate_str: str) -> Tuple[Optional[Dict[str, Any]], float]:
+        parsed = parse_ingredient_line(candidate_str)
+        lookup_name = parsed.get("name") or candidate_str
+        return match_ingredient_to_taxonomy(lookup_name, taxonomy_data)
+
+    def _has_user_map_fn(candidate_str: str) -> bool:
+        parsed = parse_ingredient_line(candidate_str)
+        lookup_name = parsed.get("name") or candidate_str
+        matched_tax, _ = match_ingredient_to_taxonomy(lookup_name, taxonomy_data)
+        return _find_user_article_mapping(lookup_name, matched_tax, user_mappings) is not None
+
+    return _match_fn, _has_user_map_fn
+
+
 # --- MAIN ENTRY POINTS ---
+def parse_tiktok_recipe(
+    url_or_text: str,
+    user_mappings: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    taxonomy_data = get_taxonomy()
+    match_fn, user_map_fn = _build_caption_matchers(taxonomy_data, user_mappings=user_mappings)
+
+    def _quick_has_ingredients(desc_text: str) -> bool:
+        extracted_q = extract_social_caption_candidates(
+            desc_text,
+            taxonomy_match_fn=match_fn,
+            has_user_mapping_fn=user_map_fn,
+            is_section_header_fn=is_section_header,
+        )
+        return len(extracted_q.get("lines") or []) > 0
+
+    try:
+        cascade = fetch_tiktok_caption_cascade(
+            url_or_text,
+            quick_has_ingredients_fn=_quick_has_ingredients,
+        )
+    except TikTokFetchError as exc:
+        raise RecipeImportError(exc.code, exc.user_message, exc.status_code) from exc
+
+    raw_desc = cascade.get("raw_description") or ""
+    source_url = cascade.get("source_url") or extract_url_from_input(url_or_text)
+    extracted = extract_social_caption_candidates(
+        raw_desc,
+        taxonomy_match_fn=match_fn,
+        has_user_mapping_fn=user_map_fn,
+        is_section_header_fn=is_section_header,
+        fallback_author=cascade.get("author"),
+        default_title="TikTok-Rezept",
+    )
+
+    candidate_lines = extracted.get("lines") or []
+    ingredients = (
+        process_ingredient_lines(candidate_lines, user_mappings=user_mappings)
+        if candidate_lines
+        else []
+    )
+
+    if not ingredients:
+        return {
+            "title": extracted.get("title") or "TikTok-Rezept",
+            "image": cascade.get("image"),
+            "servings": extracted.get("servings", 4.0),
+            "source": "tiktok",
+            "source_type": "tiktok",
+            "url": source_url,
+            "source_url": source_url,
+            "ingredients": [],
+            "raw_description": raw_desc,
+            "status": "no_ingredients_in_description",
+            "failure_reason": "no_ingredients_in_description",
+        }
+
+    return {
+        "title": extracted.get("title") or "TikTok-Rezept",
+        "image": cascade.get("image"),
+        "servings": extracted.get("servings", 4.0),
+        "source": "tiktok",
+        "source_type": "tiktok",
+        "url": source_url,
+        "source_url": source_url,
+        "ingredients": ingredients,
+        "raw_description": raw_desc,
+        "status": "ok",
+        "failure_reason": None,
+    }
+
+
 def parse_recipe_url(url: str, user_mappings: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
-    url = url.strip()
+    raw_input = (url or "").strip()
+    extracted_url = extract_url_from_input(raw_input)
+    if is_tiktok_url(raw_input) or is_tiktok_url(extracted_url):
+        return parse_tiktok_recipe(raw_input, user_mappings=user_mappings)
+
+    url = extracted_url or raw_input
     if not url.startswith("http://") and not url.startswith("https://"):
         url = "https://" + url
 
@@ -1365,26 +1469,53 @@ def parse_recipe_url(url: str, user_mappings: Optional[List[Dict[str, Any]]] = N
         "image": recipe_data.get("image"),
         "servings": recipe_data.get("servings", 4.0),
         "source": recipe_data.get("source", "web"),
+        "source_type": "web",
         "url": url,
-        "ingredients": ingredients
+        "source_url": url,
+        "ingredients": ingredients,
+        "raw_description": None,
+        "status": "ok",
+        "failure_reason": None,
     }
 
+
 def parse_recipe_text(text: str, title: Optional[str] = None, user_mappings: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
-    lines = [line.strip() for line in (text or '').splitlines() if line.strip()]
-    if not lines:
+    raw_text = (text or "").strip()
+    if not raw_text:
         raise RecipeImportError('no_recipe_found', "Bitte gib mindestens eine Zutat ein.", 400)
 
-    ingredients = process_ingredient_lines(lines, user_mappings=user_mappings)
+    taxonomy_data = get_taxonomy()
+    match_fn, user_map_fn = _build_caption_matchers(taxonomy_data, user_mappings=user_mappings)
+    extracted = extract_social_caption_candidates(
+        raw_text,
+        taxonomy_match_fn=match_fn,
+        has_user_mapping_fn=user_map_fn,
+        is_section_header_fn=is_section_header,
+        default_title="Importiertes Rezept",
+    )
+
+    candidate_lines = extracted.get("lines") or []
+    ingredients = (
+        process_ingredient_lines(candidate_lines, user_mappings=user_mappings)
+        if candidate_lines
+        else []
+    )
     if not ingredients:
         raise RecipeImportError('no_recipe_found', "Es konnten keine gültigen Zutatenzeilen erkannt werden.", 400)
 
-    clean_title = (title or "").strip() or "Importiertes Rezept"
+    explicit_title = (title or "").strip()
+    clean_title = explicit_title or extracted.get("title") or "Importiertes Rezept"
 
     return {
         "title": clean_title,
         "image": None,
-        "servings": 4.0,
+        "servings": extracted.get("servings", 4.0),
         "source": "text",
+        "source_type": "text",
         "url": "",
-        "ingredients": ingredients
+        "source_url": "",
+        "ingredients": ingredients,
+        "raw_description": raw_text,
+        "status": "ok",
+        "failure_reason": None,
     }

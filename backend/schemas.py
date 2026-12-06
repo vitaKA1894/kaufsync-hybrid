@@ -324,6 +324,7 @@ class RecipeIngredientParsed(BaseModel):
     original_lines: Optional[List[str]] = None
     was_merged: Optional[bool] = False
     raw: str = ""
+    raw_line: Optional[str] = None
     original_name: Optional[str] = None
     matched: Optional[bool] = False
 
@@ -332,8 +333,13 @@ class RecipeParseResponse(BaseModel):
     image: Optional[str] = None
     servings: float
     source: str
+    source_type: Optional[str] = "web"
     url: str
+    source_url: Optional[str] = None
     ingredients: List[RecipeIngredientParsed]
+    raw_description: Optional[str] = None
+    status: Optional[str] = "ok"
+    failure_reason: Optional[str] = None
 
 class BulkItemCreate(BaseModel):
     items: List[ItemCreate]

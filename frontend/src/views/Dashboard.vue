@@ -1106,6 +1106,7 @@ onMounted(() => {
     handleDashboardShortcutQuery();
   });
   window.addEventListener('ks-pending-invite', handlePendingJoinCode);
+  window.addEventListener('ks-pending-recipe-import', checkPendingRecipeImport);
   window.addEventListener('ks-realtime-event', handleRealtimeEvent);
   window.addEventListener('ks-realtime-reconnected', scheduleFullReconcile);
   window.addEventListener('online', updateOnlineStatus);
@@ -1123,6 +1124,7 @@ onMounted(() => {
 onUnmounted(() => {
   cleanupRealtimeListeners();
   window.removeEventListener('ks-pending-invite', handlePendingJoinCode);
+  window.removeEventListener('ks-pending-recipe-import', checkPendingRecipeImport);
   window.removeEventListener('ks-realtime-event', handleRealtimeEvent);
   window.removeEventListener('ks-realtime-reconnected', scheduleFullReconcile);
   window.removeEventListener('online', updateOnlineStatus);

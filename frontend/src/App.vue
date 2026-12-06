@@ -30,6 +30,7 @@ import {
   extractInviteCodeFromInput,
   savePendingInviteCode
 } from './utils/inviteService';
+import { extractRecipeUrlFromInput } from './utils/clientRecipeParser';
 
 initDesignStyle();
 
@@ -237,8 +238,7 @@ const routePendingInviteCode = (inviteCode) => {
 
 const handleIncomingShare = (sharedText) => {
   if (!sharedText) return;
-  const match = sharedText.match(/https?:\/\/[^\s]+/i);
-  const targetUrl = match ? match[0] : sharedText.trim();
+  const targetUrl = extractRecipeUrlFromInput(sharedText);
 
   if (targetUrl) {
     if (targetUrl.includes('/s/')) {
@@ -255,6 +255,7 @@ const handleIncomingShare = (sharedText) => {
     }
 
     localStorage.setItem('pending_recipe_import', JSON.stringify({ url: targetUrl }));
+    window.dispatchEvent(new CustomEvent('ks-pending-recipe-import'));
     router.push(`/share-target?url=${encodeURIComponent(targetUrl)}`);
   }
 };

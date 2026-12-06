@@ -2420,6 +2420,19 @@ watch(showLoyaltyModal, (isOpen) => {
   if (isOpen) refreshInstalledMarketApps();
 });
 
+const handlePendingRecipeImportEvent = () => {
+  const pendingRecipe = localStorage.getItem('pending_recipe_import');
+  if (!pendingRecipe) return false;
+  try {
+    const parsed = JSON.parse(pendingRecipe);
+    if (parsed?.url) {
+      openRecipeModal(parsed.url);
+    }
+  } catch {}
+  localStorage.removeItem('pending_recipe_import');
+  return true;
+};
+
 onMounted(() => {
   setLastOpenedListId(listId);
   activeMetaFilter.value = 'all';
@@ -2460,24 +2473,17 @@ onMounted(() => {
     isInitialLoad.value = false;
   }, 400);
 
-  // Auto-open recipe modal if shared via Share Target or query
-  const pendingRecipe = localStorage.getItem('pending_recipe_import');
-  if (pendingRecipe) {
-    try {
-      const parsed = JSON.parse(pendingRecipe);
-      if (parsed.url) {
-        openRecipeModal(parsed.url);
-      }
-    } catch {}
-    localStorage.removeItem('pending_recipe_import');
-  } else if (route.query.importRecipe && route.query.url) {
+  const hadPendingRecipe = handlePendingRecipeImportEvent();
+  if (!hadPendingRecipe && route.query.importRecipe && route.query.url) {
     openRecipeModal(route.query.url);
-  } else if (route.query.openRecipeImport || route.query.importRecipe) {
+  } else if (!hadPendingRecipe && (route.query.openRecipeImport || route.query.importRecipe)) {
     openRecipeModal();
   }
+  window.addEventListener('ks-pending-recipe-import', handlePendingRecipeImportEvent);
 });
 
 onUnmounted(() => {
+  window.removeEventListener('ks-pending-recipe-import', handlePendingRecipeImportEvent);
   isViewUnmounted = true;
   document.removeEventListener('visibilitychange', handleWakeLockVisibility);
   releaseScreenWakeLock();

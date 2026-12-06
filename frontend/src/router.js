@@ -10,6 +10,7 @@ import ResetPassword from './views/ResetPassword.vue';
 import PublicListView from './views/PublicListView.vue';
 import DeleteAccount from './views/DeleteAccount.vue';
 import { extractInviteCodeFromInput, savePendingInviteCode } from './utils/inviteService';
+import { extractRecipeUrlFromInput } from './utils/clientRecipeParser';
 
 const routes = [
   {
@@ -117,17 +118,16 @@ router.beforeEach((to, from, next) => {
     const rawText = to.query.text || '';
     const title = to.query.title || '';
 
-    let extractedUrl = rawUrl;
-    if (!extractedUrl && rawText) {
-      const match = rawText.match(/https?:\/\/[^\s]+/i);
-      if (match) extractedUrl = match[0];
-    }
+    const extractedUrl = extractRecipeUrlFromInput(rawUrl) || extractRecipeUrlFromInput(rawText);
 
     if (extractedUrl) {
       localStorage.setItem('pending_recipe_import', JSON.stringify({
         url: extractedUrl,
         title: title
       }));
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('ks-pending-recipe-import'));
+      }
     }
 
     if (isLoggedIn) {

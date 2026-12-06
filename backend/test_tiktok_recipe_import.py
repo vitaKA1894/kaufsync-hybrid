@@ -1,0 +1,286 @@
+import json
+import socket
+from datetime import datetime
+from unittest.mock import MagicMock, patch
+
+from fastapi.testclient import TestClient
+import pytest
+import requests
+
+import auth
+import models
+import recipe_service
+import tiktok_recipe_parser as ttp
+from database import SessionLocal
+from main import app
+
+client = TestClient(app)
+
+
+def _create_test_user(prefix: str = "tiktok_user"):
+    db = SessionLocal()
+    try:
+        user = models.User(
+            email=f"{prefix}_{datetime.now().timestamp()}@example.com",
+            password_hash=auth.get_password_hash("password123"),
+            display_name=prefix,
+            status="active",
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        token = auth.create_access_token(data={"sub": user.id})
+        return {"Authorization": f"Bearer {token}"}
+    finally:
+        db.close()
+
+
+def _make_response(status_code=200, text="", json_data=None, headers=None):
+    resp = MagicMock()
+    resp.status_code = status_code
+    resp.headers = headers or {"Content-Type": "text/html; charset=utf-8"}
+    resp._content_consumed = True
+    if json_data is not None:
+        resp.json.return_value = json_data
+        resp.text = json.dumps(json_data)
+    else:
+        resp.text = text
+    return resp
+
+
+def test_tiktok_url_extraction_and_domain_detection():
+    samples = [
+        ("https://www.tiktok.com/@chef/video/7345678901234567890", True),
+        ("https://www.tiktok.com/@chef/photo/7345678901234567890?is_from_webapp=1", True),
+        ("https://m.tiktok.com/v/7345678901234567890.html", True),
+        ("Schau mal dieses Rezept 😍 https://vm.tiktok.com/ZGe12345/, #pasta", True),
+        ("Hier entlang: vt.tiktok.com/ZSabc99/!", True),
+        ("https://www.tiktok.com/t/ZT8abcdef/", True),
+        ("https://tiktok.com.evil.example/@chef/video/1", False),
+        ("https://www.chefkoch.de/rezepte/12345/pasta.html", False),
+    ]
+    for raw, expected_is_tt in samples:
+        extracted = ttp.extract_url_from_input(raw)
+        assert extracted.startswith("http"), f"Expected http URL for {raw}, got {extracted}"
+        assert not extracted.endswith((",", "!", ".")), f"Trailing punctuation left in {extracted}"
+        assert ttp.is_tiktok_url(raw) is expected_is_tt
+
+
+def test_ssrf_and_redirect_host_validation():
+    with pytest.raises(ttp.TikTokFetchError) as exc:
+        ttp.validate_safe_tiktok_url("http://127.0.0.1:8000/@user/video/1")
+    assert exc.value.code == "invalid_url"
+
+    with pytest.raises(ttp.TikTokFetchError):
+        ttp.validate_safe_tiktok_url("https://169.254.169.254/latest/meta-data")
+
+    with pytest.raises(ttp.TikTokFetchError):
+        ttp.validate_safe_tiktok_url("https://localhost/admin")
+
+    with pytest.raises(ttp.TikTokFetchError):
+        ttp.validate_safe_tiktok_url("https://tiktok.com.attacker.org/@user/video/1")
+
+    # Reject short-link redirect hopping onto disallowed host or private IP
+    with patch("tiktok_recipe_parser.requests.get") as mock_get:
+        mock_get.return_value = _make_response(
+            status_code=302,
+            headers={"Location": "http://127.0.0.1/internal-secret"},
+        )
+        with pytest.raises(ttp.TikTokFetchError) as redir_exc:
+            ttp.resolve_tiktok_url("https://vm.tiktok.com/ZGeEvilRedirect/")
+        assert redir_exc.value.code == "invalid_url"
+        assert mock_get.call_count == 1
+
+    # Reject DNS resolving to private network
+    with patch("tiktok_recipe_parser.socket.getaddrinfo", return_value=[(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.0.0.5", 0))]):
+        with pytest.raises(ttp.TikTokFetchError) as dns_exc:
+            ttp.validate_safe_tiktok_url("https://www.tiktok.com/@chef/video/123")
+        assert dns_exc.value.code == "invalid_url"
+
+
+def test_tiktok_media_payload_blocked_without_download():
+    with patch("tiktok_recipe_parser.requests.get") as mock_get:
+        mock_get.return_value = _make_response(
+            status_code=200,
+            headers={"Content-Type": "video/mp4"},
+        )
+        with pytest.raises(ttp.TikTokFetchError) as exc:
+            ttp.resolve_tiktok_url("https://vm.tiktok.com/ZGeMedia/")
+        assert exc.value.code == "blocked_or_unavailable"
+
+
+def test_caption_parser_rules_sections_taxonomy_and_prose_filtering():
+    caption = """
+    Cremige Zitronen-Knoblauch-Pasta 😍🍋
+    Dieses Rezept müsst ihr heute unbedingt ausprobieren! Link in Bio für mehr #pasta #fyp #kochen @foodblogger
+
+    Zutaten (2 Portionen):
+    • 250 g Spaghetti
+    • ½ Zitrone
+    • 2 EL Olivenöl
+    • 3 Knoblauchzehen
+    • 100 ml Sahne
+    • Salz & Pfeffer
+    • frischer Basilikum
+    • geriebener Parmesan
+
+    Zubereitung:
+    1. Nudeln in Salzwasser 10 Minuten kochen.
+    2. Knoblauch in einer Pfanne kurz anbraten und mit Sahne ablöschen.
+    3. Alles bei 180 Grad noch 5 Min überbacken und heiß servieren!
+    """
+
+    headers = _create_test_user("tt_parser")
+    res = recipe_service.parse_recipe_text(caption)
+    assert res["servings"] == 2.0
+    assert "Zitronen-Knoblauch-Pasta" in res["title"]
+
+    names = [i["name"].lower() for i in res["ingredients"]]
+    assert any("spaghetti" in n or "nudeln" in n for n in names)
+    assert any("zitrone" in n for n in names)
+    assert any("olivenöl" in n for n in names)
+    assert any("knoblauch" in n for n in names)
+    assert any("sahne" in n for n in names)
+    assert any("salz" == n for n in names)
+    assert any("pfeffer" == n for n in names)
+    assert any("basilikum" in n for n in names)
+    assert any("parmesan" in n for n in names)
+
+    # Instruction sentences, times/temps, hashtags, mentions, and promo prose must NEVER leak into preview
+    joined = " | ".join(names)
+    for forbidden in ("link", "bio", "fyp", "kochen", "anbraten", "grad", "minuten", "pfanne", "foodblogger", "servieren"):
+        assert forbidden not in joined, f"Unexpected non-ingredient '{forbidden}' leaked into {joined}"
+
+    # Verify API /api/recipes/parse-text produces the same clean preview for copied TikTok comments
+    api_res = client.post("/api/recipes/parse-text", json={"text": caption}, headers=headers)
+    assert api_res.status_code == 200
+    body = api_res.json()
+    assert len(body["ingredients"]) == len(res["ingredients"])
+
+
+def test_tiktok_cascade_oembed_truncated_falls_back_to_unclipped_html_and_shortlink():
+    full_caption = (
+        "Schneller Gurkensalat 🥒✨\n"
+        "Zutaten:\n"
+        "🥕 2 Karotten\n"
+        "🥒 1 Gurke\n"
+        "🧄 2 Knoblauchzehen\n"
+        "2 EL Sojasauce, 1 EL Sesamöl, Salz & Pfeffer\n"
+        "Zubereitung:\nAlles schneiden und ziehen lassen!\n#salat #fyp"
+    )
+    universal_json = {
+        "__DEFAULT_SCOPE__": {
+            "webapp.video-detail": {
+                "itemInfo": {
+                    "itemStruct": {
+                        "desc": full_caption,
+                        "author": {"nickname": "KochStudio", "uniqueId": "kochstudio"},
+                        "video": {"cover": "https://p16-sign.tiktokcdn-us.com/cover.jpg"},
+                    }
+                }
+            }
+        }
+    }
+    html_page = (
+        f'<html><head><link rel="canonical" href="https://www.tiktok.com/@kochstudio/video/9876543210"/></head>'
+        f'<body><script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">{json.dumps(universal_json)}</script></body></html>'
+    )
+
+    def fake_get(url, **kwargs):
+        if "vm.tiktok.com" in url:
+            return _make_response(
+                status_code=302,
+                headers={"Location": "https://www.tiktok.com/@kochstudio/video/9876543210?_t=abc&_r=1"},
+            )
+        if "/oembed" in url:
+            # Stage 1 oEmbed returns character-truncated title without ingredient lines
+            return _make_response(
+                status_code=200,
+                json_data={"title": "Schneller Gurkensalat...", "author_name": "KochStudio"},
+                headers={"Content-Type": "application/json"},
+            )
+        return _make_response(status_code=200, text=html_page)
+
+    headers = _create_test_user("tt_cascade")
+    with patch("tiktok_recipe_parser.requests.get", side_effect=fake_get):
+        resp = client.post(
+            "/api/recipes/parse",
+            json={"url": "Schau dir das an: https://vm.tiktok.com/ZGeShort99/ #viral"},
+            headers=headers,
+        )
+
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["source_type"] == "tiktok"
+    assert data["status"] == "ok"
+    assert data["failure_reason"] is None
+    assert data["source_url"] == "https://www.tiktok.com/@kochstudio/video/9876543210"
+    assert "Gurkensalat" in data["title"]
+    assert data["raw_description"] == full_caption
+    names = [i["name"].lower() for i in data["ingredients"]]
+    assert any("karotte" in n or "möhre" in n for n in names)
+    assert any("gurke" in n for n in names)
+    assert any("knoblauch" in n for n in names)
+    assert any("sojasauce" in n for n in names)
+
+
+def test_tiktok_photo_carousel_and_empty_description_fallback():
+    empty_caption = "Dieses Gericht ist sooo gut 😍🔥 Das komplette Rezept ist im Video bzw. im 1. Kommentar! #foodie #fyp"
+    universal_json = {
+        "__DEFAULT_SCOPE__": {
+            "webapp.video-detail": {
+                "itemInfo": {
+                    "itemStruct": {
+                        "desc": empty_caption,
+                        "imagePost": {"title": "Mein Lieblingsessen"},
+                        "author": {"nickname": "Max"},
+                    }
+                }
+            }
+        }
+    }
+    html_page = f'<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">{json.dumps(universal_json)}</script>'
+
+    def fake_get(url, **kwargs):
+        if "/oembed" in url:
+            return _make_response(status_code=400)
+        return _make_response(status_code=200, text=html_page)
+
+    headers = _create_test_user("tt_empty")
+    with patch("tiktok_recipe_parser.requests.get", side_effect=fake_get):
+        resp = client.post(
+            "/api/recipes/parse",
+            json={"url": "https://www.tiktok.com/@max/photo/7399999999999999999"},
+            headers=headers,
+        )
+
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["source_type"] == "tiktok"
+    assert data["status"] == "no_ingredients_in_description"
+    assert data["failure_reason"] == "no_ingredients_in_description"
+    assert data["ingredients"] == []
+    assert "Rezept" in (data["raw_description"] or "")
+
+
+def test_tiktok_blocked_or_timeout_returns_structured_fallback():
+    headers = _create_test_user("tt_blocked")
+
+    def fake_timeout(url, **kwargs):
+        if "/oembed" in url:
+            return _make_response(status_code=403)
+        raise requests.Timeout("timed out")
+
+    with patch("tiktok_recipe_parser.requests.get", side_effect=fake_timeout):
+        resp = client.post(
+            "/api/recipes/parse",
+            json={"url": "https://www.tiktok.com/@chef/video/1122334455"},
+            headers=headers,
+        )
+
+    assert resp.status_code == 504
+    detail = resp.json()["detail"]
+    assert detail["code"] == "blocked_or_unavailable"
+    assert detail["failure_reason"] == "blocked_or_unavailable"
+    assert detail["source_type"] == "tiktok"
+    assert "Failed to fetch" not in detail["message"]

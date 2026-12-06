@@ -1,5 +1,12 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import taxonomy from '../assets/taxonomy.json' with { type: 'json' };
+import {
+  extractRecipeUrlFromInput,
+  isTikTokUrl,
+  extractSocialCaptionCandidates
+} from './socialCaptionParser.js';
+
+export { extractRecipeUrlFromInput, isTikTokUrl, extractSocialCaptionCandidates };
 
 // --- UNITS & CONVERSIONS ---
 export const KNOWN_UNITS = {
@@ -1085,33 +1092,66 @@ export function processIngredientLines(rawLines, userMappings = []) {
 
 // --- TEXT IMPORT HELPER ---
 export function parseTextRecipe(text, title, userMappings = []) {
-  const lines = (text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-  if (lines.length === 0) {
+  const rawText = (text || '').trim();
+  if (!rawText) {
     throw new Error('Bitte gib mindestens eine Zutat ein.');
   }
 
-  const ingredients = processIngredientLines(lines, userMappings);
-  if (ingredients.length === 0) {
-    throw new Error('Auf dieser Seite wurden keine Zutaten erkannt. Du kannst sie einfach über den Text-Import einfügen.');
+  const matchFn = (candidateStr) => {
+    const parsed = parseIngredientLine(candidateStr);
+    return matchIngredientToTaxonomy(parsed.name || candidateStr);
+  };
+  const hasUserMappingFn = (candidateStr) => {
+    const parsed = parseIngredientLine(candidateStr);
+    const lookupName = parsed.name || candidateStr;
+    const { item: matchedTax } = matchIngredientToTaxonomy(lookupName);
+    return Boolean(findClientUserOverride(lookupName, matchedTax, userMappings));
+  };
+
+  const extracted = extractSocialCaptionCandidates(rawText, {
+    matchFn,
+    hasUserMappingFn,
+    isSectionHeaderFn: isSectionHeader,
+    defaultTitle: 'Importiertes Rezept'
+  });
+
+  if (!extracted.lines || extracted.lines.length === 0) {
+    throw new Error('Es konnten keine gültigen Zutatenzeilen erkannt werden.');
   }
 
-  const cleanTitle = (title || '').trim() || 'Importiertes Rezept';
+  const ingredients = processIngredientLines(extracted.lines, userMappings);
+  if (ingredients.length === 0) {
+    throw new Error('Es konnten keine gültigen Zutatenzeilen erkannt werden.');
+  }
+
+  const cleanTitle = (title || '').trim() || extracted.title || 'Importiertes Rezept';
 
   return {
     title: cleanTitle,
     image: null,
-    servings: 4.0,
+    servings: extracted.servings || 4.0,
     source: 'text',
+    source_type: 'text',
     url: '',
-    ingredients
+    source_url: '',
+    ingredients,
+    raw_description: rawText,
+    status: 'ok',
+    failure_reason: null
   };
 }
 
 // --- CLIENT-SIDE URL FETCHER & PARSER ---
 export async function parseRecipeClientSide(url, userMappings = []) {
-  let targetUrl = (url || '').trim();
+  let targetUrl = extractRecipeUrlFromInput(url) || (url || '').trim();
   if (!targetUrl.startsWith('http://') && !targetUrl.startsWith('https://')) {
     targetUrl = 'https://' + targetUrl;
+  }
+
+  if (isTikTokUrl(targetUrl)) {
+    const err = new Error('TikTok-Beiträge werden über den Server geladen. Bitte prüfe deine Verbindung oder nutze „Text manuell einfügen“.');
+    err.code = 'blocked_or_unavailable';
+    throw err;
   }
 
   let rawContent;
