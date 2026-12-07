@@ -1,4 +1,5 @@
 export const DEFAULT_REQUEST_TIMEOUT_MS = 11000;
+export const RECIPE_PARSE_TIMEOUT_MS = 20000;
 
 export class RequestTimeoutError extends Error {
   constructor(message = 'Zeitüberschreitung – bitte erneut versuchen') {

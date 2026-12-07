@@ -1,14 +1,23 @@
 const URL_IN_TEXT_RE = /https?:\/\/[^\s<>"'`]+/gi;
 const BARE_TIKTOK_RE = /\b(?:(?:www|m|vm|vt|v)\.)?tiktok\.com\/[^\s<>"'`]+/i;
 
+const KEYCAP_EMOJI_RE = /[0-9#*]\uFE0F?\u20E3/g;
 const EMOJI_SEPARATOR_RE = /[\u{1F300}-\u{1FAFF}\u2600-\u27BF]+(?:\uFE0F|\u200D[\u{1F300}-\u{1FAFF}\u2600-\u27BF])*\uFE0F?/gu;
 const BULLET_SEPARATOR_RE = /[•●◦▪▸▹►✓✔✅👉➕🔸🔹📌★☆➤➢❖]+/g;
 const LEADING_DECORATION_RE = /^[\s\-–—*+•●◦▪▸▹►✓✔·:|/\\~]+/;
 
+const INLINE_METADATA_RE = /(?<=\S)\s+((?:Portion(?:en)?|Personen|Servings|Zeit|Arbeitszeit|Zubereitungszeit|Kochzeit|Backzeit|Gesamtzeit|Schwierigkeit|Aufwand|Nährwerte)\s*:)/gi;
+const INLINE_PREP_HEADER_RE = /(?<=\S)\s+((?:Zubereitung|Anleitung|So\s+geht'?s|So\s+wird'?s\s+gemacht|Instructions|Method|Directions|Steps)(?:\s*\([^)]{1,30}\))?(?:\s*:|(?=\s+(?:[A-ZÄÖÜ0-9]|[\u{1F300}-\u{1FAFF}]))))/giu;
+const INLINE_ING_HEADER_CANDIDATE_RE = /(?:([A-Za-zÄÖÜäöüß]+)\s+)?\b((?:Zutaten(?:\s*\([^)]{1,30}\))?|Ingredients(?:\s*\([^)]{1,30}\))?|Was\s+du\s+brauchst|Du\s+brauchst|Ihr\s+braucht)(?:\s*:|(?=\s+(?:\d|[½¼¾⅓⅔⅛]|[A-ZÄÖÜ]))))/gi;
+const NON_HEADER_PREV_WORDS = new Set([
+  'alle', 'alles', 'die', 'der', 'den', 'das', 'restlichen', 'übrigen',
+  'diese', 'diesen', 'dieser', 'mit', 'und', 'ohne', 'weitere', 'allem'
+]);
+
 const INGREDIENT_HEADER_RE = /^(?:zutaten(?:\s+liste|\s+für.*)?|was\s+du\s+brauchst|was\s+ihr\s+braucht|du\s+brauchst|ihr\s+braucht|man\s+braucht|das\s+brauchst\s+du|einkaufsliste|fürs\s+rezept|für\s+das\s+rezept|ingredients(?:\s+list|\s+for.*)?|you\s+need|what\s+you\s+need|shopping\s+list)(?:\s*\([^)]*\))?\s*:?\s*(.*)$/i;
 const SUB_INGREDIENT_HEADER_RE = /^(?:für\s+(?:den|die|das)\s+[^\n:]{2,35}|zum\s+(?:garnieren|bestreuen|servieren|braten|verfeinern|dekorieren|tunken|dippen)|soße|sauce|dressing|teig|boden|füllung|belag|topping|marinade|glasur|dip|salat)\s*:?\s*$/i;
 const PREP_HEADER_RE = /^(?:zubereitung|anleitung|so\s+geht'?s|so\s+wird'?s\s+gemacht|schritte|arbeitsschritte|step\s*by\s*step|steps|instructions|method|directions|preparation|vorbereitung|hinweis(?:e)?|tipp(?:s)?)(?:\s*\([^)]*\))?\s*:?\s*(.*)$/i;
-const SERVINGS_RE = /(?:\b(?:für|ergibt|reicht\s+für|ca\.?|portions?|personen|pers\.?|servings)\s*:?\s*(\d{1,2})\s*(?:portion(?:en)?|personen|pers\.?|servings)?\b|\b(\d{1,2})\s*(?:portion(?:en)?|personen|pers\.?|servings)\b)/i;
+const SERVINGS_RE = /(?:\b(?:für|ergibt|reicht\s+für|portion(?:en)?|personen|pers\.?|servings)\s*:?\s*(?:ca\.?\s*|circa\s+|zirka\s+|etwa\s+)?(?:(\d{1,2})\s*(?:[-–—]|bis)\s*)?(\d{1,2})\s*(?:portion(?:en)?|personen|pers\.?|servings)?\b|\b(?:ca\.?\s*|circa\s+|zirka\s+|etwa\s+)?(?:(\d{1,2})\s*(?:[-–—]|bis)\s*)?(\d{1,2})\s*(?:portion(?:en)?|personen|pers\.?|servings)\b)/i;
 
 const SOCIAL_FILLER_RE = /(?:\blink\s+in\s+(?:der\s+)?bio\b|\bmehr\s+rezepte\b|\bfolge?\s+mir\b|\bfolgt\s+mir\b|\bfollow\s+(?:me|for\s+more)\b|\bspeichern\s+nicht\s+vergessen\b|\babspeichern\b|\bmerk\s+dir\s+(?:das|dieses)\b|\bsave\s+this\b|\babonniere?\b|\bkommentiere?\b|\bmarkiere\s+(?:jemanden|freunde)\b|\brezept\s+(?:gibt'?s\s+)?im\s+(?:video|kommentar)\b|\bzutaten\s+im\s+(?:video|kommentar)\b|\bschau\s+dir\s+das\s+video\b|\berster\s+kommentar\b|\bkommentare?\b.*\bzutaten\b|\bunbezahlte\s+werbung\b|\bwerbung\b|\banzeige\b|\bguten\s+appetit\b|\bviel\s+spaß\s+beim\s+(?:nachkochen|nachmachen|ausprobieren)\b|\blasst\s+es\s+euch\s+schmecken\b|\bstory\s+time\b|\bfoodie?\b)/i;
 
@@ -18,8 +27,8 @@ const TIME_TEMP_LINE_RE = /^\d+(?:[.,\-]\d+)?\s*(?:min\.?|minute(?:n)?|sek\.?|se
 const COOKING_INSTRUCTION_VERB_RE = /\b(?:anbraten|braten|köcheln|aufkochen|abgießen|ablöschen|vorheizen|umrühren|verrühren|unterrühren|unterheben|abschmecken|beträufeln|bestreichen|ausrollen|belegen|servieren|genießen|kochen|backen|dünsten|erhitzen|schneiden|pürieren|zerkleinern|mischen|vermengen|hinzufügen|dazugeben|zugeben|rein\s*geben|legen|stellen|ziehen\s+lassen|schmeckt|probiert|probieren|nachmachen|nachkochen|gelingt|braucht|brauchen|kommt|kommen|müsst|musst|könnt|kannst|solltet|habt|habe|lieben|liebe|gemacht)\b/i;
 const NARRATIVE_PRONOUN_RE = /\b(?:ich|mein(?:e|en|er|es)?|mich|mir|wir|uns|ihr|euch|euer|du|dich|dir|dieses|heute|gestern|unbedingt|wirklich|richtig|einfach|super|mega|absolut|lecker)\b/i;
 
-const LEADING_QUANTITY_RE = /^(?:\d+(?:[.,/]\d+)?(?:\s*[-–]\s*\d+(?:[.,/]\d+)?)?|[½¼¾⅓⅔⅛⅜⅝⅞]|ein(?:e|en|em|er|es)?|halbe(?:r|s|n)?|zwei|drei|vier|fünf|sechs)\b/i;
-const PREP_MODIFIER_ONLY_RE = /^(?:fein\s+gewürfelt|gewürfelt|fein\s+gehackt|grob\s+gehackt|gehackt|fein\s+gerieben|gerieben|geschält|entkernt|halbiert|geviertelt|in\s+scheiben|in\s+stücken?|in\s+streifen|gekocht|blanchiert|aufgetaut|getrocknet|frisch|zimmerwarm|weich|flüssig|kalt|warm|heiß|lauwarm|edelsüß|rosenscharf|scharf|mild|bio|laktosefrei|glutenfrei|nach\s+geschmack|nach\s+belieben|optional|etwas|ca\.?|circa|zirka|zum\s+(?:braten|garnieren|bestreuen|servieren|verfeinern))$/i;
+const LEADING_QUANTITY_RE = /^(?:\d+(?:[.,/]\d+)?(?:\s*[-–—]\s*\d+(?:[.,/]\d+)?)?|[½¼¾⅓⅔⅛⅜⅝⅞]|ein(?:e|en|em|er|es)?|halbe(?:r|s|n)?|zwei|drei|vier|fünf|sechs)\b/i;
+const PREP_MODIFIER_ONLY_RE = /^(?:fein\s+gewürfelt|gewürfelt|fein\s+gehackt|grob\s+gehackt|gehackt|fein\s+gerieben|gerieben|geschält|entkernt|halbiert|geviertelt|in\s+scheiben|in\s+stücken?|in\s+streifen|gekocht|blanchiert|aufgetaut|getrocknet|frisch|zimmerwarm|weich|flüssig|kalt|warm|heiß|lauwarm|edelsüß|rosenscharf|scharf|mild|bio|laktosefrei|glutenfrei|nach\s+(?:geschmack|belieben|wahl|bedarf)|optional|etwas|ca\.?|circa|zirka|zum\s+(?:anbraten|braten|garnieren|bestreuen|servieren|verfeinern))$/i;
 
 export function isTikTokHost(hostname) {
   const host = String(hostname || '').trim().toLowerCase().replace(/\.$/, '');
@@ -70,8 +79,23 @@ function stripSocialTokens(text) {
   return s;
 }
 
+function splitCollapsedSections(text) {
+  let s = String(text || '').replace(KEYCAP_EMOJI_RE, '\n');
+  s = s.replace(INLINE_METADATA_RE, '\n$1');
+  s = s.replace(INLINE_PREP_HEADER_RE, '\n$1');
+  s = s.replace(INLINE_ING_HEADER_CANDIDATE_RE, (fullMatch, prev = '', hdr) => {
+    const p = String(prev || '').trim();
+    if (p && NON_HEADER_PREV_WORDS.has(p.toLowerCase())) {
+      return fullMatch;
+    }
+    return p ? `${p}\n${hdr}` : `\n${hdr}`;
+  });
+  return s;
+}
+
 function expandInlineEmojiAndBullets(rawLine) {
-  const s = rawLine
+  const s = String(rawLine || '')
+    .replace(KEYCAP_EMOJI_RE, '\n')
     .replace(EMOJI_SEPARATOR_RE, '\n')
     .replace(BULLET_SEPARATOR_RE, '\n');
 
@@ -90,11 +114,89 @@ function detectServingsFromText(text) {
   for (const line of String(text || '').split('\n')) {
     const m = line.match(SERVINGS_RE);
     if (m) {
-      const val = parseInt(m[1] || m[2], 10);
+      const rawNum = m[2] || m[4] || m[1] || m[3];
+      const val = parseInt(rawNum, 10);
       if (val >= 1 && val <= 24) return val;
     }
   }
   return 4;
+}
+
+const INLINE_QTY_START_RE = /\s+(?=((?:\d+(?:[.,/]\d+)?(?:\s*[-–—]\s*\d+(?:[.,/]\d+)?)?|[½¼¾⅓⅔⅛⅜⅝⅞])(?=\s*[a-zA-ZäöüÄÖÜß])))/g;
+const PRECEDING_NON_SPLIT_TOKENS = new Set([
+  'à', 'ca.', 'ca', 'circa', 'zirka', 'etwa', 'oder', 'bis', 'min.', 'auf', 'bei', 'für', 'zu', 'mit', 'von', 'x'
+]);
+const TRAILING_PREP_BOUNDARY_RE = /((?:zum\s+(?:Servieren|Anbraten|Braten|Garnieren|Bestreuen|Verfeinern|Kochen|Abschmecken)|nach\s+(?:Wahl|Bedarf|Geschmack|Belieben)))\s+(?=(?:[Ee]twas\b|[Pp]rise\b|[Ss]pritzer\b|[Ss]chuss\b|[A-ZÄÖÜ]))/gi;
+const TRAILING_STAPLE_START_RE = /(?<=\S)\s+(?=(?:Salz\s*(?:&|und)\s*Pfeffer|Pfeffer\s*(?:&|und)\s*Salz|Etwas\s+[A-ZÄÖÜ][A-Za-zÄÖÜäöüß]+(?:\s+nach\s+(?:Bedarf|Geschmack|Belieben|Wahl))?|Prise\s+[A-ZÄÖÜ][A-Za-zÄÖÜäöüß]+)\b)/gi;
+
+function splitCollapsedIngredientLine(line) {
+  if (!line || (line.length < 28 && line.split(' ').length - 1 < 3)) {
+    return line ? [line] : [];
+  }
+
+  const splitPoints = [];
+  for (const m of line.matchAll(INLINE_QTY_START_RE)) {
+    const pos = m.index ?? 0;
+    const prefix = line.slice(0, pos);
+    const openParens = (prefix.match(/\(/g) || []).length;
+    const closeParens = (prefix.match(/\)/g) || []).length;
+    if (openParens > closeParens) continue;
+
+    const strippedPrefix = prefix.trimEnd();
+    if (!strippedPrefix) continue;
+    const lastChar = strippedPrefix[strippedPrefix.length - 1];
+    if (['-', '–', '—', '/', ':', '×', 'x', '('].includes(lastChar)) continue;
+
+    const words = strippedPrefix.split(/\s+/);
+    const prevWord = (words[words.length - 1] || '').toLowerCase();
+    if (PRECEDING_NON_SPLIT_TOKENS.has(prevWord)) continue;
+
+    const qtyToken = m[1] || '';
+    const matchEnd = pos + m[0].length;
+    const afterQtyPos = matchEnd + qtyToken.length;
+    const afterQty = line.slice(afterQtyPos, afterQtyPos + 16);
+    if (
+      afterQty.startsWith(':') ||
+      afterQty.startsWith('%') ||
+      afterQty.startsWith('°') ||
+      /^\s*(?:%|grad|°|min\.?|minute(?:n)?|std\.?|stunde(?:n)?|sek\.?|sekunde(?:n)?)\b/i.test(afterQty)
+    ) {
+      continue;
+    }
+
+    splitPoints.push(matchEnd);
+  }
+
+  let segments;
+  if (splitPoints.length === 0) {
+    segments = [line];
+  } else {
+    segments = [];
+    let prev = 0;
+    for (const pt of splitPoints) {
+      const chunk = line.slice(prev, pt).trim();
+      if (chunk) segments.push(chunk);
+      prev = pt;
+    }
+    const tail = line.slice(prev).trim();
+    if (tail) segments.push(tail);
+  }
+
+  const finalSegments = [];
+  for (const seg of segments) {
+    const s1 = seg.replace(TRAILING_PREP_BOUNDARY_RE, '$1\n');
+    for (const sub1 of s1.split('\n')) {
+      const sub1Clean = sub1.trim();
+      if (!sub1Clean) continue;
+      const s2 = sub1Clean.replace(TRAILING_STAPLE_START_RE, '\n');
+      for (const sub2 of s2.split('\n')) {
+        const c = sub2.trim();
+        if (c) finalSegments.push(c);
+      }
+    }
+  }
+
+  return finalSegments.length > 0 ? finalSegments : [line];
 }
 
 function splitInlineCommasAndPairs(line, inExplicitIngredients, taxonomyMatchFn) {
@@ -144,7 +246,11 @@ function isInstructionOrProse(line, hasQuantity) {
   if (SOCIAL_FILLER_RE.test(line)) return true;
   if (TIME_TEMP_LINE_RE.test(line)) return true;
   if (STEP_OR_TIME_PREFIX_RE.test(line)) return true;
-  if (COOKING_INSTRUCTION_VERB_RE.test(line)) return true;
+  const verbCheckText = line.replace(
+    /\bzum\s+(?:anbraten|braten|garnieren|bestreuen|servieren|verfeinern|kochen|abschmecken|backen|dünsten|einfetten)\b/gi,
+    ' '
+  );
+  if (COOKING_INSTRUCTION_VERB_RE.test(verbCheckText)) return true;
 
   const words = line.split(/\s+/);
   if (!hasQuantity) {
@@ -162,6 +268,9 @@ function deriveRecipeTitle(cleanedLines, defaultTitle = 'Importiertes Rezept') {
   for (const line of cleanedLines) {
     if (INGREDIENT_HEADER_RE.test(line) || PREP_HEADER_RE.test(line) || SUB_INGREDIENT_HEADER_RE.test(line)) {
       break;
+    }
+    if (/^(?:Portion(?:en)?|Personen|Servings|Zeit|Arbeitszeit|Zubereitungszeit|Kochzeit|Backzeit|Gesamtzeit|Schwierigkeit|Aufwand|Nährwerte)\s*:/i.test(line)) {
+      continue;
     }
     if (SOCIAL_FILLER_RE.test(line)) continue;
     if (LEADING_QUANTITY_RE.test(line)) continue;
@@ -187,7 +296,7 @@ export function extractSocialCaptionCandidates(
   const rawText = String(rawCaption || '').trim();
   if (!rawText) return { title: defaultTitle, servings: 4, lines: [] };
 
-  const stripped = stripSocialTokens(rawText);
+  const stripped = splitCollapsedSections(stripSocialTokens(rawText));
   const expandedLines = [];
   for (const rawL of stripped.split('\n')) {
     expandedLines.push(...expandInlineEmojiAndBullets(rawL));
@@ -230,8 +339,17 @@ export function extractSocialCaptionCandidates(
     sectionFiltered.push(line);
   }
 
-  const splitCandidates = [];
+  const collapsedExpanded = [];
   for (const line of sectionFiltered) {
+    if (hasExplicitIngredientHeader) {
+      collapsedExpanded.push(...splitCollapsedIngredientLine(line));
+    } else {
+      collapsedExpanded.push(line);
+    }
+  }
+
+  const splitCandidates = [];
+  for (const line of collapsedExpanded) {
     splitCandidates.push(...splitInlineCommasAndPairs(line, hasExplicitIngredientHeader, matchFn));
   }
 

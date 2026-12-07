@@ -184,7 +184,8 @@ PREP_MODIFIERS = [
     r'weich', r'flüssig(?:e)?', r'kalt', r'warm', r'heiß', r'lauwarm',
     r'nach\s+geschmack', r'nach\s+belieben', r'optional', r'etwas', r'ca\.?', r'circa', r'zirka',
     r'groß(?:e|er|es)?', r'klein(?:e|er|es)?', r'mittelgroß(?:e|er|es)?', r'mittler(?:e|er|es)?',
-    r'zum\s+braten', r'zum\s+garnieren', r'zum\s+bestreuen', r'zum\s+servieren', r'zum\s+verfeinern',
+    r'zum\s+anbraten', r'zum\s+braten', r'zum\s+garnieren', r'zum\s+bestreuen', r'zum\s+servieren', r'zum\s+verfeinern',
+    r'nach\s+wahl', r'nach\s+bedarf',
     r'aus\s+der\s+mühle'
 ]
 
@@ -214,7 +215,7 @@ def is_section_header(line: str) -> bool:
 
 # --- NUMBER & FRACTION PARSING ---
 def parse_number_str(raw: str) -> Optional[float]:
-    raw = raw.strip().lower()
+    raw = (raw or '').replace('–', '-').replace('—', '-').strip().lower()
     if not raw:
         return None
 
@@ -325,7 +326,7 @@ def parse_ingredient_line(line: str) -> Dict[str, Any]:
 
     # 1. Compound container with weight e.g. "1 Dose (400 g) stückige Tomaten"
     container_match = re.match(
-        r'^([\d\s\.,\/\-]+|[a-zA-ZäöüÄÖÜß]+)?\s*([a-zA-ZäöüÄÖÜß\.]+)\s*\(([\d\s\.,\/\-]+)\s*([a-zA-ZäöüÄÖÜß]+)\)\s+(.*)$',
+        r'^([\d\s\.,\/\-–—]+|[a-zA-ZäöüÄÖÜß]+)?\s*([a-zA-ZäöüÄÖÜß\.]+)\s*\(([\d\s\.,\/\-–—]+)\s*([a-zA-ZäöüÄÖÜß]+)\)\s+(.*)$',
         text, re.IGNORECASE
     )
     if container_match:
@@ -343,7 +344,7 @@ def parse_ingredient_line(line: str) -> Dict[str, Any]:
 
     # 2. Compound container with à e.g. "2 Packungen à 250 g Quark"
     a_match = re.match(
-        r'^([\d\s\.,\/\-]+|[a-zA-ZäöüÄÖÜß]+)?\s*([a-zA-ZäöüÄÖÜß\.]+)\s+à\s+([\d\s\.,\/\-]+)\s*([a-zA-ZäöüÄÖÜß]+)\s+(.*)$',
+        r'^([\d\s\.,\/\-–—]+|[a-zA-ZäöüÄÖÜß]+)?\s*([a-zA-ZäöüÄÖÜß\.]+)\s+à\s+([\d\s\.,\/\-–—]+)\s*([a-zA-ZäöüÄÖÜß]+)\s+(.*)$',
         text, re.IGNORECASE
     )
     if a_match:
@@ -369,7 +370,7 @@ def parse_ingredient_line(line: str) -> Dict[str, Any]:
 
     # 4. Standard Quantity + Unit + Name regex
     qty_pattern = re.match(
-        r'^([\d\s\.,\/\-]+|ein|eine|einen|einer|halbe|halber|halbes|zwei|drei|vier|fünf|sechs|½|¼|¾|⅓|⅔|⅛)\s*([a-zA-ZäöüÄÖÜß°\.]*)\s*(.*)$',
+        r'^([\d\s\.,\/\-–—]+|ein|eine|einen|einer|halbe|halber|halbes|zwei|drei|vier|fünf|sechs|½|¼|¾|⅓|⅔|⅛)\s*([a-zA-ZäöüÄÖÜß°\.]*)\s*(.*)$',
         text, re.IGNORECASE
     )
 

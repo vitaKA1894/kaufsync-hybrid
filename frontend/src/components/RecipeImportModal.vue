@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue';
 import { apiUrl } from '../config/api';
+import { fetchWithTimeout, RECIPE_PARSE_TIMEOUT_MS } from '../utils/httpClient';
 import { isOnline } from '../services/syncService';
 import CategoryIcon from './CategoryIcon.vue';
 import StoreLogo from './StoreLogo.vue';
@@ -143,8 +144,8 @@ const normalizeError = (err) => {
     };
   }
 
-  // Intercept AbortError / CORS / Failed to fetch
-  if (err?.name === 'AbortError' || /aborted|failed to fetch|networkerror|load failed|network request failed/i.test(msg)) {
+  // Intercept AbortError / timeout / CORS / Failed to fetch
+  if (err?.isTimeout || code === 'TIMEOUT' || err?.name === 'AbortError' || /aborted|failed to fetch|networkerror|load failed|network request failed/i.test(msg)) {
     return {
       code: 'timeout_or_network',
       message: 'Die Rezeptseite antwortet gerade nicht oder die Verbindung wurde unterbrochen. Bitte versuche es erneut oder nutze „Text manuell einfügen“.'
@@ -393,23 +394,24 @@ const fetchRecipe = async () => {
   recipeData.value = null;
 
   const requestUrl = extractRecipeUrlFromInput(targetUrl) || targetUrl;
-  const controller = new AbortController();
-  const timeoutTimer = setTimeout(() => controller.abort(), 11500);
 
   try {
     const token = localStorage.getItem('token');
     let data = null;
 
     try {
-      const response = await fetch(apiUrl('/api/recipes/parse'), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
+      const response = await fetchWithTimeout(
+        apiUrl('/api/recipes/parse'),
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({ url: requestUrl })
         },
-        body: JSON.stringify({ url: requestUrl }),
-        signal: controller.signal
-      });
+        RECIPE_PARSE_TIMEOUT_MS
+      );
 
       if (response.ok) {
         const parsed = await response.json();
@@ -427,8 +429,7 @@ const fetchRecipe = async () => {
         throw new Error(typeof errDetail === 'string' ? errDetail : 'Rezept konnte nicht geladen werden.');
       }
     } catch (netErr) {
-      if (netErr.code) throw netErr;
-      if (netErr?.name === 'AbortError') throw netErr;
+      if (netErr?.isTimeout || netErr?.code || netErr?.name === 'AbortError') throw netErr;
       // If server unreachable, try client parser with user mappings layer (skip unreachable CORS for TikTok)
       data = await parseRecipeClientSide(requestUrl, getUserMappingsSnapshot());
     }
@@ -464,7 +465,6 @@ const fetchRecipe = async () => {
     errorMessage.value = norm.message;
     errorCode.value = norm.code;
   } finally {
-    clearTimeout(timeoutTimer);
     isLoading.value = false;
   }
 };

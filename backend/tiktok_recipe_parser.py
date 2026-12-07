@@ -1,20 +1,88 @@
+import contextlib
 import html
 import ipaddress
 import json
 import logging
 import re
 import socket
+import threading
 import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import parse_qsl, quote, urlencode, urljoin, urlparse, urlunparse
 
 import requests
 
+try:
+    import urllib3.util.connection as _urllib3_conn
+except Exception:
+    _urllib3_conn = None
+
 logger = logging.getLogger(__name__)
 
-TOTAL_FETCH_BUDGET_SECONDS = 9.5
+TOTAL_FETCH_BUDGET_SECONDS = 9.0
 MAX_REDIRECT_HOPS = 5
 MAX_HTML_BYTES = 2 * 1024 * 1024
+REHYDRATION_MARKER_BYTES = b"__universal_data_for_rehydration__"
+SCRIPT_CLOSE_BYTES = b"</script>"
+
+_IPV6_ROUTE_CACHE: Optional[bool] = None
+_GAI_LOCK = threading.Lock()
+_GAI_DEPTH = 0
+_ORIG_ALLOWED_GAI = None
+
+
+def _has_ipv6_route() -> bool:
+    global _IPV6_ROUTE_CACHE
+    if _IPV6_ROUTE_CACHE is not None:
+        return _IPV6_ROUTE_CACHE
+    sock = None
+    try:
+        sock = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM)
+        sock.settimeout(0.2)
+        sock.connect(("2001:4860:4860::8888", 80))
+        _IPV6_ROUTE_CACHE = True
+    except OSError:
+        _IPV6_ROUTE_CACHE = False
+    except Exception:
+        _IPV6_ROUTE_CACHE = True
+    finally:
+        if sock is not None:
+            try:
+                sock.close()
+            except Exception:
+                pass
+    return _IPV6_ROUTE_CACHE
+
+
+@contextlib.contextmanager
+def _ipv4_resilience_context():
+    """
+    When running inside a container/host without external IPv6 routing, temporarily force
+    urllib3 DNS family to AF_INET so TikTok connects never stall waiting on IPv6 timeouts.
+    """
+    global _GAI_DEPTH, _ORIG_ALLOWED_GAI
+    if _urllib3_conn is None or _has_ipv6_route():
+        yield
+        return
+
+    with _GAI_LOCK:
+        if _GAI_DEPTH == 0:
+            _ORIG_ALLOWED_GAI = _urllib3_conn.allowed_gai_family
+            _urllib3_conn.allowed_gai_family = lambda: socket.AF_INET
+        _GAI_DEPTH += 1
+    try:
+        yield
+    finally:
+        with _GAI_LOCK:
+            _GAI_DEPTH = max(0, _GAI_DEPTH - 1)
+            if _GAI_DEPTH == 0 and _ORIG_ALLOWED_GAI is not None:
+                _urllib3_conn.allowed_gai_family = _ORIG_ALLOWED_GAI
+                _ORIG_ALLOWED_GAI = None
+
+
+def _tiktok_get(url: str, **kwargs):
+    with _ipv4_resilience_context():
+        return requests.get(url, **kwargs)
 
 TIKTOK_HEADERS = {
     "User-Agent": (
@@ -41,12 +109,36 @@ BARE_TIKTOK_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Unicode emoji & pictograph block ranges used to separate inline items and clean captions
+# Unicode emoji, keycap digits, & pictograph block ranges used to separate inline items and clean captions
+KEYCAP_EMOJI_RE = re.compile(r"[0-9#*]\uFE0F?\u20E3")
 EMOJI_SEPARATOR_RE = re.compile(
     r"[\U0001F300-\U0001FAFF\u2600-\u27BF]+(?:\uFE0F|\u200D[\U0001F300-\U0001FAFF\u2600-\u27BF])*[\uFE0F]?"
 )
 BULLET_SEPARATOR_RE = re.compile(r"[•●◦▪▸▹►✓✔✅👉➕🔸🔹📌★☆➤➢❖]+")
 LEADING_DECORATION_RE = re.compile(r"^[\s\-–—*+•●◦▪▸▹►✓✔·:|/\\~]+")
+
+INLINE_METADATA_RE = re.compile(
+    r"(?<=\S)\s+((?:Portion(?:en)?|Personen|Servings|Zeit|Arbeitszeit|Zubereitungszeit|"
+    r"Kochzeit|Backzeit|Gesamtzeit|Schwierigkeit|Aufwand|Nährwerte)\s*:)",
+    re.IGNORECASE,
+)
+
+INLINE_PREP_HEADER_RE = re.compile(
+    r"(?<=\S)\s+((?:Zubereitung|Anleitung|So\s+geht'?s|So\s+wird'?s\s+gemacht|"
+    r"Instructions|Method|Directions|Steps)(?:\s*\([^)]{1,30}\))?(?:\s*:|(?=\s+(?:[A-ZÄÖÜ0-9]|[\U0001F300-\U0001FAFF]))))",
+    re.IGNORECASE,
+)
+
+INLINE_ING_HEADER_CANDIDATE_RE = re.compile(
+    r"(?:([A-Za-zÄÖÜäöüß]+)\s+)?\b((?:Zutaten(?:\s*\([^)]{1,30}\))?|Ingredients(?:\s*\([^)]{1,30}\))?|"
+    r"Was\s+du\s+brauchst|Du\s+brauchst|Ihr\s+braucht)(?:\s*:|(?=\s+(?:\d|[½¼¾⅓⅔⅛]|[A-ZÄÖÜ]))))",
+    re.IGNORECASE,
+)
+
+_NON_HEADER_PREV_WORDS = {
+    "alle", "alles", "die", "der", "den", "das", "restlichen", "übrigen",
+    "diese", "diesen", "dieser", "mit", "und", "ohne", "weitere", "allem",
+}
 
 INGREDIENT_HEADER_RE = re.compile(
     r"^(?:zutaten(?:\s+liste|\s+für.*)?|was\s+du\s+brauchst|was\s+ihr\s+braucht|"
@@ -72,8 +164,9 @@ PREP_HEADER_RE = re.compile(
 )
 
 SERVINGS_RE = re.compile(
-    r"(?:\b(?:für|ergibt|reicht\s+für|ca\.?|portions?|personen|pers\.?|servings)\s*:?\s*(\d{1,2})\s*(?:portion(?:en)?|personen|pers\.?|servings)?\b"
-    r"|\b(\d{1,2})\s*(?:portion(?:en)?|personen|pers\.?|servings)\b)",
+    r"(?:\b(?:für|ergibt|reicht\s+für|portion(?:en)?|personen|pers\.?|servings)\s*:?\s*"
+    r"(?:ca\.?\s*|circa\s+|zirka\s+|etwa\s+)?(?:(\d{1,2})\s*(?:[-–—]|bis)\s*)?(\d{1,2})\s*(?:portion(?:en)?|personen|pers\.?|servings)?\b"
+    r"|\b(?:ca\.?\s*|circa\s+|zirka\s+|etwa\s+)?(?:(\d{1,2})\s*(?:[-–—]|bis)\s*)?(\d{1,2})\s*(?:portion(?:en)?|personen|pers\.?|servings)\b)",
     re.IGNORECASE,
 )
 
@@ -96,7 +189,7 @@ STEP_OR_TIME_PREFIX_RE = re.compile(
 )
 
 TIME_TEMP_LINE_RE = re.compile(
-    r"^\d+(?:[.,\-]\d+)?\s*(?:min\.?|minute(?:n)?|sek\.?|sekunde(?:n)?|std\.?|stunde(?:n)?|grad|°\s*[cf]?)\b",
+    r"^\d+(?:[.,\-–—]\d+)?\s*(?:min\.?|minute(?:n)?|sek\.?|sekunde(?:n)?|std\.?|stunde(?:n)?|grad|°\s*[cf]?)\b",
     re.IGNORECASE,
 )
 
@@ -117,7 +210,7 @@ NARRATIVE_PRONOUN_RE = re.compile(
 )
 
 LEADING_QUANTITY_RE = re.compile(
-    r"^(?:\d+(?:[.,/]\d+)?(?:\s*[-–]\s*\d+(?:[.,/]\d+)?)?|[½¼¾⅓⅔⅛⅜⅝⅞]|"
+    r"^(?:\d+(?:[.,/]\d+)?(?:\s*[-–—]\s*\d+(?:[.,/]\d+)?)?|[½¼¾⅓⅔⅛⅜⅝⅞]|"
     r"ein(?:e|en|em|er|es)?|halbe(?:r|s|n)?|zwei|drei|vier|fünf|sechs)\b",
     re.IGNORECASE,
 )
@@ -323,7 +416,7 @@ def _is_media_content_type(resp: Any) -> bool:
     return ct.startswith(("video/", "audio/")) or ct == "application/octet-stream"
 
 
-def _read_bounded_html(resp: Any, max_bytes: int = MAX_HTML_BYTES) -> str:
+def _read_bounded_html(resp: Any, deadline: Optional[float] = None, max_bytes: int = MAX_HTML_BYTES) -> str:
     if _is_media_content_type(resp):
         raise TikTokFetchError(
             "blocked_or_unavailable",
@@ -333,22 +426,39 @@ def _read_bounded_html(resp: Any, max_bytes: int = MAX_HTML_BYTES) -> str:
 
     # In real requests with stream=True, _content_consumed is False until iterated.
     if getattr(resp, "_content_consumed", None) is False and hasattr(resp, "iter_content"):
-        chunks: List[bytes] = []
+        buf = bytearray()
+        lower_buf = bytearray()
         total = 0
+        rehydration_pos = -1
+
         for chunk in resp.iter_content(chunk_size=16384):
-            if not chunk:
-                continue
-            remaining = max_bytes - total
-            if remaining <= 0:
+            if chunk:
+                remaining = max_bytes - total
+                if remaining <= 0:
+                    break
+                piece = chunk[:remaining] if len(chunk) > remaining else chunk
+                buf.extend(piece)
+                lower_buf.extend(piece.lower())
+                total += len(piece)
+
+                if rehydration_pos == -1:
+                    rehydration_pos = lower_buf.find(REHYDRATION_MARKER_BYTES)
+                if rehydration_pos != -1 and lower_buf.find(SCRIPT_CLOSE_BYTES, rehydration_pos) != -1:
+                    # Complete __UNIVERSAL_DATA_FOR_REHYDRATION__ script received -> stop streaming immediately
+                    break
+
+            if deadline is not None and time.monotonic() >= deadline:
+                # Only fail hard if no metadata marker arrived at all before the wall-clock deadline
+                if rehydration_pos == -1 and b"sigi_state" not in lower_buf and b"og:description" not in lower_buf:
+                    raise TikTokFetchError(
+                        "blocked_or_unavailable",
+                        "TikTok hat nicht rechtzeitig geantwortet. Bitte füge den Rezepttext manuell über „Text manuell einfügen“ ein.",
+                        status_code=504,
+                    )
                 break
-            if len(chunk) > remaining:
-                chunks.append(chunk[:remaining])
-                total += remaining
-                break
-            chunks.append(chunk)
-            total += len(chunk)
+
         encoding = getattr(resp, "encoding", None) or "utf-8"
-        return b"".join(chunks).decode(encoding, errors="replace")
+        return bytes(buf).decode(encoding, errors="replace")
 
     raw_text = getattr(resp, "text", None)
     if isinstance(raw_text, str):
@@ -361,7 +471,7 @@ def _read_bounded_html(resp: Any, max_bytes: int = MAX_HTML_BYTES) -> str:
     return ""
 
 
-def _remaining_timeout(deadline: float, cap: float = 5.0) -> float:
+def _remaining_timeout(deadline: float, connect_cap: float = 2.5, read_cap: float = 3.0) -> Tuple[float, float]:
     remaining = deadline - time.monotonic()
     if remaining <= 0.1:
         raise TikTokFetchError(
@@ -369,7 +479,7 @@ def _remaining_timeout(deadline: float, cap: float = 5.0) -> float:
             "TikTok hat nicht rechtzeitig geantwortet. Bitte füge den Rezepttext manuell über „Text manuell einfügen“ ein.",
             status_code=504,
         )
-    return min(cap, remaining)
+    return (min(connect_cap, remaining), min(read_cap, remaining))
 
 
 def resolve_tiktok_url(raw_input: str, deadline: Optional[float] = None) -> Tuple[str, Optional[str]]:
@@ -395,10 +505,10 @@ def resolve_tiktok_url(raw_input: str, deadline: Optional[float] = None) -> Tupl
 
     prefetched_html: Optional[str] = None
     for _ in range(MAX_REDIRECT_HOPS + 1):
-        timeout = _remaining_timeout(deadline, cap=4.0)
+        timeout = _remaining_timeout(deadline, connect_cap=2.5, read_cap=2.5)
         resp = None
         try:
-            resp = requests.get(
+            resp = _tiktok_get(
                 current,
                 headers=TIKTOK_HEADERS,
                 timeout=timeout,
@@ -441,7 +551,7 @@ def resolve_tiktok_url(raw_input: str, deadline: Optional[float] = None) -> Tupl
                 )
 
             if status == 200:
-                html_text = _read_bounded_html(resp)
+                html_text = _read_bounded_html(resp, deadline=deadline)
                 if html_text:
                     prefetched_html = html_text
                     canon_match = re.search(
@@ -482,13 +592,14 @@ def resolve_tiktok_url(raw_input: str, deadline: Optional[float] = None) -> Tupl
 
 
 def fetch_tiktok_oembed(url: str, deadline: float) -> Optional[Dict[str, Any]]:
-    timeout = min(3.5, max(0.5, deadline - time.monotonic()))
-    if timeout <= 0.5:
+    remaining = deadline - time.monotonic()
+    if remaining <= 0.4:
         return None
+    timeout = (min(2.0, remaining), min(2.5, remaining))
     endpoint = f"{OEMBED_URL}?url={quote(url, safe='')}"
     resp = None
     try:
-        resp = requests.get(
+        resp = _tiktok_get(
             endpoint,
             headers={**TIKTOK_HEADERS, "Accept": "application/json, */*"},
             timeout=timeout,
@@ -715,10 +826,10 @@ def extract_metadata_from_tiktok_html(html_text: str) -> Dict[str, Any]:
 def _fetch_tiktok_html_stage2(resolved_url: str, deadline: float) -> Dict[str, Any]:
     current = validate_safe_tiktok_url(resolved_url)
     for _ in range(MAX_REDIRECT_HOPS + 1):
-        timeout = _remaining_timeout(deadline, cap=5.5)
+        timeout = _remaining_timeout(deadline, connect_cap=2.5, read_cap=3.0)
         resp = None
         try:
-            resp = requests.get(
+            resp = _tiktok_get(
                 current,
                 headers=TIKTOK_HEADERS,
                 timeout=timeout,
@@ -761,7 +872,7 @@ def _fetch_tiktok_html_stage2(resolved_url: str, deadline: float) -> Dict[str, A
                     source_url=canonicalize_tiktok_url(current),
                 )
 
-            html_text = _read_bounded_html(resp)
+            html_text = _read_bounded_html(resp, deadline=deadline)
             meta = extract_metadata_from_tiktok_html(html_text)
             if meta.get("canonical_url"):
                 try:
@@ -808,9 +919,28 @@ def _strip_social_tokens(text: str) -> str:
     return s
 
 
+def _split_collapsed_sections(text: str) -> str:
+    s = KEYCAP_EMOJI_RE.sub("\n", text)
+    s = INLINE_METADATA_RE.sub(r"\n\1", s)
+    s = INLINE_PREP_HEADER_RE.sub(r"\n\1", s)
+
+    def _ing_repl(m: re.Match) -> str:
+        prev = (m.group(1) or "").strip()
+        hdr = m.group(2)
+        if prev and prev.lower() in _NON_HEADER_PREV_WORDS:
+            return m.group(0)
+        if prev:
+            return f"{prev}\n{hdr}"
+        return f"\n{hdr}"
+
+    s = INLINE_ING_HEADER_CANDIDATE_RE.sub(_ing_repl, s)
+    return s
+
+
 def _expand_inline_emoji_and_bullets(raw_line: str) -> List[str]:
-    # Convert emoji runs and bullet symbols that separate items into line boundaries
-    s = EMOJI_SEPARATOR_RE.sub("\n", raw_line)
+    # Convert keycaps, emoji runs, and bullet symbols that separate items into line boundaries
+    s = KEYCAP_EMOJI_RE.sub("\n", raw_line)
+    s = EMOJI_SEPARATOR_RE.sub("\n", s)
     s = BULLET_SEPARATOR_RE.sub("\n", s)
     out: List[str] = []
     for part in s.split("\n"):
@@ -828,7 +958,7 @@ def _detect_servings_from_text(text: str) -> float:
     for line in (text or "").splitlines():
         m = SERVINGS_RE.search(line)
         if m:
-            raw_num = m.group(1) or m.group(2)
+            raw_num = m.group(2) or m.group(4) or m.group(1) or m.group(3)
             try:
                 val = int(raw_num)
                 if 1 <= val <= 24:
@@ -836,6 +966,86 @@ def _detect_servings_from_text(text: str) -> float:
             except Exception:
                 continue
     return 4.0
+
+
+_INLINE_QTY_START_RE = re.compile(
+    r"\s+(?=((?:\d+(?:[.,/]\d+)?(?:\s*[-–—]\s*\d+(?:[.,/]\d+)?)?|[½¼¾⅓⅔⅛⅜⅝⅞])(?=\s*[a-zA-ZäöüÄÖÜß])))"
+)
+_PRECEDING_NON_SPLIT_TOKENS = {
+    "à", "ca.", "ca", "circa", "zirka", "etwa", "oder", "bis", "min.", "auf", "bei", "für", "zu", "mit", "von", "x",
+}
+_TRAILING_PREP_BOUNDARY_RE = re.compile(
+    r"((?:zum\s+(?:Servieren|Anbraten|Braten|Garnieren|Bestreuen|Verfeinern|Kochen|Abschmecken)|"
+    r"nach\s+(?:Wahl|Bedarf|Geschmack|Belieben)))\s+(?=(?:[Ee]twas\b|[Pp]rise\b|[Ss]pritzer\b|[Ss]chuss\b|[A-ZÄÖÜ]))",
+    re.IGNORECASE,
+)
+_TRAILING_STAPLE_START_RE = re.compile(
+    r"(?<=\S)\s+(?=(?:Salz\s*(?:&|und)\s*Pfeffer|Pfeffer\s*(?:&|und)\s*Salz|"
+    r"Etwas\s+[A-ZÄÖÜ][A-Za-zÄÖÜäöüß]+(?:\s+nach\s+(?:Bedarf|Geschmack|Belieben|Wahl))?|"
+    r"Prise\s+[A-ZÄÖÜ][A-Za-zÄÖÜäöüß]+)\b)",
+    re.IGNORECASE,
+)
+
+
+def _split_collapsed_ingredient_line(line: str) -> List[str]:
+    # Only split when line is long enough or contains multiple space-separated quantified items
+    if not line or (len(line) < 28 and line.count(" ") < 3):
+        return [line] if line else []
+
+    split_points: List[int] = []
+    for m in _INLINE_QTY_START_RE.finditer(line):
+        pos = m.start()
+        prefix = line[:pos]
+        # Skip positions inside parentheses e.g. "(z. B. 400 g)" or "(1 Dose)"
+        if prefix.count("(") > prefix.count(")"):
+            continue
+        stripped_prefix = prefix.rstrip()
+        if not stripped_prefix or stripped_prefix[-1] in ("-", "–", "—", "/", ":", "×", "x", "("):
+            continue
+        prev_word = stripped_prefix.split()[-1].lower()
+        if prev_word in _PRECEDING_NON_SPLIT_TOKENS:
+            continue
+
+        qty_token = m.group(1) or ""
+        after_qty_pos = m.end() + len(qty_token)
+        after_qty = line[after_qty_pos:after_qty_pos + 16]
+        if after_qty.startswith((":", "%", "°")) or re.match(
+            r"\s*(?:%|grad|°|min\.?|minute(?:n)?|std\.?|stunde(?:n)?|sek\.?|sekunde(?:n)?)\b",
+            after_qty,
+            re.IGNORECASE,
+        ):
+            continue
+        split_points.append(m.end())
+
+    segments: List[str] = []
+    if not split_points:
+        segments = [line]
+    else:
+        prev = 0
+        for pt in split_points:
+            chunk = line[prev:pt].strip()
+            if chunk:
+                segments.append(chunk)
+            prev = pt
+        tail = line[prev:].strip()
+        if tail:
+            segments.append(tail)
+
+    # Split trailing unquantified staples (e.g. "Salz und Pfeffer Etwas Wasser nach Bedarf") cleanly
+    final_segments: List[str] = []
+    for seg in segments:
+        s1 = _TRAILING_PREP_BOUNDARY_RE.sub(r"\1\n", seg)
+        for sub1 in s1.split("\n"):
+            sub1_clean = sub1.strip()
+            if not sub1_clean:
+                continue
+            s2 = _TRAILING_STAPLE_START_RE.sub("\n", sub1_clean)
+            for sub2 in s2.split("\n"):
+                c = sub2.strip()
+                if c:
+                    final_segments.append(c)
+
+    return final_segments or [line]
 
 
 def _split_inline_commas_and_pairs(
@@ -898,7 +1108,15 @@ def _is_instruction_or_prose(line: str, has_quantity: bool) -> bool:
         return True
     if STEP_OR_TIME_PREFIX_RE.match(line):
         return True
-    if COOKING_INSTRUCTION_VERB_RE.search(line):
+    # Strip trailing/embedded culinary purpose phrases ("zum Anbraten", "zum Servieren")
+    # before checking cooking instruction verbs so valid ingredients aren't dropped.
+    verb_check_text = re.sub(
+        r"\bzum\s+(?:anbraten|braten|garnieren|bestreuen|servieren|verfeinern|kochen|abschmecken|backen|dünsten|einfetten)\b",
+        " ",
+        line,
+        flags=re.IGNORECASE,
+    )
+    if COOKING_INSTRUCTION_VERB_RE.search(verb_check_text):
         return True
 
     words = line.split()
@@ -921,6 +1139,8 @@ def _derive_recipe_title(cleaned_lines: List[str], fallback_author: Optional[str
     for line in cleaned_lines:
         if INGREDIENT_HEADER_RE.match(line) or PREP_HEADER_RE.match(line) or SUB_INGREDIENT_HEADER_RE.match(line):
             break
+        if re.match(r"^(?:Portion(?:en)?|Personen|Servings|Zeit|Arbeitszeit|Zubereitungszeit|Kochzeit|Backzeit|Gesamtzeit|Schwierigkeit|Aufwand|Nährwerte)\s*:", line, re.IGNORECASE):
+            continue
         if SOCIAL_FILLER_RE.search(line):
             continue
         if LEADING_QUANTITY_RE.match(line):
@@ -944,14 +1164,15 @@ def extract_social_caption_candidates(
 ) -> Dict[str, Any]:
     """
     Deterministic rule- and taxonomy-based caption cleaner & candidate extractor.
-    Separates ingredient sections vs preparation sections, expands emoji/bullet/inline lists,
-    strips hashtags/mentions/CTA prose, and enforces Rule 1 (quantity) & Rule 2 (taxonomy match).
+    Separates ingredient sections vs preparation sections (including single-line collapsed posts),
+    expands keycap/emoji/bullet/inline lists, strips hashtags/mentions/CTA prose,
+    and enforces Rule 1 (quantity) & Rule 2 (taxonomy match).
     """
     raw_text = str(raw_caption or "").strip()
     if not raw_text:
         return {"title": default_title, "servings": 4.0, "lines": []}
 
-    stripped = _strip_social_tokens(raw_text)
+    stripped = _split_collapsed_sections(_strip_social_tokens(raw_text))
     expanded_lines: List[str] = []
     for raw_l in stripped.splitlines():
         expanded_lines.extend(_expand_inline_emoji_and_bullets(raw_l))
@@ -994,9 +1215,16 @@ def extract_social_caption_candidates(
 
         section_filtered_lines.append(line)
 
-    # Expand inline commas & "Salz & Pfeffer" pairs inside collected lines
-    split_candidates: List[str] = []
+    # Expand space-separated collapsed ingredient lines FIRST, then commas & "Salz & Pfeffer" pairs
+    collapsed_expanded: List[str] = []
     for line in section_filtered_lines:
+        if has_explicit_ingredient_header:
+            collapsed_expanded.extend(_split_collapsed_ingredient_line(line))
+        else:
+            collapsed_expanded.append(line)
+
+    split_candidates: List[str] = []
+    for line in collapsed_expanded:
         split_candidates.extend(
             _split_inline_commas_and_pairs(
                 line,

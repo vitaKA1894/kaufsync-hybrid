@@ -117,9 +117,9 @@ const PREP_MODIFIERS = [
   /\bin\s+scheiben\b/gi, /\bin\s+stücken?\b/gi, /\bin\s+streifen\b/gi, /\bin\s+dünne\s+scheiben\b/gi,
   /\bgekocht\b/gi, /\bblanchiert\b/gi, /\baufgetaut\b/gi, /\bgetrocknet\b/gi, /\bfrisch\b/gi, /\bzimmerwarm\b/gi,
   /\bweich\b/gi, /\bflüssig(?:e)?\b/gi, /\bkalt\b/gi, /\bwarm\b/gi, /\bheiß\b/gi, /\blauwarm\b/gi,
-  /\bnach\s+geschmack\b/gi, /\bnach\s+belieben\b/gi, /\boptional\b/gi, /\betwas\b/gi, /\bca\.?\b/gi, /\bcirca\b/gi, /\bzirka\b/gi,
+  /\bnach\s+geschmack\b/gi, /\bnach\s+belieben\b/gi, /\bnach\s+wahl\b/gi, /\bnach\s+bedarf\b/gi, /\boptional\b/gi, /\betwas\b/gi, /\bca\.?\b/gi, /\bcirca\b/gi, /\bzirka\b/gi,
   /\bgroß(?:e|er|es)?\b/gi, /\bklein(?:e|er|es)?\b/gi, /\bmittelgroß(?:e|er|es)?\b/gi, /\bmittler(?:e|er|es)?\b/gi,
-  /\bzum\s+braten\b/gi, /\bzum\s+garnieren\b/gi, /\bzum\s+bestreuen\b/gi, /\bzum\s+servieren\b/gi, /\bzum\s+verfeinern\b/gi,
+  /\bzum\s+anbraten\b/gi, /\bzum\s+braten\b/gi, /\bzum\s+garnieren\b/gi, /\bzum\s+bestreuen\b/gi, /\bzum\s+servieren\b/gi, /\bzum\s+verfeinern\b/gi,
   /\baus\s+der\s+mühle\b/gi
 ];
 
@@ -143,7 +143,7 @@ export function isSectionHeader(line) {
 // --- NUMBER PARSING ---
 export function parseNumberStr(raw) {
   if (!raw) return null;
-  const s = raw.trim().toLowerCase();
+  const s = raw.trim().toLowerCase().replace(/[\u2013\u2014]/g, '-');
   if (!s) return null;
 
   if (GERMAN_NUMBER_WORDS[s] !== undefined) {
@@ -361,7 +361,7 @@ export function parseIngredientLine(text) {
 
   // 1. Compound container with weight e.g. "1 Dose (400 g) stückige Tomaten"
   const containerMatch = normalized.match(
-    /^([\d\s\.,\/\-]+|[a-zA-ZäöüÄÖÜß]+)?\s*([a-zA-ZäöüÄÖÜß\.]+)\s*\(([\d\s\.,\/\-]+)\s*([a-zA-ZäöüÄÖÜß]+)\)\s+(.*)$/i
+    /^([\d\s\.,\/\-–—]+|[a-zA-ZäöüÄÖÜß]+)?\s*([a-zA-ZäöüÄÖÜß\.]+)\s*\(([\d\s\.,\/\-–—]+)\s*([a-zA-ZäöüÄÖÜß]+)\)\s+(.*)$/i
   );
   if (containerMatch) {
     const cQtyStr = (containerMatch[1] || '1').trim();
@@ -380,7 +380,7 @@ export function parseIngredientLine(text) {
 
   // 2. Compound container with à e.g. "2 Packungen à 250 g Quark"
   const aMatch = normalized.match(
-    /^([\d\s\.,\/\-]+|[a-zA-ZäöüÄÖÜß]+)?\s*([a-zA-ZäöüÄÖÜß\.]+)\s+à\s+([\d\s\.,\/\-]+)\s*([a-zA-ZäöüÄÖÜß]+)\s+(.*)$/i
+    /^([\d\s\.,\/\-–—]+|[a-zA-ZäöüÄÖÜß]+)?\s*([a-zA-ZäöüÄÖÜß\.]+)\s+à\s+([\d\s\.,\/\-–—]+)\s*([a-zA-ZäöüÄÖÜß]+)\s+(.*)$/i
   );
   if (aMatch) {
     const cQtyStr = (aMatch[1] || '1').trim();
@@ -405,7 +405,7 @@ export function parseIngredientLine(text) {
 
   // 4. Standard Quantity + Unit + Name regex
   const qtyPattern = normalized.match(
-    /^([\d\s\.,\/\-]+|ein|eine|einen|einer|halbe|halber|halbes|zwei|drei|vier|fünf|sechs|½|¼|¾|⅓|⅔|⅛)\s*([a-zA-ZäöüÄÖÜß°\.]*)\s*(.*)$/i
+    /^([\d\s\.,\/\-–—]+|ein|eine|einen|einer|halbe|halber|halbes|zwei|drei|vier|fünf|sechs|½|¼|¾|⅓|⅔|⅛)\s*([a-zA-ZäöüÄÖÜß°\.]*)\s*(.*)$/i
   );
 
   if (qtyPattern) {

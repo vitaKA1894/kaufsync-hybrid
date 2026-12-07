@@ -8,7 +8,7 @@ const frontendDir = path.resolve(__dirname, '../..');
 const rootDir = path.resolve(frontendDir, '..');
 const srcDir = path.join(frontendDir, 'src');
 
-const { fetchWithTimeout, RequestTimeoutError } = await import('./httpClient.js');
+const { DEFAULT_REQUEST_TIMEOUT_MS, RECIPE_PARSE_TIMEOUT_MS, fetchWithTimeout, RequestTimeoutError } = await import('./httpClient.js');
 const { extractInviteCodeFromInput } = await import('./inviteService.js');
 
 console.log('Testing httpClient timeouts, inviteService parsing, confirmation modal, and Android App Links...');
@@ -36,6 +36,16 @@ console.log('Testing httpClient timeouts, inviteService parsing, confirmation mo
   assert.ok(caught instanceof RequestTimeoutError, 'Must throw RequestTimeoutError on timeout');
   assert.strictEqual(caught.isTimeout, true);
   assert.ok(caught.message.includes('Zeitüberschreitung'));
+}
+
+// 1b. RecipeImportModal keeps default 11s timeout intact while giving /api/recipes/parse a 20s timeout
+{
+  assert.strictEqual(DEFAULT_REQUEST_TIMEOUT_MS, 11000);
+  assert.strictEqual(RECIPE_PARSE_TIMEOUT_MS, 20000);
+  const recipeModalSrc = fs.readFileSync(path.join(srcDir, 'components/RecipeImportModal.vue'), 'utf-8');
+  assert.ok(recipeModalSrc.includes('RECIPE_PARSE_TIMEOUT_MS'), 'RecipeImportModal must use RECIPE_PARSE_TIMEOUT_MS');
+  assert.ok(recipeModalSrc.includes('fetchWithTimeout'), 'RecipeImportModal must call fetchWithTimeout for /api/recipes/parse');
+  assert.strictEqual(recipeModalSrc.includes('11500'), false, 'RecipeImportModal must not hardcode 11500ms abort timeout');
 }
 
 // 2. extractInviteCodeFromInput handles invite URLs and preserves read-only /s/ links
