@@ -554,14 +554,10 @@ def resolve_tiktok_url(raw_input: str, deadline: Optional[float] = None) -> Tupl
                 html_text = _read_bounded_html(resp, deadline=deadline)
                 if html_text:
                     prefetched_html = html_text
-                    canon_match = re.search(
-                        r'<link[^>]+rel=["\']canonical["\'][^>]+href=["\'](https?://[^"\']+)["\']',
-                        html_text,
-                        re.IGNORECASE,
-                    )
-                    if canon_match:
+                    canon_url = _extract_canonical_url_from_html(html_text)
+                    if canon_url:
                         try:
-                            canon_candidate = validate_safe_tiktok_url(canon_match.group(1))
+                            canon_candidate = validate_safe_tiktok_url(canon_url)
                             current = canon_candidate
                         except TikTokFetchError:
                             pass
@@ -698,10 +694,97 @@ def _clean_meta_description(meta_val: str) -> str:
     if not text:
         return ""
     # Strip standard TikTok SEO wrapper: "12K Likes, 34 Kommentare. TikTok-Video von @chef (...): „...“"
-    quoted = re.search(r"TikTok[^\n:]*:\s*[„\"](.+)[“\"]\s*$", text, re.DOTALL | re.IGNORECASE)
+    quoted = re.search(r"TikTok[^\n:]{0,160}:\s*[„\"](.+)[“\"]$", text, re.DOTALL | re.IGNORECASE)
     if quoted:
         return quoted.group(1).strip()
     return text
+
+
+_HTML_META_TAG_RE = re.compile(r"<meta\b[^>]*>", re.IGNORECASE)
+_HTML_LINK_TAG_RE = re.compile(r"<link\b[^>]*>", re.IGNORECASE)
+_HTML_TAG_ATTR_RE = re.compile(
+    r"""(?:^|[\s/])([a-zA-Z_:][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))"""
+)
+
+
+def _parse_html_tag_attrs(tag_html: str) -> Dict[str, str]:
+    """Parse attributes from a single tag-bounded `<meta ...>` or `<link ...>` string in linear time."""
+    attrs: Dict[str, str] = {}
+    for m in _HTML_TAG_ATTR_RE.finditer(tag_html):
+        key = m.group(1).lower()
+        if m.group(2) is not None:
+            val = m.group(2)
+        elif m.group(3) is not None:
+            val = m.group(3)
+        else:
+            val = m.group(4) or ""
+        attrs[key] = val
+    return attrs
+
+
+def _extract_canonical_url_from_html(html_text: str) -> Optional[str]:
+    if not html_text:
+        return None
+    for tag_match in _HTML_LINK_TAG_RE.finditer(html_text):
+        attrs = _parse_html_tag_attrs(tag_match.group(0))
+        rel_tokens = attrs.get("rel", "").lower().split()
+        if "canonical" in rel_tokens:
+            href = html.unescape((attrs.get("href") or "").strip())
+            if re.match(r"^https?://", href, re.IGNORECASE):
+                return href
+    return None
+
+
+def _extract_script_json_by_id(
+    html_text: str,
+    script_id: str,
+    lower_html: Optional[str] = None,
+) -> Optional[str]:
+    """Locate `<script id="...">...</script>` using linear str.find so giant JSON blobs never trigger backtracking."""
+    if not html_text or not script_id:
+        return None
+    lh = lower_html if lower_html is not None else html_text.lower()
+    target = script_id.lower()
+    search_from = 0
+    while True:
+        id_pos = lh.find(target, search_from)
+        if id_pos == -1:
+            return None
+        search_from = id_pos + len(target)
+
+        if id_pos == 0 or id_pos + len(target) >= len(lh):
+            continue
+        open_q = lh[id_pos - 1]
+        close_q = lh[id_pos + len(target)]
+        if open_q not in ('"', "'") or close_q != open_q:
+            continue
+
+        tag_open = lh.rfind("<", max(0, id_pos - 512), id_pos)
+        if tag_open == -1 or not lh.startswith("<script", tag_open):
+            continue
+        after_script = tag_open + 7
+        if after_script < len(lh) and not (lh[after_script].isspace() or lh[after_script] == ">"):
+            continue
+        if ">" in lh[tag_open:id_pos]:
+            continue
+
+        prefix_before_quote = lh[tag_open + 7:id_pos - 1].rstrip()
+        if not prefix_before_quote.endswith("="):
+            continue
+        attr_region = prefix_before_quote[:-1].rstrip()
+        if not attr_region.endswith("id"):
+            continue
+        before_id_idx = len(attr_region) - 2
+        if before_id_idx > 0 and not (attr_region[before_id_idx - 1].isspace() or attr_region[before_id_idx - 1] in ('"', "'")):
+            continue
+
+        tag_close = lh.find(">", id_pos + len(target) + 1)
+        if tag_close == -1:
+            return None
+        script_end = lh.find("</script", tag_close + 1)
+        if script_end == -1:
+            return None
+        return html_text[tag_close + 1:script_end].strip()
 
 
 def extract_metadata_from_tiktok_html(html_text: str) -> Dict[str, Any]:
@@ -711,25 +794,15 @@ def extract_metadata_from_tiktok_html(html_text: str) -> Dict[str, Any]:
     best_desc = ""
     author: Optional[str] = None
     image: Optional[str] = None
-    canonical_url: Optional[str] = None
+    lower_html = html_text.lower()
 
-    canon_match = re.search(
-        r'<link[^>]+rel=["\']canonical["\'][^>]+href=["\'](https?://[^"\']+)["\']',
-        html_text,
-        re.IGNORECASE,
-    )
-    if canon_match:
-        canonical_url = canon_match.group(1).strip()
+    canonical_url = _extract_canonical_url_from_html(html_text)
 
     # 1. __UNIVERSAL_DATA_FOR_REHYDRATION__ JSON (primary full unclipped metadata source)
-    uni_match = re.search(
-        r'<script[^>]*id=["\']__UNIVERSAL_DATA_FOR_REHYDRATION__["\'][^>]*>(.*?)</script>',
-        html_text,
-        re.DOTALL | re.IGNORECASE,
-    )
-    if uni_match:
+    uni_raw = _extract_script_json_by_id(html_text, "__UNIVERSAL_DATA_FOR_REHYDRATION__", lower_html=lower_html)
+    if uni_raw:
         try:
-            uni_json = json.loads(uni_match.group(1).strip())
+            uni_json = json.loads(uni_raw)
             item_struct = _find_item_struct_in_json(uni_json)
             if item_struct:
                 d, a, img = _extract_caption_from_item_struct(item_struct)
@@ -744,14 +817,10 @@ def extract_metadata_from_tiktok_html(html_text: str) -> Dict[str, Any]:
 
     # 2. SIGI_STATE legacy/fallback hydration JSON
     if not best_desc:
-        sigi_match = re.search(
-            r'<script[^>]*id=["\']SIGI_STATE["\'][^>]*>(.*?)</script>',
-            html_text,
-            re.DOTALL | re.IGNORECASE,
-        )
-        if sigi_match:
+        sigi_raw = _extract_script_json_by_id(html_text, "SIGI_STATE", lower_html=lower_html)
+        if sigi_raw:
             try:
-                sigi_json = json.loads(sigi_match.group(1).strip())
+                sigi_json = json.loads(sigi_raw)
                 item_module = sigi_json.get("ItemModule") if isinstance(sigi_json, dict) else None
                 if isinstance(item_module, dict) and item_module:
                     first_item = next(iter(item_module.values()))
@@ -766,39 +835,49 @@ def extract_metadata_from_tiktok_html(html_text: str) -> Dict[str, Any]:
             except Exception as exc:
                 logger.debug(f"Failed parsing SIGI_STATE: {exc}")
 
-    # 3. HTML meta tags fallback (only if embedded JSON didn't carry description)
-    og_desc_match = re.search(
-        r'<meta[^>]+property=["\']og:description["\'][^>]+content=["\'](.*?)["\']|<meta[^>]+content=["\'](.*?)["\'][^>]+property=["\']og:description["\']',
-        html_text,
-        re.DOTALL | re.IGNORECASE,
-    )
-    meta_desc_match = re.search(
-        r'<meta[^>]+name=["\']description["\'][^>]+content=["\'](.*?)["\']|<meta[^>]+content=["\'](.*?)["\'][^>]+name=["\']description["\']',
-        html_text,
-        re.DOTALL | re.IGNORECASE,
-    )
-    og_img_match = re.search(
-        r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\'](.*?)["\']',
-        html_text,
-        re.DOTALL | re.IGNORECASE,
-    )
-    if not image and og_img_match:
-        image = html.unescape(og_img_match.group(1).strip()) or None
+    # 3. HTML meta tags fallback (tag-bounded and completely skipped once primary JSON supplied both description & image)
+    if not best_desc or not image:
+        og_desc_raw: Optional[str] = None
+        meta_desc_raw: Optional[str] = None
+        og_img_raw: Optional[str] = None
+        need_desc = not best_desc
+        need_img = not image
 
-    if not best_desc:
-        candidates = []
-        for m in (og_desc_match, meta_desc_match):
-            if m:
-                raw_m = m.group(1) if m.group(1) is not None else m.group(2)
+        for tag_match in _HTML_META_TAG_RE.finditer(html_text):
+            attrs = _parse_html_tag_attrs(tag_match.group(0))
+            prop = (attrs.get("property") or "").strip().lower()
+            name = (attrs.get("name") or "").strip().lower()
+            content = attrs.get("content")
+            if not content or not content.strip():
+                continue
+
+            if need_img and not og_img_raw and prop == "og:image":
+                og_img_raw = content
+            elif need_desc:
+                if not og_desc_raw and prop == "og:description":
+                    og_desc_raw = content
+                elif not meta_desc_raw and name == "description":
+                    meta_desc_raw = content
+
+            if (not need_img or og_img_raw) and (
+                not need_desc or (og_desc_raw and meta_desc_raw)
+            ):
+                break
+
+        if need_img and og_img_raw:
+            image = html.unescape(og_img_raw.strip()) or None
+
+        if need_desc:
+            candidates = []
+            for raw_m in (og_desc_raw, meta_desc_raw):
                 cleaned_m = _clean_meta_description(raw_m or "")
                 if cleaned_m:
                     candidates.append(cleaned_m)
-        if candidates:
-            best_desc = max(candidates, key=len)
+            if candidates:
+                best_desc = max(candidates, key=len)
 
     blocked = False
     if not best_desc:
-        lower_html = html_text.lower()
         if any(
             marker in lower_html
             for marker in (

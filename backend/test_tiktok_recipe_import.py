@@ -446,3 +446,77 @@ def test_tiktok_ipv4_timeout_budget_and_connect_read_tuples():
     assert isinstance(recorded_timeouts[0], tuple)
     assert len(recorded_timeouts[0]) == 2
     assert all(0.1 <= t <= ttp.TOTAL_FETCH_BUDGET_SECONDS for t in recorded_timeouts[0])
+
+
+def test_tiktok_html_metadata_extraction_450kb_no_redos_and_short_circuit():
+    head_metas = "\n".join(
+        f'<meta content="TikTok meta filler {i} with &quot;quotes&quot; and attributes" name="meta_{i}">'
+        for i in range(20)
+    )
+    large_json_padding = {
+        f"field_{i}": f'Quoted value {i} with "nested" quotes and markers > <'
+        for i in range(6200)
+    }
+    universal_json = {
+        "__DEFAULT_SCOPE__": {
+            "webapp.app-context": large_json_padding,
+            "webapp.video-detail": {
+                "itemInfo": {
+                    "itemStruct": {
+                        "desc": "Schmorbraten mit Nudeln Zutaten 1 kg Rindfleisch 1–2 Karotten Salz und Pfeffer",
+                        "author": {"nickname": "OmaKocht"},
+                        "video": {"cover": "https://p16-sign.tiktokcdn-us.com/thumb-cover.jpg"},
+                    }
+                }
+            },
+        }
+    }
+    html_450kb = (
+        f"<html><head>{head_metas}"
+        f'<link href="https://www.tiktok.com/@omakocht/video/7400000000000000002" rel="canonical"/>'
+        f"</head><body>"
+        f'<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">'
+        f"{json.dumps(universal_json)}"
+        f"</script></body></html>"
+    )
+    assert len(html_450kb.encode("utf-8")) >= 440_000
+
+    # Spy on _HTML_META_TAG_RE to verify meta scanning is completely skipped once primary JSON supplied both desc & image
+    orig_meta_re = ttp._HTML_META_TAG_RE
+    meta_scans = 0
+
+    class _MetaReSpy:
+        def finditer(self, text):
+            nonlocal meta_scans
+            meta_scans += 1
+            return orig_meta_re.finditer(text)
+
+    with patch.object(ttp, "_HTML_META_TAG_RE", _MetaReSpy()):
+        t0 = time.perf_counter()
+        meta = ttp.extract_metadata_from_tiktok_html(html_450kb)
+        elapsed_primary = time.perf_counter() - t0
+
+    assert elapsed_primary < 0.2, f"Expected <0.2s, took {elapsed_primary:.3f}s"
+    assert meta_scans == 0, "Meta tag scan must be short-circuited when primary JSON supplies description & image"
+    assert "Schmorbraten mit Nudeln" in meta["description"]
+    assert meta["author"] == "OmaKocht"
+    assert meta["image"] == "https://p16-sign.tiktokcdn-us.com/thumb-cover.jpg"
+    assert meta["canonical_url"] == "https://www.tiktok.com/@omakocht/video/7400000000000000002"
+
+    # Fallback case: __UNIVERSAL_DATA_FOR_REHYDRATION__ absent, og:description (with reversed attr order) + og:image in <head>
+    fallback_html = (
+        f"<html><head>{head_metas}\n"
+        f'<meta content="Ofen-Pasta &quot;Spezial&quot;\nZutaten:\n250 g Pasta\n2 Tomaten" property="og:description">\n'
+        f'<meta content="https://p16-sign.tiktokcdn-us.com/fallback.jpg" property="og:image">\n'
+        f"</head><body><script type=\"application/json\">{json.dumps(large_json_padding)}</script></body></html>"
+    )
+    assert len(fallback_html.encode("utf-8")) >= 440_000
+
+    t1 = time.perf_counter()
+    fb_meta = ttp.extract_metadata_from_tiktok_html(fallback_html)
+    elapsed_fallback = time.perf_counter() - t1
+
+    assert elapsed_fallback < 0.2, f"Fallback extraction took {elapsed_fallback:.3f}s (>= 0.2s)"
+    assert 'Ofen-Pasta "Spezial"' in fb_meta["description"]
+    assert "250 g Pasta" in fb_meta["description"]
+    assert fb_meta["image"] == "https://p16-sign.tiktokcdn-us.com/fallback.jpg"
