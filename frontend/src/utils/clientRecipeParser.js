@@ -119,7 +119,7 @@ const PREP_MODIFIERS = [
   /\bweich\b/gi, /\bflüssig(?:e)?\b/gi, /\bkalt\b/gi, /\bwarm\b/gi, /\bheiß\b/gi, /\blauwarm\b/gi,
   /\bnach\s+geschmack\b/gi, /\bnach\s+belieben\b/gi, /\bnach\s+wahl\b/gi, /\bnach\s+bedarf\b/gi, /\boptional\b/gi, /\betwas\b/gi, /\bca\.?\b/gi, /\bcirca\b/gi, /\bzirka\b/gi,
   /\bgroß(?:e|er|es)?\b/gi, /\bklein(?:e|er|es)?\b/gi, /\bmittelgroß(?:e|er|es)?\b/gi, /\bmittler(?:e|er|es)?\b/gi,
-  /\bzum\s+anbraten\b/gi, /\bzum\s+braten\b/gi, /\bzum\s+garnieren\b/gi, /\bzum\s+bestreuen\b/gi, /\bzum\s+servieren\b/gi, /\bzum\s+verfeinern\b/gi,
+  /\bzum\s+anbraten\b/gi, /\bzum\s+braten\b/gi, /\bzum\s+garnieren\b/gi, /\bzum\s+bestreuen\b/gi, /\bzum\s+servieren\b/gi, /\bzum\s+verfeinern\b/gi, /\bzum\s+abschmecken\b/gi,
   /\baus\s+der\s+mühle\b/gi
 ];
 
@@ -405,7 +405,7 @@ export function parseIngredientLine(text) {
 
   // 4. Standard Quantity + Unit + Name regex
   const qtyPattern = normalized.match(
-    /^([\d\s\.,\/\-–—]+|ein|eine|einen|einer|halbe|halber|halbes|zwei|drei|vier|fünf|sechs|½|¼|¾|⅓|⅔|⅛)\s*([a-zA-ZäöüÄÖÜß°\.]*)\s*(.*)$/i
+    /^([\d\s\.,\/\-–—½¼¾⅓⅔⅛⅜⅝⅞]+|ein|eine|einen|einer|halbe|halber|halbes|zwei|drei|vier|fünf|sechs)\s*([a-zA-ZäöüÄÖÜß°\.]*)\s*(.*)$/i
   );
 
   if (qtyPattern) {
@@ -543,11 +543,7 @@ function shouldRejectCompoundPrefix(clean, candidate) {
   return false;
 }
 
-export function matchIngredientToTaxonomy(name) {
-  if (!name) return { item: null, confidence: 0 };
-  let clean = name.toLowerCase().trim();
-  clean = clean.replace(/^(frische[srn]?|feine[srn]?|gehackte[srn]?|getrocknete[srn]?|gemahlene[srn]?|gekochte[srn]?|große[srn]?|kleine[srn]?|mittelgroße[srn]?)\s+/i, '').trim();
-
+function matchExactOrVariant(clean) {
   // 1. Exact match on real item name
   if (itemsByName.has(clean)) {
     return { item: itemsByName.get(clean), confidence: 1.0 };
@@ -578,6 +574,47 @@ export function matchIngredientToTaxonomy(name) {
     }
   }
 
+  return { item: null, confidence: 0 };
+}
+
+function hasCompoundOrWordMatch(clean, candidate) {
+  if (clean.endsWith(candidate)) return true;
+  let idx = clean.indexOf(candidate);
+  while (idx !== -1) {
+    if (idx === 0 || !/[a-zA-Z0-9äöüÄÖÜß_]/.test(clean[idx - 1])) {
+      return true;
+    }
+    idx = clean.indexOf(candidate, idx + 1);
+  }
+  return false;
+}
+
+export function matchIngredientToTaxonomy(name) {
+  if (!name) return { item: null, confidence: 0 };
+  const leadingAdjRe = /^(frische[srn]?|feine[srn]?|gehackte[srn]?|getrocknete[srn]?|gemahlene[srn]?|gekochte[srn]?|große[srn]?|kleine[srn]?|mittelgroße[srn]?)\s+/i;
+  const clean = name.toLowerCase().trim().replace(leadingAdjRe, '').trim();
+
+  const direct = matchExactOrVariant(clean);
+  if (direct.item) return direct;
+
+  // 3b. Resolve "A oder B" / "A / B" alternatives before substring fallback (e.g. "Zitrone oder Limette" -> Zitronen, not "Mett")
+  if (/\s+(?:oder|\/)\s+/.test(clean)) {
+    let bestAlt = null;
+    let bestAltConf = 0;
+    for (const altRaw of clean.split(/\s+(?:oder|\/)\s+/)) {
+      const altClean = altRaw.trim().replace(leadingAdjRe, '').trim();
+      if (!altClean) continue;
+      const hit = matchExactOrVariant(altClean);
+      if (hit.item && hit.confidence > bestAltConf) {
+        bestAlt = hit.item;
+        bestAltConf = hit.confidence;
+      }
+    }
+    if (bestAlt) {
+      return { item: bestAlt, confidence: bestAltConf };
+    }
+  }
+
   // 4. Token-based / Substring match
   let bestMatch = null;
   let bestLen = -1;
@@ -590,6 +627,7 @@ export function matchIngredientToTaxonomy(name) {
       const prio = item.recipe?.matchPriority ?? 80;
 
       if (clean.includes(candidate)) {
+        if (!hasCompoundOrWordMatch(clean, candidate)) continue;
         if (candidate.length > bestLen || (candidate.length === bestLen && prio > bestPrio)) {
           bestLen = candidate.length;
           bestPrio = prio;

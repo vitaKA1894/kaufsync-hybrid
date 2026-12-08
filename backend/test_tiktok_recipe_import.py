@@ -520,3 +520,90 @@ def test_tiktok_html_metadata_extraction_450kb_no_redos_and_short_circuit():
     assert 'Ofen-Pasta "Spezial"' in fb_meta["description"]
     assert "250 g Pasta" in fb_meta["description"]
     assert fb_meta["image"] == "https://p16-sign.tiktokcdn-us.com/fallback.jpg"
+
+
+def test_tiktok_linsen_dal_dash_bullets_mixed_fractions_implicit_prep_and_servings():
+    linsen_dal_caption = (
+        "Schnell, lecker, easy & perfekt als #mealprep  Hier mein Linsen Dal in nur 30 min  "
+        "#linsensuppe #dal #healthyfood #familyfood  Zutaten: - 2 EL Kokosöl - 2 TL getrocknete Zwiebeln "
+        "(geschmacklich super Alternative zu frischen Zwiebeln) - 1 TL getrockneter Knoblauch "
+        "- 2-3 TL Ingwer gerieben - 1 TL Kurkuma - 1 1/2 TL Paprikapulver süß - 1 1/2 TL Curry "
+        "- 400g rote Linsen - 1 L Gemüsebrühe - 400ml Kokosmilch (1 Dose) - 300ml passierte Tomaten "
+        "- 2 TL Dattelrohmasse  - Salz & Pfeffer zum Abschmecken Zum Servieren: - Zitrone oder Limette  "
+        "- Sesam - Petersilie oder Koriander - Joghurt oder Schmand - Reis, Fladenbrot, etc.  "
+        "Zwiebeln, Knoblauch und Ingwer mit dem Kokosöl für ca. 1 Min unter rühren anschwitzen. "
+        "Die restlichen Gewürze ein paar Sek. anrösten und die Linsen (unter kaltem Wasser abgespült) "
+        "dazugeben, gut unterheben und mit der Gemüsebrühe ablöschen. Zugedeckt für 10 Min leicht köcheln lassen. "
+        "Kokosmilch & Tomaten unterheben und weitere 5-10 Min köcheln bis die Linsen durch sind. "
+        "Mit Salz & Pfeffer abschmecken.  Servieren und schmecken lassen. Man fügt Pfeffer hinzu, "
+        "weil schwarzer Pfeffer die Aufnahme von Kurkuma im Körper um das Bis zu 2000-fache steigert "
+        "* Das Problem bei Kurkuma: ... * Etwas Fett dazugeben: Curcumin ist fettlöslich. "
+        "Um die Aufnahme perfekt zu machen, solltest du das Gericht immer mit etwas gesundem Fett "
+        "(wie Olivenöl, Kokosöl oder Ghee) zubereiten."
+    )
+    universal_json = {
+        "__DEFAULT_SCOPE__": {
+            "webapp.video-detail": {
+                "itemInfo": {
+                    "itemStruct": {
+                        "desc": linsen_dal_caption,
+                        "author": {"nickname": "MealprepMama"},
+                    }
+                }
+            }
+        }
+    }
+    html_page = f'<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">{json.dumps(universal_json)}</script>'
+
+    def fake_get(url, **kwargs):
+        if "vm.tiktok.com" in url:
+            return _make_response(
+                status_code=302,
+                headers={"Location": "https://www.tiktok.com/@mealprep/video/7400000000000000099"},
+            )
+        if "/oembed" in url:
+            return _make_response(status_code=403)
+        return _make_response(status_code=200, text=html_page)
+
+    headers = _create_test_user("tt_linsen_dal")
+    with patch("tiktok_recipe_parser.requests.get", side_effect=fake_get):
+        resp = client.post(
+            "/api/recipes/parse",
+            json={"url": "https://vm.tiktok.com/ZGd4yGeU1/"},
+            headers=headers,
+        )
+
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["status"] == "ok"
+    assert data["servings"] == 4.0  # Must NOT match "für ca. 1 Min" or "für 10 Min"
+
+    by_name = {i["name"].lower(): i for i in data["ingredients"]}
+    assert by_name["kokosöl"]["recipe_quantity"] == 2.0 and by_name["kokosöl"]["unit"] == "EL"
+    assert by_name["zwiebeln"]["recipe_quantity"] == 2.0 and by_name["zwiebeln"]["unit"] == "TL"
+    assert by_name["knoblauch"]["recipe_quantity"] == 1.0 and by_name["knoblauch"]["unit"] == "TL"
+    assert by_name["ingwer"]["recipe_quantity"] == 3.0 and by_name["ingwer"]["unit"] == "TL"
+    assert by_name["kurkuma"]["recipe_quantity"] == 1.0 and by_name["kurkuma"]["unit"] == "TL"
+    assert by_name["paprikapulver"]["recipe_quantity"] == 1.5 and by_name["paprikapulver"]["unit"] == "TL"
+    assert by_name["currypulver"]["recipe_quantity"] == 1.5 and by_name["currypulver"]["unit"] == "TL"
+    assert by_name["linsen"]["recipe_quantity"] == 400.0 and by_name["linsen"]["unit"] == "g"
+    assert by_name["gemüsebrühe"]["recipe_quantity"] == 1.0 and by_name["gemüsebrühe"]["unit"] == "l"
+    assert by_name["kokosmilch"]["recipe_quantity"] == 400.0 and by_name["kokosmilch"]["unit"] == "ml"
+    assert by_name["passierte tomaten"]["recipe_quantity"] == 300.0 and by_name["passierte tomaten"]["unit"] == "ml"
+    assert by_name["dattelrohmasse"]["recipe_quantity"] == 2.0 and by_name["dattelrohmasse"]["unit"] == "TL"
+    assert "salz" in by_name
+    assert "pfeffer" in by_name
+    assert "zitronen" in by_name
+    assert "petersilie" in by_name
+    assert "joghurt" in by_name
+    assert "reis" in by_name
+    assert "fladenbrot" in by_name
+
+    # No prep prose/tips, oil leakage, or "mett" substring false positive
+    joined = " | ".join(by_name.keys())
+    for forbidden in ("mett", "olivenöl", "ghee", "wasser", "curcumin", "problem", "2000", "anschwitzen"):
+        assert forbidden not in joined, f"Unexpected '{forbidden}' leaked into {joined}"
+
+    # Unicode mixed fractions like "1 ½ TL" also parse as 1.5 TL
+    unicode_mix = recipe_service.parse_ingredient_line("1 ½ TL Zucker")
+    assert unicode_mix["quantity"] == 1.5 and unicode_mix["unit"] == "TL" and unicode_mix["name"] == "Zucker"

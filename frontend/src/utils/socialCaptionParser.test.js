@@ -135,3 +135,60 @@ test('parseTextRecipe handles collapsed single-line TikTok caption with inline h
   assert.ok(kNames.some(n => n.includes('tomaten')));
   assert.ok(kNames.some(n => n.includes('mozzarella')));
 });
+
+test('parseTextRecipe handles collapsed dash/asterisk bullets, mixed fractions, implicit prep cutoff, and servings false-positives (Linsen Dal)', () => {
+  const linsenDalCaption =
+    'Schnell, lecker, easy & perfekt als #mealprep  Hier mein Linsen Dal in nur 30 min  ' +
+    '#linsensuppe #dal #healthyfood #familyfood  Zutaten: - 2 EL Kokosöl - 2 TL getrocknete Zwiebeln ' +
+    '(geschmacklich super Alternative zu frischen Zwiebeln) - 1 TL getrockneter Knoblauch ' +
+    '- 2-3 TL Ingwer gerieben - 1 TL Kurkuma - 1 1/2 TL Paprikapulver süß - 1 1/2 TL Curry ' +
+    '- 400g rote Linsen - 1 L Gemüsebrühe - 400ml Kokosmilch (1 Dose) - 300ml passierte Tomaten ' +
+    '- 2 TL Dattelrohmasse  - Salz & Pfeffer zum Abschmecken Zum Servieren: - Zitrone oder Limette  ' +
+    '- Sesam - Petersilie oder Koriander - Joghurt oder Schmand - Reis, Fladenbrot, etc.  ' +
+    'Zwiebeln, Knoblauch und Ingwer mit dem Kokosöl für ca. 1 Min unter rühren anschwitzen. ' +
+    'Die restlichen Gewürze ein paar Sek. anrösten und die Linsen (unter kaltem Wasser abgespült) ' +
+    'dazugeben, gut unterheben und mit der Gemüsebrühe ablöschen. Zugedeckt für 10 Min leicht köcheln lassen. ' +
+    'Kokosmilch & Tomaten unterheben und weitere 5-10 Min köcheln bis die Linsen durch sind. ' +
+    'Mit Salz & Pfeffer abschmecken.  Servieren und schmecken lassen. Man fügt Pfeffer hinzu, ' +
+    'weil schwarzer Pfeffer die Aufnahme von Kurkuma im Körper um das Bis zu 2000-fache steigert ' +
+    '* Das Problem bei Kurkuma: ... * Etwas Fett dazugeben: Curcumin ist fettlöslich. ' +
+    'Um die Aufnahme perfekt zu machen, solltest du das Gericht immer mit etwas gesundem Fett ' +
+    '(wie Olivenöl, Kokosöl oder Ghee) zubereiten.';
+
+  const res = parseTextRecipe(linsenDalCaption);
+  assert.equal(res.servings, 4); // Must NOT pick up "für ca. 1 Min" or "für 10 Min"
+
+  const byName = new Map(res.ingredients.map(i => [i.name.toLowerCase(), i]));
+  assert.equal(byName.get('kokosöl')?.recipe_quantity, 2);
+  assert.equal(byName.get('kokosöl')?.unit, 'EL');
+  assert.equal(byName.get('zwiebeln')?.recipe_quantity, 2);
+  assert.equal(byName.get('knoblauch')?.recipe_quantity, 1);
+  assert.equal(byName.get('ingwer')?.recipe_quantity, 3);
+  assert.equal(byName.get('kurkuma')?.recipe_quantity, 1);
+  assert.equal(byName.get('paprikapulver')?.recipe_quantity, 1.5);
+  assert.equal(byName.get('paprikapulver')?.unit, 'TL');
+  assert.equal(byName.get('currypulver')?.recipe_quantity, 1.5);
+  assert.equal(byName.get('currypulver')?.unit, 'TL');
+  assert.equal(byName.get('linsen')?.recipe_quantity, 400);
+  assert.equal(byName.get('gemüsebrühe')?.recipe_quantity, 1);
+  assert.equal(byName.get('gemüsebrühe')?.unit, 'l');
+  assert.equal(byName.get('kokosmilch')?.recipe_quantity, 400);
+  assert.equal(byName.get('passierte tomaten')?.recipe_quantity, 300);
+  assert.equal(byName.get('dattelrohmasse')?.recipe_quantity, 2);
+  assert.ok(byName.has('salz'));
+  assert.ok(byName.has('pfeffer'));
+  assert.ok(byName.has('zitronen'));
+  assert.ok(byName.has('petersilie'));
+  assert.ok(byName.has('joghurt'));
+  assert.ok(byName.has('reis'));
+  assert.ok(byName.has('fladenbrot'));
+
+  const joined = [...byName.keys()].join(' | ');
+  for (const forbidden of ['mett', 'olivenöl', 'ghee', 'wasser', 'curcumin', 'problem', '2000', 'anschwitzen']) {
+    assert.equal(joined.includes(forbidden), false, `Did not expect '${forbidden}' in ${joined}`);
+  }
+
+  const unicodeMixed = parseTextRecipe('Zutaten: 1 ½ TL Zucker');
+  assert.equal(unicodeMixed.ingredients[0]?.recipe_quantity, 1.5);
+  assert.equal(unicodeMixed.ingredients[0]?.unit, 'TL');
+});

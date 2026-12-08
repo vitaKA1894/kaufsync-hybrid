@@ -184,7 +184,7 @@ PREP_MODIFIERS = [
     r'weich', r'flüssig(?:e)?', r'kalt', r'warm', r'heiß', r'lauwarm',
     r'nach\s+geschmack', r'nach\s+belieben', r'optional', r'etwas', r'ca\.?', r'circa', r'zirka',
     r'groß(?:e|er|es)?', r'klein(?:e|er|es)?', r'mittelgroß(?:e|er|es)?', r'mittler(?:e|er|es)?',
-    r'zum\s+anbraten', r'zum\s+braten', r'zum\s+garnieren', r'zum\s+bestreuen', r'zum\s+servieren', r'zum\s+verfeinern',
+    r'zum\s+anbraten', r'zum\s+braten', r'zum\s+garnieren', r'zum\s+bestreuen', r'zum\s+servieren', r'zum\s+verfeinern', r'zum\s+abschmecken',
     r'nach\s+wahl', r'nach\s+bedarf',
     r'aus\s+der\s+mühle'
 ]
@@ -370,7 +370,7 @@ def parse_ingredient_line(line: str) -> Dict[str, Any]:
 
     # 4. Standard Quantity + Unit + Name regex
     qty_pattern = re.match(
-        r'^([\d\s\.,\/\-–—]+|ein|eine|einen|einer|halbe|halber|halbes|zwei|drei|vier|fünf|sechs|½|¼|¾|⅓|⅔|⅛)\s*([a-zA-ZäöüÄÖÜß°\.]*)\s*(.*)$',
+        r'^([\d\s\.,\/\-–—½¼¾⅓⅔⅛⅜⅝⅞]+|ein|eine|einen|einer|halbe|halber|halbes|zwei|drei|vier|fünf|sechs)\s*([a-zA-ZäöüÄÖÜß°\.]*)\s*(.*)$',
         text, re.IGNORECASE
     )
 
@@ -477,18 +477,11 @@ def should_reject_compound_prefix(clean: str, candidate: str) -> bool:
                 return True
     return False
 
-def match_ingredient_to_taxonomy(name: str, taxonomy_data: List[Dict[str, Any]]) -> Tuple[Optional[Dict[str, Any]], float]:
-    """
-    Matches a parsed ingredient name against the taxonomy.
-    Returns (item, confidence).
-    """
-    if not taxonomy_data or not name:
-        return None, 0.0
-
-    items_by_name, alias_to_item, _ = build_taxonomy_lookups(taxonomy_data)
-    clean = name.lower().strip()
-    clean = re.sub(r'^(frische[srn]?|feine[srn]?|gehackte[srn]?|getrocknete[srn]?|gemahlene[srn]?|gekochte[srn]?|große[srn]?|kleine[srn]?|mittelgroße[srn]?)\s+', '', clean).strip()
-
+def _match_exact_or_variant(
+    clean: str,
+    items_by_name: Dict[str, Dict[str, Any]],
+    alias_to_item: Dict[str, Dict[str, Any]],
+) -> Tuple[Optional[Dict[str, Any]], float]:
     # 1. Exact match on real item name (Confidence 1.0)
     if clean in items_by_name:
         return items_by_name[clean], 1.0
@@ -518,6 +511,40 @@ def match_ingredient_to_taxonomy(name: str, taxonomy_data: List[Dict[str, Any]])
         if var in alias_to_item:
             return alias_to_item[var], 0.88
 
+    return None, 0.0
+
+
+def match_ingredient_to_taxonomy(name: str, taxonomy_data: List[Dict[str, Any]]) -> Tuple[Optional[Dict[str, Any]], float]:
+    """
+    Matches a parsed ingredient name against the taxonomy.
+    Returns (item, confidence).
+    """
+    if not taxonomy_data or not name:
+        return None, 0.0
+
+    items_by_name, alias_to_item, _ = build_taxonomy_lookups(taxonomy_data)
+    leading_adj_re = r'^(frische[srn]?|feine[srn]?|gehackte[srn]?|getrocknete[srn]?|gemahlene[srn]?|gekochte[srn]?|große[srn]?|kleine[srn]?|mittelgroße[srn]?)\s+'
+    clean = re.sub(leading_adj_re, '', name.lower().strip()).strip()
+
+    matched_direct, conf_direct = _match_exact_or_variant(clean, items_by_name, alias_to_item)
+    if matched_direct:
+        return matched_direct, conf_direct
+
+    # 3b. Resolve "A oder B" / "A / B" alternatives before substring fallback so e.g. "Zitrone oder Limette" -> Zitronen (not "Mett")
+    if re.search(r'\s+(?:oder|/)\s+', clean):
+        best_alt = None
+        best_alt_conf = 0.0
+        for alt_raw in re.split(r'\s+(?:oder|/)\s+', clean):
+            alt_clean = re.sub(leading_adj_re, '', alt_raw.strip()).strip()
+            if not alt_clean:
+                continue
+            m_alt, c_alt = _match_exact_or_variant(alt_clean, items_by_name, alias_to_item)
+            if m_alt and c_alt > best_alt_conf:
+                best_alt = m_alt
+                best_alt_conf = c_alt
+        if best_alt:
+            return best_alt, best_alt_conf
+
     # 4. Token-based match (e.g. "Weizenmehl" -> "Mehl", "Hähnchenbrust" -> "Hähnchenbrustfilet")
     best_match = None
     best_score = (-1, -1)
@@ -529,6 +556,9 @@ def match_ingredient_to_taxonomy(name: str, taxonomy_data: List[Dict[str, Any]])
                 continue
             prio = (item.get('recipe') or {}).get('matchPriority', 80)
             if candidate_name in clean:
+                # Require a start/word boundary or German compound suffix to prevent false mid-word hits like "mett" inside "limette"
+                if not (clean.endswith(candidate_name) or re.search(r'(?:^|\b)' + re.escape(candidate_name), clean)):
+                    continue
                 score = (len(candidate_name), prio)
                 if score > best_score:
                     best_score = score

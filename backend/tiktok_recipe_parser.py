@@ -129,6 +129,11 @@ INLINE_PREP_HEADER_RE = re.compile(
     re.IGNORECASE,
 )
 
+INLINE_SUB_HEADER_RE = re.compile(
+    r"(?<=\S)\s+((?:Für\s+(?:den|die|das)\s+[^\n:]{2,35}|Zum\s+(?:Servieren|Garnieren|Bestreuen|Braten|Anbraten|Verfeinern|Dekorieren|Tunken|Dippen|Abschmecken)|Soße|Sauce|Dressing|Teig|Boden|Füllung|Belag|Topping|Marinade|Glasur|Dip)\s*:)",
+    re.IGNORECASE,
+)
+
 INLINE_ING_HEADER_CANDIDATE_RE = re.compile(
     r"(?:([A-Za-zÄÖÜäöüß]+)\s+)?\b((?:Zutaten(?:\s*\([^)]{1,30}\))?|Ingredients(?:\s*\([^)]{1,30}\))?|"
     r"Was\s+du\s+brauchst|Du\s+brauchst|Ihr\s+braucht)(?:\s*:|(?=\s+(?:\d|[½¼¾⅓⅔⅛]|[A-ZÄÖÜ]))))",
@@ -164,9 +169,16 @@ PREP_HEADER_RE = re.compile(
 )
 
 SERVINGS_RE = re.compile(
-    r"(?:\b(?:für|ergibt|reicht\s+für|portion(?:en)?|personen|pers\.?|servings)\s*:?\s*"
-    r"(?:ca\.?\s*|circa\s+|zirka\s+|etwa\s+)?(?:(\d{1,2})\s*(?:[-–—]|bis)\s*)?(\d{1,2})\s*(?:portion(?:en)?|personen|pers\.?|servings)?\b"
-    r"|\b(?:ca\.?\s*|circa\s+|zirka\s+|etwa\s+)?(?:(\d{1,2})\s*(?:[-–—]|bis)\s*)?(\d{1,2})\s*(?:portion(?:en)?|personen|pers\.?|servings)\b)",
+    r"(?:"
+    r"\b(?:portion(?:en)?|personen|pers\.?|servings)\s*:\s*"
+    r"(?:ca\.?\s*|circa\s+|zirka\s+|etwa\s+)?(?:(\d{1,2})\s*(?:[-–—]|bis)\s*)?(\d{1,2})\b"
+    r"(?!\s*(?:min\.?|minute(?:n)?|sek\.?|sekunde(?:n)?|std\.?|stunde(?:n)?|grad|°|g\b|kg\b|ml\b|l\b))"
+    r"|\b(?:ca\.?\s*|circa\s+|zirka\s+|etwa\s+)?(?:(\d{1,2})\s*(?:[-–—]|bis)\s*)?(\d{1,2})\s*"
+    r"(?:portion(?:en)?|personen|pers\.?|servings)\b"
+    r"|\b(?:für|ergibt|reicht\s+für)\s*:?\s*"
+    r"(?:ca\.?\s*|circa\s+|zirka\s+|etwa\s+)?(?:(\d{1,2})\s*(?:[-–—]|bis)\s*)?(\d{1,2})\s*"
+    r"(?=$|[):,;!?.])"
+    r")",
     re.IGNORECASE,
 )
 
@@ -194,12 +206,17 @@ TIME_TEMP_LINE_RE = re.compile(
 )
 
 COOKING_INSTRUCTION_VERB_RE = re.compile(
-    r"\b(?:anbraten|braten|köcheln|aufkochen|abgießen|ablöschen|vorheizen|umrühren|verrühren|unterrühren|"
-    r"unterheben|abschmecken|beträufeln|bestreichen|ausrollen|belegen|servieren|genießen|"
+    r"\b(?:anschwitzen|schwitzen|anrösten|rösten|anbraten|braten|köcheln|aufkochen|einkochen|abgießen|ablöschen|vorheizen|umrühren|verrühren|unterrühren|rühren|"
+    r"unterheben|abschmecken|beträufeln|bestreichen|ausrollen|belegen|anrichten|servieren|genießen|zubereiten|"
     r"kochen|backen|dünsten|erhitzen|schneiden|pürieren|zerkleinern|mischen|vermengen|"
-    r"hinzufügen|dazugeben|zugeben|rein\s*geben|legen|stellen|ziehen\s+lassen|"
+    r"hinzufügen|dazugeben|zugeben|rein\s*geben|legen|stellen|ziehen\s+lassen|schmecken\s+lassen|"
     r"schmeckt|probiert|probieren|nachmachen|nachkochen|gelingt|braucht|brauchen|kommt|kommen|"
     r"müsst|musst|könnt|kannst|solltet|habt|habe|lieben|liebe|gemacht)\b",
+    re.IGNORECASE,
+)
+
+_PURPOSE_PHRASE_RE = re.compile(
+    r"\bzum\s+(?:anbraten|braten|anrösten|rösten|garnieren|bestreuen|servieren|verfeinern|kochen|abschmecken|backen|dünsten|einfetten|ablöschen|beträufeln)\b",
     re.IGNORECASE,
 )
 
@@ -210,8 +227,12 @@ NARRATIVE_PRONOUN_RE = re.compile(
 )
 
 LEADING_QUANTITY_RE = re.compile(
-    r"^(?:\d+(?:[.,/]\d+)?(?:\s*[-–—]\s*\d+(?:[.,/]\d+)?)?|[½¼¾⅓⅔⅛⅜⅝⅞]|"
-    r"ein(?:e|en|em|er|es)?|halbe(?:r|s|n)?|zwei|drei|vier|fünf|sechs)\b",
+    r"^(?:"
+    r"\d+\s+(?:\d+/\d+|[½¼¾⅓⅔⅛⅜⅝⅞])(?:\s*[-–—]\s*\d+(?:\s*(?:\d+/\d+|[½¼¾⅓⅔⅛⅜⅝⅞]))?)?"
+    r"|\d+(?:[.,/]\d+)?(?:\s*[-–—]\s*\d+(?:[.,/]\d+)?)?(?=\s|$|[a-zA-ZäöüÄÖÜß])"
+    r"|[½¼¾⅓⅔⅛⅜⅝⅞](?=\s|$|[a-zA-ZäöüÄÖÜß])"
+    r"|(?:ein(?:e|en|em|er|es)?|halbe(?:r|s|n)?|zwei|drei|vier|fünf|sechs)\b"
+    r")",
     re.IGNORECASE,
 )
 
@@ -221,8 +242,8 @@ PREP_MODIFIER_ONLY_RE = re.compile(
     r"in\s+scheiben|in\s+stücken?|in\s+streifen|gekocht|blanchiert|aufgetaut|"
     r"getrocknet|frisch|zimmerwarm|weich|flüssig|kalt|warm|heiß|lauwarm|"
     r"edelsüß|rosenscharf|scharf|mild|bio|laktosefrei|glutenfrei|"
-    r"nach\s+geschmack|nach\s+belieben|optional|etwas|ca\.?|circa|zirka|"
-    r"zum\s+(?:braten|garnieren|bestreuen|servieren|verfeinern))$",
+    r"nach\s+(?:geschmack|belieben|wahl|bedarf)|optional|etwas|ca\.?|circa|zirka|"
+    r"zum\s+(?:anbraten|braten|anrösten|rösten|garnieren|bestreuen|servieren|verfeinern|abschmecken))$",
     re.IGNORECASE,
 )
 
@@ -1002,6 +1023,7 @@ def _split_collapsed_sections(text: str) -> str:
     s = KEYCAP_EMOJI_RE.sub("\n", text)
     s = INLINE_METADATA_RE.sub(r"\n\1", s)
     s = INLINE_PREP_HEADER_RE.sub(r"\n\1", s)
+    s = INLINE_SUB_HEADER_RE.sub(r"\n\1", s)
 
     def _ing_repl(m: re.Match) -> str:
         prev = (m.group(1) or "").strip()
@@ -1016,17 +1038,64 @@ def _split_collapsed_sections(text: str) -> str:
     return s
 
 
+_INLINE_DASH_STAR_BULLET_RE = re.compile(r"(?<=\S)\s+([-–—*])\s+(?=\S)")
+
+
+def _split_inline_dash_star_bullets(line: str) -> List[str]:
+    if not line:
+        return []
+    split_points: List[int] = []
+    for m in _INLINE_DASH_STAR_BULLET_RE.finditer(line):
+        pos = m.start()
+        prefix = line[:pos]
+        if prefix.count("(") > prefix.count(")"):
+            continue
+        sym = m.group(1)
+        stripped_prefix = prefix.rstrip()
+        after = line[m.end():].lstrip()
+        # Keep spaced numeric ranges like "1 - 2 Karotten" or "ca. 5 - 6 Personen" intact
+        if (
+            sym in ("-", "–", "—")
+            and re.search(r"(?:^|[:\-–—*•]|\bca\.?)\s*\d+(?:[.,/]\d+)?$", stripped_prefix, re.IGNORECASE)
+            and re.match(r"^\d", after)
+        ):
+            continue
+        if sym == "*" and stripped_prefix and stripped_prefix[-1].isdigit() and re.match(r"^\d", after):
+            continue
+        split_points.append(pos)
+
+    if not split_points:
+        return [line]
+
+    out: List[str] = []
+    prev = 0
+    for pt in split_points:
+        chunk = line[prev:pt].strip()
+        if chunk:
+            out.append(chunk)
+        m_after = _INLINE_DASH_STAR_BULLET_RE.match(line, pt)
+        prev = m_after.end() if m_after else pt
+    tail = line[prev:].strip()
+    if tail:
+        out.append(tail)
+    return out or [line]
+
+
 def _expand_inline_emoji_and_bullets(raw_line: str) -> List[str]:
-    # Convert keycaps, emoji runs, and bullet symbols that separate items into line boundaries
+    # Convert keycaps, emoji runs, bullet symbols, and inline spaced '-' / '*' bullets into line boundaries
     s = KEYCAP_EMOJI_RE.sub("\n", raw_line)
     s = EMOJI_SEPARATOR_RE.sub("\n", s)
     s = BULLET_SEPARATOR_RE.sub("\n", s)
-    out: List[str] = []
+    expanded: List[str] = []
     for part in s.split("\n"):
+        expanded.extend(_split_inline_dash_star_bullets(part))
+
+    out: List[str] = []
+    for part in expanded:
         cleaned = LEADING_DECORATION_RE.sub("", part).strip()
         # Clean common social count/list prefixes: "2x Eier" -> "2 Eier", "1) 200 g Mehl" -> "200 g Mehl"
         cleaned = re.sub(r"^(\d+(?:[.,/]\d+)?)\s*[x×]\s+", r"\1 ", cleaned, flags=re.IGNORECASE)
-        cleaned = re.sub(r"^\d+\s*[.)]\s+(?=\d|[½¼¾⅓⅔⅛])", "", cleaned)
+        cleaned = re.sub(r"^\d+\s*[.)]\s+(?=\d|[½¼¾⅓⅔⅛⅜⅝⅞])", "", cleaned)
         cleaned = re.sub(r"\s+", " ", cleaned).strip()
         if cleaned:
             out.append(cleaned)
@@ -1037,7 +1106,7 @@ def _detect_servings_from_text(text: str) -> float:
     for line in (text or "").splitlines():
         m = SERVINGS_RE.search(line)
         if m:
-            raw_num = m.group(2) or m.group(4) or m.group(1) or m.group(3)
+            raw_num = m.group(2) or m.group(4) or m.group(6) or m.group(1) or m.group(3) or m.group(5)
             try:
                 val = int(raw_num)
                 if 1 <= val <= 24:
@@ -1048,13 +1117,13 @@ def _detect_servings_from_text(text: str) -> float:
 
 
 _INLINE_QTY_START_RE = re.compile(
-    r"\s+(?=((?:\d+(?:[.,/]\d+)?(?:\s*[-–—]\s*\d+(?:[.,/]\d+)?)?|[½¼¾⅓⅔⅛⅜⅝⅞])(?=\s*[a-zA-ZäöüÄÖÜß])))"
+    r"\s+(?=((?:\d+\s+(?:\d+/\d+|[½¼¾⅓⅔⅛⅜⅝⅞])|\d+(?:[.,/]\d+)?(?:\s*[-–—]\s*\d+(?:[.,/]\d+)?)?|[½¼¾⅓⅔⅛⅜⅝⅞])(?=\s*[a-zA-ZäöüÄÖÜß])))"
 )
 _PRECEDING_NON_SPLIT_TOKENS = {
     "à", "ca.", "ca", "circa", "zirka", "etwa", "oder", "bis", "min.", "auf", "bei", "für", "zu", "mit", "von", "x",
 }
 _TRAILING_PREP_BOUNDARY_RE = re.compile(
-    r"((?:zum\s+(?:Servieren|Anbraten|Braten|Garnieren|Bestreuen|Verfeinern|Kochen|Abschmecken)|"
+    r"((?:zum\s+(?:Servieren|Anbraten|Braten|Anrösten|Rösten|Garnieren|Bestreuen|Verfeinern|Kochen|Abschmecken)|"
     r"nach\s+(?:Wahl|Bedarf|Geschmack|Belieben)))\s+(?=(?:[Ee]twas\b|[Pp]rise\b|[Ss]pritzer\b|[Ss]chuss\b|[A-ZÄÖÜ]))",
     re.IGNORECASE,
 )
@@ -1086,6 +1155,10 @@ def _split_collapsed_ingredient_line(line: str) -> List[str]:
             continue
 
         qty_token = m.group(1) or ""
+        # Never split the fraction half of a mixed number like "1 1/2" or "1 ½"
+        if re.search(r"(?:^|\s)\d+$", stripped_prefix) and re.match(r"^(?:\d+/\d+|[½¼¾⅓⅔⅛⅜⅝⅞])$", qty_token):
+            continue
+
         after_qty_pos = m.end() + len(qty_token)
         after_qty = line[after_qty_pos:after_qty_pos + 16]
         if after_qty.startswith((":", "%", "°")) or re.match(
@@ -1146,8 +1219,10 @@ def _split_inline_commas_and_pairs(
         return [line]
 
     parts = [p.strip() for p in re.split(r"(?:(?<!\d),|,(?!\d))", line) if p.strip()]
+    if len(parts) > 1 and re.match(r"^(?:etc\.?|usw\.?|u\.?\s*ä\.?|und\s+so\s+weiter|u\.?\s*v\.?\s*m\.?)$", parts[-1], re.IGNORECASE):
+        parts = parts[:-1]
     if len(parts) <= 1:
-        return [line]
+        return parts or [line]
 
     # Never split lines like "3 EL Paprikapulver, edelsüß" or "2 Zwiebeln, fein gewürfelt"
     if len(parts) == 2 and PREP_MODIFIER_ONLY_RE.match(parts[1]):
@@ -1187,14 +1262,7 @@ def _is_instruction_or_prose(line: str, has_quantity: bool) -> bool:
         return True
     if STEP_OR_TIME_PREFIX_RE.match(line):
         return True
-    # Strip trailing/embedded culinary purpose phrases ("zum Anbraten", "zum Servieren")
-    # before checking cooking instruction verbs so valid ingredients aren't dropped.
-    verb_check_text = re.sub(
-        r"\bzum\s+(?:anbraten|braten|garnieren|bestreuen|servieren|verfeinern|kochen|abschmecken|backen|dünsten|einfetten)\b",
-        " ",
-        line,
-        flags=re.IGNORECASE,
-    )
+    verb_check_text = _PURPOSE_PHRASE_RE.sub(" ", line)
     if COOKING_INSTRUCTION_VERB_RE.search(verb_check_text):
         return True
 
@@ -1231,6 +1299,68 @@ def _derive_recipe_title(cleaned_lines: List[str], fallback_author: Optional[str
     if fallback_author:
         return f"TikTok-Rezept von {fallback_author}"
     return default_title
+
+
+_NON_SENTENCE_END_ABBR = {
+    "z.", "b.", "ca.", "d.", "h.", "u.", "a.", "o.", "ä.", "nr.", "min.", "sek.", "std.", "t.", "p.", "kl.", "gr.",
+}
+
+
+def _looks_like_implicit_prep_sentence(text: str) -> bool:
+    if not text:
+        return False
+    if PREP_HEADER_RE.match(text) or STEP_OR_TIME_PREFIX_RE.match(text):
+        return True
+    no_parens = re.sub(r"\([^)]*\)", " ", text)
+    prose_check = _PURPOSE_PHRASE_RE.sub(" ", no_parens).strip()
+    words = prose_check.split()
+    if len(words) < 4:
+        return False
+    if COOKING_INSTRUCTION_VERB_RE.search(prose_check):
+        return True
+    if len(words) >= 6 and NARRATIVE_PRONOUN_RE.search(prose_check):
+        return True
+    return False
+
+
+def _split_sentence_before_implicit_prep(line: str) -> List[str]:
+    if not line or len(line) < 20:
+        return [line] if line else []
+    for m in re.finditer(r"([.!?])\s+(?=[A-ZÄÖÜ])", line):
+        punct_end = m.start(1) + 1
+        prefix = line[:punct_end]
+        if prefix.count("(") > prefix.count(")"):
+            continue
+        last_tok = prefix.split()[-1].lower()
+        if last_tok in _NON_SENTENCE_END_ABBR:
+            continue
+        tail = line[m.end():].strip()
+        if _looks_like_implicit_prep_sentence(tail):
+            head = prefix.strip()
+            return [part for part in (head, tail) if part]
+    return [line]
+
+
+def _is_implicit_prep_line(line: str, seen_count: int, has_explicit_ing_header: bool) -> bool:
+    min_seen = 1 if has_explicit_ing_header else 2
+    if seen_count < min_seen:
+        return False
+    if STEP_OR_TIME_PREFIX_RE.match(line):
+        return True
+    no_parens = re.sub(r"\([^)]*\)", " ", line)
+    prose_check = _PURPOSE_PHRASE_RE.sub(" ", no_parens).strip()
+    words = prose_check.split()
+    has_qty = bool(LEADING_QUANTITY_RE.match(line))
+    if not has_qty:
+        if len(words) >= 4 and (
+            COOKING_INSTRUCTION_VERB_RE.search(prose_check)
+            or (len(words) >= 6 and NARRATIVE_PRONOUN_RE.search(prose_check))
+        ):
+            return True
+    else:
+        if (len(words) >= 9 or line.rstrip().endswith((".", "!"))) and COOKING_INSTRUCTION_VERB_RE.search(prose_check):
+            return True
+    return False
 
 
 def extract_social_caption_candidates(
@@ -1294,9 +1424,30 @@ def extract_social_caption_candidates(
 
         section_filtered_lines.append(line)
 
+    # Split attached prep sentences before cutting off implicit preparation prose/tips
+    sentence_split_lines: List[str] = []
+    for line in section_filtered_lines:
+        sentence_split_lines.extend(_split_sentence_before_implicit_prep(line))
+
+    prep_trimmed_lines: List[str] = []
+    seen_ing_candidates = 0
+    in_implicit_prep = False
+    for line in sentence_split_lines:
+        if SUB_INGREDIENT_HEADER_RE.match(line):
+            in_implicit_prep = False
+            prep_trimmed_lines.append(line)
+            continue
+        if in_implicit_prep:
+            continue
+        if _is_implicit_prep_line(line, seen_ing_candidates, has_explicit_ingredient_header):
+            in_implicit_prep = True
+            continue
+        seen_ing_candidates += 1
+        prep_trimmed_lines.append(line)
+
     # Expand space-separated collapsed ingredient lines FIRST, then commas & "Salz & Pfeffer" pairs
     collapsed_expanded: List[str] = []
-    for line in section_filtered_lines:
+    for line in prep_trimmed_lines:
         if has_explicit_ingredient_header:
             collapsed_expanded.extend(_split_collapsed_ingredient_line(line))
         else:
