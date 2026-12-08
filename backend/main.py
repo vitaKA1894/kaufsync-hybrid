@@ -4341,6 +4341,9 @@ async def parse_recipe(
     current_user: models.User = Depends(auth.get_current_user)
 ):
     is_tiktok = recipe_service.is_tiktok_url(request.url)
+    is_youtube = not is_tiktok and recipe_service.is_youtube_url(request.url)
+    source_type = "tiktok" if is_tiktok else ("youtube" if is_youtube else "web")
+    is_social = is_tiktok or is_youtube
     try:
         user_mappings = _serialize_user_mappings(db, current_user.id)
         result = await asyncio.to_thread(recipe_service.parse_recipe_url, request.url, user_mappings)
@@ -4353,7 +4356,7 @@ async def parse_recipe(
                 "code": e.code,
                 "status": e.code,
                 "failure_reason": e.code,
-                "source_type": "tiktok" if is_tiktok else "web",
+                "source_type": source_type,
                 "message": e.user_message,
             }
         )
@@ -4361,28 +4364,29 @@ async def parse_recipe(
         raise HTTPException(
             status_code=400,
             detail={
-                "code": "invalid_url" if is_tiktok else "invalid_value",
-                "status": "invalid_url" if is_tiktok else "invalid_value",
-                "failure_reason": "invalid_url" if is_tiktok else "invalid_value",
-                "source_type": "tiktok" if is_tiktok else "web",
+                "code": "invalid_url" if is_social else "invalid_value",
+                "status": "invalid_url" if is_social else "invalid_value",
+                "failure_reason": "invalid_url" if is_social else "invalid_value",
+                "source_type": source_type,
                 "message": str(e),
             }
         )
     except Exception as e:
         logger.error(f"Fehler beim Verarbeiten des Rezepts: {e}", exc_info=True)
-        code = "blocked_or_unavailable" if is_tiktok else "timeout_or_network"
-        msg = (
-            "TikTok konnte nicht abgerufen werden. Kopiere die Zutaten einfach in den Text-Import."
-            if is_tiktok
-            else "Die Rezeptseite antwortet gerade nicht oder die Verbindung wurde unterbrochen. Bitte versuche es erneut oder nutze den Text-Import."
-        )
+        code = "blocked_or_unavailable" if is_social else "timeout_or_network"
+        if is_tiktok:
+            msg = "TikTok konnte nicht abgerufen werden. Kopiere die Zutaten einfach in den Text-Import."
+        elif is_youtube:
+            msg = "YouTube konnte nicht abgerufen werden. Kopiere die Zutaten einfach in den Text-Import."
+        else:
+            msg = "Die Rezeptseite antwortet gerade nicht oder die Verbindung wurde unterbrochen. Bitte versuche es erneut oder nutze den Text-Import."
         raise HTTPException(
-            status_code=504 if not is_tiktok else 502,
+            status_code=504 if not is_social else 502,
             detail={
                 "code": code,
                 "status": code,
                 "failure_reason": code,
-                "source_type": "tiktok" if is_tiktok else "web",
+                "source_type": source_type,
                 "message": msg,
             }
         )

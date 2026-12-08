@@ -1,8 +1,15 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   extractRecipeUrlFromInput,
+  extractYouTubeVideoId,
   isTikTokUrl,
+  isYouTubeHost,
+  isYouTubeUrl,
+  parseRecipeClientSide,
   parseTextRecipe
 } from './clientRecipeParser.js';
 
@@ -191,4 +198,127 @@ test('parseTextRecipe handles collapsed dash/asterisk bullets, mixed fractions, 
   const unicodeMixed = parseTextRecipe('Zutaten: 1 ½ TL Zucker');
   assert.equal(unicodeMixed.ingredients[0]?.recipe_quantity, 1.5);
   assert.equal(unicodeMixed.ingredients[0]?.unit, 'TL');
+});
+
+test('extractRecipeUrlFromInput, extractYouTubeVideoId, and isYouTubeUrl handle all YouTube formats and reject spoofs', () => {
+  const valid = [
+    ['https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'dQw4w9WgXcQ'],
+    ['https://www.youtube.com/shorts/AbCdEfGhIjK?feature=share', 'AbCdEfGhIjK'],
+    ['https://m.youtube.com/watch?v=dQw4w9WgXcQ&list=PL123&t=12s', 'dQw4w9WgXcQ'],
+    ['https://youtu.be/XyZ_1234-ab?si=tracking99', 'XyZ_1234-ab'],
+    ['https://www.youtube.com/embed/dQw4w9WgXcQ', 'dQw4w9WgXcQ'],
+    ['https://www.youtube.com/live/dQw4w9WgXcQ?si=live', 'dQw4w9WgXcQ'],
+    ['Mega Rezept! https://youtu.be/XyZ_1234-ab?si=share #orzo', 'XyZ_1234-ab'],
+    ['youtube.com/shorts/ShortVid_12', 'ShortVid_12'],
+    ['youtu.be/dQw4w9WgXcQ', 'dQw4w9WgXcQ'],
+  ];
+
+  for (const [input, expectedId] of valid) {
+    assert.equal(isYouTubeUrl(input), true, `Expected YouTube URL for ${input}`);
+    assert.equal(extractYouTubeVideoId(input), expectedId, `Expected ID ${expectedId} for ${input}`);
+  }
+
+  assert.equal(isYouTubeHost('music.youtube.com'), true);
+  assert.equal(isYouTubeHost('youtube-nocookie.com'), true);
+  assert.equal(isYouTubeHost('evil-youtube.com'), false);
+
+  assert.equal(isYouTubeUrl('https://youtube.com.attacker.org/watch?v=dQw4w9WgXcQ'), false);
+  assert.equal(isYouTubeUrl('https://www.youtube.com/@kochkanal'), false);
+  assert.equal(isYouTubeUrl('https://www.youtube.com/watch?v=short'), false);
+  assert.equal(isYouTubeUrl('https://vm.tiktok.com/ZGeAbc123/'), false);
+  assert.equal(isTikTokUrl('https://www.youtube.com/shorts/AbCdEfGhIjK'), false);
+});
+
+test('parseTextRecipe accurately parses Orzo Hähnchen Pfanne with servings header, branded blends, and alternatives', () => {
+  const orzoCaption = `Teil 4 | Kinderrezepte
+
+Anzeige - eigene Gewürze
+
+Orzo Hähnchen Pfanne #kinderrezepte #onepot
+
+Zutaten 4 Personen:
+✳️2 Zwiebeln
+✳️2 Knoblauchzehen
+✳️500g Hähnchen
+✳️etwas Öl zum Anbraten
+✳️Joe’s Wingman Buddy
+✳️Joe’s Paprika Buddy
+✳️Salz
+alternativ: Hähnchengewürz, Paprikapulver und Salz
+✳️3 EL Tomatenmark
+✳️500 ml Rinderbrühe
+✳️200 ml Schlagsahne
+✳️350 g Orzo (Reisnudeln)
+✳️Parmesan
+✳️Blattspinat
+
+Zubereitung:
+Hähnchen anbraten, mit Brühe und Schlagsahne ablöschen und Orzo gar köcheln.`;
+
+  const res = parseTextRecipe(orzoCaption);
+  assert.equal(res.title, 'Orzo Hähnchen Pfanne');
+  assert.equal(res.servings, 4);
+
+  const regular = res.ingredients.filter(i => !i.is_alternative);
+  const alternatives = res.ingredients.filter(i => i.is_alternative);
+  const regMap = new Map(regular.map(i => [i.name.toLowerCase(), i]));
+  const altMap = new Map(alternatives.map(i => [i.name.toLowerCase(), i]));
+
+  assert.equal(regMap.get('zwiebeln')?.recipe_quantity, 2);
+  assert.equal(regMap.get('knoblauch')?.recipe_quantity, 2);
+  assert.equal(regMap.get('hähnchen')?.recipe_quantity, 500);
+  assert.equal(regMap.get('hähnchen')?.unit, 'g');
+  assert.ok(regMap.has('öl'));
+  assert.equal(regMap.get('joe’s wingman buddy')?.category, 'Öle, Saucen & Gewürze');
+  assert.equal(regMap.get('joe’s paprika buddy')?.category, 'Öle, Saucen & Gewürze');
+  assert.equal(regMap.has('paprika'), false);
+  assert.equal(regMap.get('salz')?.selected, false);
+  assert.equal(regMap.get('tomatenmark')?.recipe_quantity, 3);
+  assert.equal(regMap.get('tomatenmark')?.unit, 'EL');
+  assert.equal(regMap.get('rinderbrühe')?.recipe_quantity, 500);
+  assert.equal(regMap.get('rinderbrühe')?.unit, 'ml');
+  assert.equal(regMap.get('rinderbrühe')?.category, 'Öle, Saucen & Gewürze');
+  assert.equal(regMap.get('schlagsahne')?.recipe_quantity, 200);
+  assert.equal(regMap.get('schlagsahne')?.category, 'Kühlregal & Molkerei');
+  assert.ok(regular.some(i => (i.name.toLowerCase().includes('orzo') || i.name.toLowerCase().includes('nudel')) && i.recipe_quantity === 350));
+  assert.ok(regMap.has('parmesan'));
+  assert.ok(regMap.has('spinat') || regMap.has('blattspinat'));
+
+  for (const altKey of ['hähnchengewürz', 'paprikapulver', 'salz']) {
+    const item = altMap.get(altKey);
+    assert.ok(item, `Expected alternative '${altKey}'`);
+    assert.equal(item.selected, false);
+    assert.equal(item.is_alternative, true);
+    assert.ok((item.tags || []).includes('Alternative'));
+  }
+
+  const allLower = res.ingredients.map(i => i.name.toLowerCase()).join(' | ');
+  for (const forbidden of ['4 personen', 'teil 4', 'kinderrezepte', 'anzeige', 'eigene gewürze', 'zubereitung', 'anbraten']) {
+    assert.equal(allLower.includes(forbidden), false, `Did not expect '${forbidden}' in ${allLower}`);
+  }
+  assert.ok(res.ingredients.every(i => i.name.trim() !== '4'));
+
+  // Inline servings variants & oder alternativ
+  const altVariant = parseTextRecipe('Auflauf\nZutaten (2 Pers.):\n- 300 g Nudeln\noder alternativ: Reis & Couscous');
+  assert.equal(altVariant.servings, 2);
+  const altItems = altVariant.ingredients.filter(i => i.is_alternative);
+  assert.equal(altItems.length, 2);
+  assert.ok(altItems.every(i => i.selected === false && (i.tags || []).includes('Alternative')));
+});
+
+test('parseRecipeClientSide defers YouTube URLs to server and RecipeImportModal includes YouTube UI affordances', async () => {
+  await assert.rejects(
+    () => parseRecipeClientSide('https://www.youtube.com/shorts/AbCdEfGhIjK'),
+    (err) => err?.code === 'blocked_or_unavailable'
+  );
+
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const modalSrc = fs.readFileSync(path.join(here, '../components/RecipeImportModal.vue'), 'utf-8');
+  assert.ok(modalSrc.includes('YouTube-Beschreibung wird ausgelesen...'));
+  assert.ok(modalSrc.includes('alternative-pill'));
+  assert.ok(modalSrc.includes('isYouTubeUrl'));
+  assert.ok(modalSrc.includes('Chefkoch, TikTok, YouTube'));
+  for (const emoji of ['✅', '⚠️', '❌', '🎬']) {
+    assert.equal(modalSrc.includes(emoji), false, `RecipeImportModal.vue must not use emoji ${emoji}`);
+  }
 });

@@ -2,11 +2,21 @@ import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import taxonomy from '../assets/taxonomy.json' with { type: 'json' };
 import {
   extractRecipeUrlFromInput,
+  extractYouTubeVideoId,
   isTikTokUrl,
+  isYouTubeHost,
+  isYouTubeUrl,
   extractSocialCaptionCandidates
 } from './socialCaptionParser.js';
 
-export { extractRecipeUrlFromInput, isTikTokUrl, extractSocialCaptionCandidates };
+export {
+  extractRecipeUrlFromInput,
+  extractYouTubeVideoId,
+  isTikTokUrl,
+  isYouTubeHost,
+  isYouTubeUrl,
+  extractSocialCaptionCandidates
+};
 
 // --- UNITS & CONVERSIONS ---
 export const KNOWN_UNITS = {
@@ -616,6 +626,11 @@ export function matchIngredientToTaxonomy(name) {
   }
 
   // 4. Token-based / Substring match
+  // Keep custom/creator-branded seasoning mixes intact instead of collapsing into produce (e.g. "Joe's Paprika Buddy")
+  if (/['’]s(?:[^a-zA-ZäöüÄÖÜß]|$)|\b(?:buddy|rub|blend|seasoning|gewürzmischung)\b/i.test(clean)) {
+    return { item: null, confidence: 0 };
+  }
+
   let bestMatch = null;
   let bestLen = -1;
   let bestPrio = -1;
@@ -683,6 +698,9 @@ export function inferCategoryFallback(name) {
     return 'Kühlregal & Molkerei';
   }
   if (['kräutermischung', 'salatkräuter', 'kräuter der provence'].some(k => lower.includes(k))) {
+    return 'Öle, Saucen & Gewürze';
+  }
+  if (lower.includes('gewürz') || lower.includes('buddy') || /\b(?:rub|gewürzmischung|seasoning|blend)\b/i.test(lower)) {
     return 'Öle, Saucen & Gewürze';
   }
 
@@ -953,8 +971,10 @@ export function mergeDuplicateIngredients(ingredients) {
 
   for (const item of ingredients) {
     let matchIdx = -1;
+    const itemIsAlt = Boolean(item.is_alternative);
     for (let i = 0; i < mergedList.length; i++) {
       const existing = mergedList[i];
+      if (Boolean(existing.is_alternative) !== itemIsAlt) continue;
       const sameTax = existing.taxonomy_id && existing.taxonomy_id === item.taxonomy_id;
       const sameNameCat = existing.name.toLowerCase() === item.name.toLowerCase() && existing.category === item.category;
       if (sameTax || sameNameCat) {
@@ -989,7 +1009,7 @@ export function mergeDuplicateIngredients(ingredients) {
 
       existing.is_pantry_staple = isPantryStaple(existing.name, existing.raw, newQty, newUnit);
       existing.is_staple = existing.is_pantry_staple;
-      existing.selected = !existing.is_pantry_staple;
+      existing.selected = itemIsAlt ? false : !existing.is_pantry_staple;
 
       const alloc = computeShoppingAllocation(newQty, newUnit, existing.notes);
       existing.package_count_quantity = alloc.package_count_quantity;
@@ -1004,6 +1024,9 @@ export function mergeDuplicateIngredients(ingredients) {
       }
       for (const n of alloc.clean_notes) {
         if (!nextTags.includes(n) && n !== existing.specification) nextTags.push(n);
+      }
+      if (itemIsAlt && !nextTags.includes('Alternative')) {
+        nextTags.push('Alternative');
       }
       existing.tags = nextTags;
     } else {
@@ -1033,8 +1056,15 @@ function findClientUserOverride(rawName, matchedTax, userMappings) {
 export function processIngredientLines(rawLines, userMappings = []) {
   const parsedIngredients = [];
 
-  for (const rawLine of rawLines) {
-    const lineStr = (rawLine || '').trim();
+  for (const rawEntry of rawLines) {
+    let lineStr = '';
+    let isAlternative = false;
+    if (rawEntry && typeof rawEntry === 'object') {
+      lineStr = String(rawEntry.text || rawEntry.raw || '').trim();
+      isAlternative = Boolean(rawEntry.is_alternative || rawEntry.isAlternative);
+    } else {
+      lineStr = String(rawEntry || '').trim();
+    }
     if (!lineStr || isSectionHeader(lineStr)) continue;
 
     const itemData = parseIngredientLine(lineStr);
@@ -1094,6 +1124,9 @@ export function processIngredientLines(rawLines, userMappings = []) {
     for (const n of alloc.clean_notes) {
       if (!itemTags.includes(n) && n !== spec) itemTags.push(n);
     }
+    if (isAlternative && !itemTags.includes('Alternative')) {
+      itemTags.push('Alternative');
+    }
 
     parsedIngredients.push({
       id: `ing-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
@@ -1112,7 +1145,8 @@ export function processIngredientLines(rawLines, userMappings = []) {
       match_confidence: confidence,
       is_pantry_staple: stapleFlag,
       is_staple: stapleFlag,
-      selected: !stapleFlag,
+      is_alternative: isAlternative,
+      selected: isAlternative ? false : !stapleFlag,
       original_lines: [itemData.raw],
       was_merged: false,
       raw: itemData.raw,
@@ -1157,7 +1191,8 @@ export function parseTextRecipe(text, title, userMappings = []) {
     throw new Error('Es konnten keine gültigen Zutatenzeilen erkannt werden.');
   }
 
-  const ingredients = processIngredientLines(extracted.lines, userMappings);
+  const candidateItems = (extracted.items && extracted.items.length > 0) ? extracted.items : extracted.lines;
+  const ingredients = processIngredientLines(candidateItems, userMappings);
   if (ingredients.length === 0) {
     throw new Error('Es konnten keine gültigen Zutatenzeilen erkannt werden.');
   }
@@ -1188,6 +1223,12 @@ export async function parseRecipeClientSide(url, userMappings = []) {
 
   if (isTikTokUrl(targetUrl)) {
     const err = new Error('TikTok-Beiträge werden über den Server geladen. Bitte prüfe deine Verbindung oder nutze „Text manuell einfügen“.');
+    err.code = 'blocked_or_unavailable';
+    throw err;
+  }
+
+  if (isYouTubeUrl(targetUrl)) {
+    const err = new Error('YouTube-Beiträge werden über den Server geladen. Bitte prüfe deine Verbindung oder nutze „Text manuell einfügen“.');
     err.code = 'blocked_or_unavailable';
     throw err;
   }

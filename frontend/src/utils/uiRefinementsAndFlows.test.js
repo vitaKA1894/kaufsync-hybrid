@@ -134,7 +134,7 @@ console.log('Testing UI refinements, checkout completion, rapid-add flow, and cl
 {
   const recipeModalSrc = fs.readFileSync(path.join(frontendSrcDir, 'components/RecipeImportModal.vue'), 'utf-8');
   assert.strictEqual(/mealie/i.test(recipeModalSrc), false, 'RecipeImportModal.vue must not contain any mention of Mealie');
-  assert.ok(recipeModalSrc.includes('Chefkoch, Allrecipes'), 'RecipeImportModal.vue must highlight mainstream recipe sites');
+  assert.ok(recipeModalSrc.includes('Chefkoch, TikTok, YouTube'), 'RecipeImportModal.vue must highlight mainstream recipe and social video sites');
 
   const dashboardSrc = fs.readFileSync(path.join(frontendSrcDir, 'views/Dashboard.vue'), 'utf-8');
   assert.strictEqual(dashboardSrc.includes('ks-topbar-templates-btn'), false, 'Dashboard header must not contain Vorlagen button');

@@ -11,7 +11,8 @@ import {
   formatGermanQuantity,
   scaleRecipeIngredients,
   extractRecipeUrlFromInput,
-  isTikTokUrl
+  isTikTokUrl,
+  isYouTubeUrl
 } from '../utils/clientRecipeParser';
 import { countActiveItems } from '../utils/itemTransfer';
 import {
@@ -65,7 +66,10 @@ const inputRef = ref(null);
 const textareaRef = ref(null);
 
 const isTikTokInput = computed(() => isTikTokUrl(url.value));
+const isYouTubeInput = computed(() => isYouTubeUrl(url.value));
+const lastAttemptedSourceType = ref(null);
 const isLoadingTikTok = computed(() => isLoading.value && importMode.value === 'link' && isTikTokInput.value);
+const isLoadingYouTube = computed(() => isLoading.value && importMode.value === 'link' && !isTikTokInput.value && isYouTubeInput.value);
 const isInfoFallbackError = computed(() =>
   ['no_ingredients_in_description', 'no_recipe_found'].includes(errorCode.value)
 );
@@ -122,25 +126,36 @@ const switchToTextMode = (prefillRawDescription = false) => {
 const normalizeError = (err) => {
   const msg = err?.message || String(err || '');
   const code = err?.code || '';
+  const sourceType =
+    err?.source_type ||
+    lastAttemptedSourceType.value ||
+    (isTikTokUrl(url.value) ? 'tiktok' : isYouTubeUrl(url.value) ? 'youtube' : 'web');
+  const isYt = sourceType === 'youtube';
 
   if (code === 'no_ingredients_in_description') {
     return {
       code: 'no_ingredients_in_description',
-      message: 'In dieser TikTok-Beschreibung wurden keine Zutaten gefunden. Steht das Rezept im Video oder in den Kommentaren?'
+      message: isYt
+        ? 'In dieser YouTube-Beschreibung wurden keine Zutaten gefunden. Steht das Rezept im Video oder in den Kommentaren?'
+        : 'In dieser TikTok-Beschreibung wurden keine Zutaten gefunden. Steht das Rezept im Video oder in den Kommentaren?'
     };
   }
 
   if (code === 'blocked_or_unavailable') {
     return {
       code: 'blocked_or_unavailable',
-      message: msg || 'Dieses TikTok-Video ist privat, nicht verfügbar oder blockiert den Abruf. Du kannst die Zutaten einfach manuell als Text einfügen.'
+      message:
+        msg ||
+        (isYt
+          ? 'Dieses YouTube-Video ist privat, nicht verfügbar oder blockiert den Abruf. Du kannst die Zutaten einfach manuell als Text einfügen.'
+          : 'Dieses TikTok-Video ist privat, nicht verfügbar oder blockiert den Abruf. Du kannst die Zutaten einfach manuell als Text einfügen.')
     };
   }
 
   if (code === 'invalid_url') {
     return {
       code: 'invalid_url',
-      message: msg || 'Dieser Link konnte nicht als gültige Rezept- oder TikTok-URL erkannt werden.'
+      message: msg || 'Dieser Link konnte nicht als gültige Rezept-, TikTok- oder YouTube-URL erkannt werden.'
     };
   }
 
@@ -394,6 +409,11 @@ const fetchRecipe = async () => {
   recipeData.value = null;
 
   const requestUrl = extractRecipeUrlFromInput(targetUrl) || targetUrl;
+  lastAttemptedSourceType.value = isTikTokUrl(requestUrl)
+    ? 'tiktok'
+    : isYouTubeUrl(requestUrl)
+      ? 'youtube'
+      : 'web';
 
   try {
     const token = localStorage.getItem('token');
@@ -424,37 +444,58 @@ const fetchRecipe = async () => {
         if (errDetail && typeof errDetail === 'object') {
           const err = new Error(errDetail.message || 'Rezept konnte nicht geladen werden.');
           err.code = errDetail.failure_reason || errDetail.code;
+          if (errDetail.source_type) {
+            err.source_type = errDetail.source_type;
+            lastAttemptedSourceType.value = errDetail.source_type;
+          }
           throw err;
         }
         throw new Error(typeof errDetail === 'string' ? errDetail : 'Rezept konnte nicht geladen werden.');
       }
     } catch (netErr) {
       if (netErr?.isTimeout || netErr?.code || netErr?.name === 'AbortError') throw netErr;
-      // If server unreachable, try client parser with user mappings layer (skip unreachable CORS for TikTok)
+      // If server unreachable, try client parser with user mappings layer (skip unreachable CORS for TikTok/YouTube)
       data = await parseRecipeClientSide(requestUrl, getUserMappingsSnapshot());
+    }
+
+    if (data?.source_type === 'tiktok' || data?.source === 'tiktok') {
+      lastAttemptedSourceType.value = 'tiktok';
+    } else if (data?.source_type === 'youtube' || data?.source === 'youtube') {
+      lastAttemptedSourceType.value = 'youtube';
     }
 
     if (data?.raw_description) {
       rawFallbackDescription.value = data.raw_description;
-      if (data.source_type === 'tiktok' || data.source === 'tiktok') {
+      if (['tiktok', 'youtube'].includes(data.source_type) || ['tiktok', 'youtube'].includes(data.source)) {
         fallbackRecipeTitle.value = data.title || '';
       }
     }
 
     if (data?.failure_reason === 'no_ingredients_in_description' || data?.status === 'no_ingredients_in_description') {
-      const err = new Error('In dieser TikTok-Beschreibung wurden keine Zutaten gefunden. Steht das Rezept im Video oder in den Kommentaren?');
+      const isYt = lastAttemptedSourceType.value === 'youtube' || isYouTubeUrl(requestUrl);
+      const err = new Error(
+        isYt
+          ? 'In dieser YouTube-Beschreibung wurden keine Zutaten gefunden. Steht das Rezept im Video oder in den Kommentaren?'
+          : 'In dieser TikTok-Beschreibung wurden keine Zutaten gefunden. Steht das Rezept im Video oder in den Kommentaren?'
+      );
       err.code = 'no_ingredients_in_description';
+      err.source_type = isYt ? 'youtube' : 'tiktok';
       throw err;
     }
 
     if (!data || !data.ingredients || data.ingredients.length === 0) {
       const isTt = data?.source_type === 'tiktok' || data?.source === 'tiktok' || isTikTokUrl(requestUrl);
+      const isYt = !isTt && (data?.source_type === 'youtube' || data?.source === 'youtube' || isYouTubeUrl(requestUrl));
       const err = new Error(
-        isTt
-          ? 'In dieser TikTok-Beschreibung wurden keine Zutaten gefunden. Steht das Rezept im Video oder in den Kommentaren?'
-          : 'Auf dieser Seite wurden keine Zutaten erkannt. Du kannst sie einfach über den Text-Import einfügen.'
+        isYt
+          ? 'In dieser YouTube-Beschreibung wurden keine Zutaten gefunden. Steht das Rezept im Video oder in den Kommentaren?'
+          : isTt
+            ? 'In dieser TikTok-Beschreibung wurden keine Zutaten gefunden. Steht das Rezept im Video oder in den Kommentaren?'
+            : 'Auf dieser Seite wurden keine Zutaten erkannt. Du kannst sie einfach über den Text-Import einfügen.'
       );
-      err.code = isTt ? 'no_ingredients_in_description' : 'no_recipe_found';
+      err.code = (isTt || isYt) ? 'no_ingredients_in_description' : 'no_recipe_found';
+      if (isYt) err.source_type = 'youtube';
+      else if (isTt) err.source_type = 'tiktok';
       throw err;
     }
 
@@ -562,10 +603,12 @@ const selectedCount = computed(() => {
   return recipeData.value.ingredients.filter(i => i.selected).length;
 });
 
-// Toggle staples (Gewürze & Vorrat)
+// Toggle staples (Gewürze & Vorrat; keep explicit Alternative entries unselected unless manually checked)
 const areStaplesSelected = computed(() => {
   if (!recipeData.value?.ingredients) return false;
-  const staples = recipeData.value.ingredients.filter(i => i.is_pantry_staple || i.is_staple);
+  const staples = recipeData.value.ingredients.filter(
+    i => (i.is_pantry_staple || i.is_staple) && !i.is_alternative
+  );
   if (staples.length === 0) return false;
   return staples.some(i => i.selected);
 });
@@ -574,7 +617,7 @@ const toggleStaples = () => {
   if (!recipeData.value?.ingredients) return;
   const shouldSelect = !areStaplesSelected.value;
   recipeData.value.ingredients.forEach(i => {
-    if (i.is_pantry_staple || i.is_staple) {
+    if ((i.is_pantry_staple || i.is_staple) && !i.is_alternative) {
       i.selected = shouldSelect;
     }
   });
@@ -773,7 +816,7 @@ const getHostname = (link) => {
             </div>
             <div>
               <h2 class="modal-title">Rezept importieren</h2>
-              <p class="modal-subtitle">Chefkoch, Allrecipes, TikTok &amp; weitere Rezepte</p>
+              <p class="modal-subtitle">Chefkoch, TikTok, YouTube &amp; weitere Rezepte</p>
             </div>
           </div>
           <button class="close-btn" @click="emit('close')" aria-label="Schließen">
@@ -850,7 +893,7 @@ const getHostname = (link) => {
               inputmode="url"
               v-model="url"
               class="url-input"
-              placeholder="Link einfügen (Chefkoch, Allrecipes, TikTok)…"
+              placeholder="Link einfügen (Chefkoch, TikTok, YouTube)…"
               :disabled="isLoading || !isOnline"
               @keyup.enter="fetchRecipe"
             />
@@ -868,7 +911,7 @@ const getHostname = (link) => {
           <button class="ks-btn-pill-primary full-width" :disabled="isLoading || !url.trim() || !isOnline" @click="fetchRecipe" style="width: 100%;">
             <template v-if="isLoading">
               <span class="spinner"></span>
-              <span>{{ isLoadingTikTok ? 'TikTok-Beschreibung wird ausgelesen...' : 'Rezept wird geladen...' }}</span>
+              <span>{{ isLoadingYouTube ? 'YouTube-Beschreibung wird ausgelesen...' : (isLoadingTikTok ? 'TikTok-Beschreibung wird ausgelesen...' : 'Rezept wird geladen...') }}</span>
             </template>
             <span v-else>Rezept laden</span>
           </button>
@@ -878,10 +921,10 @@ const getHostname = (link) => {
               <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
                 <path d="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z"/>
               </svg>
-              <span>Tipp für Rezeptseiten &amp; TikTok</span>
+              <span>Tipp für Rezeptseiten, TikTok &amp; YouTube</span>
             </div>
             <p class="hint-text">
-              Unterstützt Kochwebseiten (Chefkoch, Allrecipes u. a.) sowie TikTok-Beiträge mit Zutaten in der Beschreibung – auch direkt über <strong>„Teilen → Kaufpilot“</strong>.
+              Unterstützt Kochwebseiten (Chefkoch, Allrecipes u. a.) sowie TikTok- und YouTube-Beiträge (Videos &amp; Shorts) mit Zutaten in der Beschreibung – auch direkt über <strong>„Teilen → Kaufpilot“</strong>.
             </p>
           </div>
         </div>
@@ -1056,6 +1099,7 @@ const getHostname = (link) => {
                   </div>
                   <div class="ing-sub-line">
                     <span class="cat-pill">{{ item.category }}</span>
+                    <span v-if="item.is_alternative" class="alternative-pill">Alternative</span>
                     <span v-if="item.is_pantry_staple || item.is_staple" class="staple-pill">Gewürz / Vorrat</span>
                     <span v-if="item.was_merged" class="merged-pill" title="Automatisch zusammengeführt">Zusammengeführt</span>
                   </div>
@@ -1876,6 +1920,15 @@ const getHostname = (link) => {
   color: #34d399;
   background: rgba(52, 211, 153, 0.12);
   border: 1px solid rgba(52, 211, 153, 0.25);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.alternative-pill {
+  font-size: 10px;
+  color: #c084fc;
+  background: rgba(168, 85, 247, 0.14);
+  border: 1px solid rgba(168, 85, 247, 0.28);
   padding: 1px 6px;
   border-radius: 4px;
 }

@@ -6,12 +6,18 @@ import logging
 from typing import Dict, Any, List, Optional, Tuple
 from urllib.parse import urlparse
 import requests
-from tiktok_recipe_parser import (
-    TikTokFetchError,
+from social_recipe_parser import (
+    SocialFetchError,
     extract_social_caption_candidates,
     extract_url_from_input,
+)
+from tiktok_recipe_parser import (
     fetch_tiktok_caption_cascade,
     is_tiktok_url,
+)
+from youtube_recipe_parser import (
+    fetch_youtube_description_cascade,
+    is_youtube_url,
 )
 
 logger = logging.getLogger(__name__)
@@ -546,6 +552,10 @@ def match_ingredient_to_taxonomy(name: str, taxonomy_data: List[Dict[str, Any]])
             return best_alt, best_alt_conf
 
     # 4. Token-based match (e.g. "Weizenmehl" -> "Mehl", "Hähnchenbrust" -> "Hähnchenbrustfilet")
+    # Never collapse branded/custom spice blends (e.g. "Joe's Paprika Buddy") into raw produce like "Paprika"
+    if re.search(r"['’]s\b|\b(buddy|rub|blend|seasoning|gewürzmischung)\b", clean):
+        return None, 0.0
+
     best_match = None
     best_score = (-1, -1)
     conf = 0.0
@@ -611,6 +621,10 @@ def infer_category_fallback(name: str) -> str:
     if any(k in lower for k in ['kräuterbutter', 'kräuterquark']):
         return 'Kühlregal & Molkerei'
     if any(k in lower for k in ['kräutermischung', 'salatkräuter', 'kräuter der provence']):
+        return 'Öle, Saucen & Gewürze'
+
+    # *gewürz* / *buddy* / *rub*: e.g. Hähnchengewürz, Joe's Wingman Buddy -> Öle, Saucen & Gewürze (before Hähnchen/Paprika checks)
+    if 'gewürz' in lower or 'buddy' in lower or re.search(r'\b(?:rub|gewürzmischung|seasoning|blend)\b', lower):
         return 'Öle, Saucen & Gewürze'
 
     # 2. Tierbedarf
@@ -864,9 +878,12 @@ def merge_duplicate_ingredients(ingredients: List[Dict[str, Any]]) -> List[Dict[
     merged_list: List[Dict[str, Any]] = []
 
     for item in ingredients:
-        # Check if matching item already exists in merged_list
+        # Check if matching item already exists in merged_list (keep regular and "Alternative" entries separate)
         match_idx = -1
+        item_is_alt = bool(item.get('is_alternative'))
         for i, existing in enumerate(merged_list):
+            if bool(existing.get('is_alternative')) != item_is_alt:
+                continue
             same_taxonomy = existing.get('taxonomy_id') and existing.get('taxonomy_id') == item.get('taxonomy_id')
             same_name_cat = existing['name'].lower() == item['name'].lower() and existing['category'] == item['category']
             if same_taxonomy or same_name_cat:
@@ -902,7 +919,7 @@ def merge_duplicate_ingredients(ingredients: List[Dict[str, Any]]) -> List[Dict[
                 existing['name'], existing['raw'], new_qty, new_unit
             )
             existing['is_staple'] = existing['is_pantry_staple']
-            existing['selected'] = not existing['is_pantry_staple']
+            existing['selected'] = False if item_is_alt else not existing['is_pantry_staple']
 
             # Recompute shopping allocation (stepper vs pill)
             alloc = compute_shopping_allocation(new_qty, new_unit, existing.get('notes'))
@@ -918,6 +935,8 @@ def merge_duplicate_ingredients(ingredients: List[Dict[str, Any]]) -> List[Dict[
             for n in alloc['clean_notes']:
                 if n not in new_tags and n != existing.get('specification'):
                     new_tags.append(n)
+            if item_is_alt and 'Alternative' not in new_tags:
+                new_tags.append('Alternative')
             existing['tags'] = new_tags
         else:
             merged_list.append(item)
@@ -1265,14 +1284,19 @@ def _find_user_article_mapping(
 
 
 def process_ingredient_lines(
-    raw_lines: List[str],
+    raw_lines: List[Any],
     user_mappings: Optional[List[Dict[str, Any]]] = None
 ) -> List[Dict[str, Any]]:
     taxonomy_data = get_taxonomy()
     parsed_ingredients = []
 
-    for raw_line in raw_lines:
-        line_str = str(raw_line).strip()
+    for raw_entry in raw_lines:
+        is_alternative = False
+        if isinstance(raw_entry, dict):
+            line_str = str(raw_entry.get('text') or raw_entry.get('raw') or '').strip()
+            is_alternative = bool(raw_entry.get('is_alternative'))
+        else:
+            line_str = str(raw_entry).strip()
         if not line_str or is_section_header(line_str):
             continue
 
@@ -1319,9 +1343,9 @@ def process_ingredient_lines(
             if not re.match(r'^(?:à\s*)?\d+(?:[.,]\d+)?\s*(?:g|kg|ml|l|cl|dl)$', candidate_note, re.I):
                 spec = candidate_note
 
-        # Determine pantry staple status
+        # Determine pantry staple status; alternative suggestions stay unselected by default
         staple_flag = is_pantry_staple(item_name, item_data['raw'], qty, unit, matched_tax=matched_tax)
-        selected_by_default = not staple_flag
+        selected_by_default = False if is_alternative else not staple_flag
 
         display_qty = format_german_quantity(qty, unit)
         alloc = compute_shopping_allocation(qty, unit, item_data.get('notes'))
@@ -1334,6 +1358,8 @@ def process_ingredient_lines(
         for n in alloc['clean_notes']:
             if n not in item_tags and n != spec:
                 item_tags.append(n)
+        if is_alternative and 'Alternative' not in item_tags:
+            item_tags.append('Alternative')
 
         parsed_ingredients.append({
             'id': str(uuid.uuid4()),
@@ -1352,6 +1378,7 @@ def process_ingredient_lines(
             'match_confidence': confidence,
             'is_pantry_staple': staple_flag,
             'is_staple': staple_flag,
+            'is_alternative': is_alternative,
             'selected': selected_by_default,
             'original_lines': [item_data['raw']],
             'was_merged': False,
@@ -1389,6 +1416,64 @@ def _build_caption_matchers(
 
 
 # --- MAIN ENTRY POINTS ---
+def _build_social_video_recipe_result(
+    platform: str,
+    default_title: str,
+    url_or_text: str,
+    cascade: Dict[str, Any],
+    user_mappings: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    taxonomy_data = get_taxonomy()
+    match_fn, user_map_fn = _build_caption_matchers(taxonomy_data, user_mappings=user_mappings)
+    raw_desc = cascade.get("raw_description") or ""
+    source_url = cascade.get("source_url") or extract_url_from_input(url_or_text)
+    extracted = extract_social_caption_candidates(
+        raw_desc,
+        taxonomy_match_fn=match_fn,
+        has_user_mapping_fn=user_map_fn,
+        is_section_header_fn=is_section_header,
+        fallback_title=cascade.get("title"),
+        fallback_author=cascade.get("author"),
+        default_title=default_title,
+    )
+
+    candidate_items = extracted.get("items") or extracted.get("lines") or []
+    ingredients = (
+        process_ingredient_lines(candidate_items, user_mappings=user_mappings)
+        if candidate_items
+        else []
+    )
+
+    if not ingredients:
+        return {
+            "title": extracted.get("title") or default_title,
+            "image": cascade.get("image"),
+            "servings": extracted.get("servings", 4.0),
+            "source": platform,
+            "source_type": platform,
+            "url": source_url,
+            "source_url": source_url,
+            "ingredients": [],
+            "raw_description": raw_desc,
+            "status": "no_ingredients_in_description",
+            "failure_reason": "no_ingredients_in_description",
+        }
+
+    return {
+        "title": extracted.get("title") or default_title,
+        "image": cascade.get("image"),
+        "servings": extracted.get("servings", 4.0),
+        "source": platform,
+        "source_type": platform,
+        "url": source_url,
+        "source_url": source_url,
+        "ingredients": ingredients,
+        "raw_description": raw_desc,
+        "status": "ok",
+        "failure_reason": None,
+    }
+
+
 def parse_tiktok_recipe(
     url_or_text: str,
     user_mappings: Optional[List[Dict[str, Any]]] = None,
@@ -1410,55 +1495,34 @@ def parse_tiktok_recipe(
             url_or_text,
             quick_has_ingredients_fn=_quick_has_ingredients,
         )
-    except TikTokFetchError as exc:
+    except SocialFetchError as exc:
         raise RecipeImportError(exc.code, exc.user_message, exc.status_code) from exc
 
-    raw_desc = cascade.get("raw_description") or ""
-    source_url = cascade.get("source_url") or extract_url_from_input(url_or_text)
-    extracted = extract_social_caption_candidates(
-        raw_desc,
-        taxonomy_match_fn=match_fn,
-        has_user_mapping_fn=user_map_fn,
-        is_section_header_fn=is_section_header,
-        fallback_author=cascade.get("author"),
+    return _build_social_video_recipe_result(
+        platform="tiktok",
         default_title="TikTok-Rezept",
+        url_or_text=url_or_text,
+        cascade=cascade,
+        user_mappings=user_mappings,
     )
 
-    candidate_lines = extracted.get("lines") or []
-    ingredients = (
-        process_ingredient_lines(candidate_lines, user_mappings=user_mappings)
-        if candidate_lines
-        else []
+
+def parse_youtube_recipe(
+    url_or_text: str,
+    user_mappings: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    try:
+        cascade = fetch_youtube_description_cascade(url_or_text)
+    except SocialFetchError as exc:
+        raise RecipeImportError(exc.code, exc.user_message, exc.status_code) from exc
+
+    return _build_social_video_recipe_result(
+        platform="youtube",
+        default_title="YouTube-Rezept",
+        url_or_text=url_or_text,
+        cascade=cascade,
+        user_mappings=user_mappings,
     )
-
-    if not ingredients:
-        return {
-            "title": extracted.get("title") or "TikTok-Rezept",
-            "image": cascade.get("image"),
-            "servings": extracted.get("servings", 4.0),
-            "source": "tiktok",
-            "source_type": "tiktok",
-            "url": source_url,
-            "source_url": source_url,
-            "ingredients": [],
-            "raw_description": raw_desc,
-            "status": "no_ingredients_in_description",
-            "failure_reason": "no_ingredients_in_description",
-        }
-
-    return {
-        "title": extracted.get("title") or "TikTok-Rezept",
-        "image": cascade.get("image"),
-        "servings": extracted.get("servings", 4.0),
-        "source": "tiktok",
-        "source_type": "tiktok",
-        "url": source_url,
-        "source_url": source_url,
-        "ingredients": ingredients,
-        "raw_description": raw_desc,
-        "status": "ok",
-        "failure_reason": None,
-    }
 
 
 def parse_recipe_url(url: str, user_mappings: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
@@ -1466,6 +1530,8 @@ def parse_recipe_url(url: str, user_mappings: Optional[List[Dict[str, Any]]] = N
     extracted_url = extract_url_from_input(raw_input)
     if is_tiktok_url(raw_input) or is_tiktok_url(extracted_url):
         return parse_tiktok_recipe(raw_input, user_mappings=user_mappings)
+    if is_youtube_url(raw_input) or is_youtube_url(extracted_url):
+        return parse_youtube_recipe(raw_input, user_mappings=user_mappings)
 
     url = extracted_url or raw_input
     if not url.startswith("http://") and not url.startswith("https://"):
@@ -1525,10 +1591,10 @@ def parse_recipe_text(text: str, title: Optional[str] = None, user_mappings: Opt
         default_title="Importiertes Rezept",
     )
 
-    candidate_lines = extracted.get("lines") or []
+    candidate_items = extracted.get("items") or extracted.get("lines") or []
     ingredients = (
-        process_ingredient_lines(candidate_lines, user_mappings=user_mappings)
-        if candidate_lines
+        process_ingredient_lines(candidate_items, user_mappings=user_mappings)
+        if candidate_items
         else []
     )
     if not ingredients:

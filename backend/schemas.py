@@ -320,6 +320,7 @@ class RecipeIngredientParsed(BaseModel):
     match_confidence: Optional[float] = 0.0
     is_pantry_staple: Optional[bool] = False
     is_staple: Optional[bool] = False
+    is_alternative: Optional[bool] = False
     selected: bool = True
     original_lines: Optional[List[str]] = None
     was_merged: Optional[bool] = False
