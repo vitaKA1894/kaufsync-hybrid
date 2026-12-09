@@ -4,6 +4,7 @@ import { apiUrl } from '../config/api.js';
 import { fetchWithTimeout } from '../utils/httpClient.js';
 import { normalizeCategory } from '../utils/categories.js';
 import { applyTransferOptimistically, isItemCompleted } from '../utils/itemTransfer.js';
+import { computeListRecencyMeta } from '../utils/listSorting.js';
 
 // Reactive states for UI
 export const isOnline = ref(typeof navigator !== 'undefined' ? navigator.onLine : true);
@@ -115,6 +116,7 @@ export async function saveLocalLists(lists) {
   try {
     await db.transaction('rw', db.lists, db.items, async () => {
       for (const list of lists) {
+        const recency = computeListRecencyMeta(list);
         await db.lists.put({
           id: list.id,
           name: list.name,
@@ -126,7 +128,9 @@ export async function saveLocalLists(lists) {
           readonly_enabled: list.readonly_enabled,
           store_preset: list.store_preset ?? null,
           category_order: Array.isArray(list.category_order) ? list.category_order : null,
-          updated_at: list.created_at,
+          open_item_count: recency.openItemCount,
+          last_item_added_at: recency.lastItemAddedAt,
+          updated_at: list.updated_at || list.created_at,
           members: list.members || [],
           items: list.items || []
         });
@@ -144,6 +148,8 @@ export async function saveLocalLists(lists) {
               status: item.status || 'active',
               tags: item.tags || '',
               scanned_barcode: item.scanned_barcode || null,
+              created_at: item.created_at || null,
+              added_at: item.added_at || item.created_at || null,
               updated_at: item.updated_at || new Date().toISOString(),
               is_deleted: false
             });
@@ -163,6 +169,7 @@ export async function saveLocalLists(lists) {
 export async function upsertLocalList(list) {
   if (!list || !list.id) return;
   try {
+    const recency = computeListRecencyMeta(list);
     await db.lists.put({
       id: list.id,
       name: list.name,
@@ -174,7 +181,9 @@ export async function upsertLocalList(list) {
       readonly_enabled: list.readonly_enabled,
       store_preset: list.store_preset ?? null,
       category_order: Array.isArray(list.category_order) ? list.category_order : null,
-      updated_at: list.created_at,
+      open_item_count: recency.openItemCount,
+      last_item_added_at: recency.lastItemAddedAt,
+      updated_at: list.updated_at || list.created_at,
       members: list.members || [],
       items: list.items || []
     });
@@ -242,16 +251,33 @@ export async function queueMutation({ listId, itemId, action, payload }) {
         status: payload.status || 'active',
         tags: payload.tags || '',
         scanned_barcode: payload.scanned_barcode || null,
+        created_at: payload.created_at || timestamp,
+        added_at: payload.added_at || timestamp,
         updated_at: timestamp,
         is_deleted: false
       });
     } else if (action === 'UPDATE_ITEM') {
       if (itemId) {
-        await db.items.update(itemId, { ...effectivePayload, updated_at: timestamp });
+        const prevItem = await db.items.get(itemId);
+        const patch = { ...effectivePayload, updated_at: timestamp };
+        delete patch.touch_added_at;
+        const wasCompleted = prevItem ? isItemCompleted(prevItem) : false;
+        const willBeOpen = effectivePayload.status ? !isItemCompleted({ status: effectivePayload.status }) : false;
+        if (effectivePayload.touch_added_at === true || (wasCompleted && willBeOpen)) {
+          patch.added_at = effectivePayload.added_at || timestamp;
+        }
+        await db.items.update(itemId, patch);
       }
     } else if (action === 'TOGGLE_STATUS') {
       if (itemId) {
-        await db.items.update(itemId, { status: effectivePayload.status, updated_at: timestamp });
+        const prevItem = await db.items.get(itemId);
+        const wasCompleted = prevItem ? isItemCompleted(prevItem) : false;
+        const willBeOpen = !isItemCompleted({ status: effectivePayload.status });
+        const patch = { status: effectivePayload.status, updated_at: timestamp };
+        if (wasCompleted && willBeOpen) {
+          patch.added_at = effectivePayload.added_at || timestamp;
+        }
+        await db.items.update(itemId, patch);
       }
     } else if (action === 'DELETE_ITEM') {
       if (itemId) {
@@ -262,6 +288,7 @@ export async function queueMutation({ listId, itemId, action, payload }) {
       const ids = completed.map(c => c.id);
       await db.items.bulkDelete(ids);
     }
+    await syncLocalListSummaryAfterItemChange(listId);
   } catch (e) {
     console.warn('Optimistic local update failed:', e);
   }
@@ -399,11 +426,14 @@ export async function processSyncQueue() {
                 status: item.status || 'active',
                 tags: item.tags || '',
                 scanned_barcode: item.scanned_barcode || null,
+                created_at: item.created_at || null,
+                added_at: item.added_at || item.created_at || null,
                 updated_at: item.updated_at || result.server_time,
                 is_deleted: false
               });
             }
           });
+          await syncLocalListSummaryAfterItemChange(listId);
         }
 
         if (result.server_time) {
@@ -495,11 +525,14 @@ async function fetchServerListDelta(listId) {
               status: item.status || 'active',
               tags: item.tags || '',
               scanned_barcode: item.scanned_barcode || null,
+              created_at: item.created_at || null,
+              added_at: item.added_at || item.created_at || null,
               updated_at: item.updated_at || result.server_time,
               is_deleted: false
             });
           }
         });
+        await syncLocalListSummaryAfterItemChange(listId);
       }
       if (result.server_time) {
         localStorage.setItem(`last_synced_${listId}`, result.server_time);
@@ -512,6 +545,15 @@ async function fetchServerListDelta(listId) {
 }
 
 function updateCachedListsItems(listId, nextItems) {
+  const safeItems = Array.isArray(nextItems) ? nextItems : [];
+  const recency = computeListRecencyMeta({ items: safeItems });
+  try {
+    db.lists.update(listId, {
+      items: safeItems,
+      open_item_count: recency.openItemCount,
+      last_item_added_at: recency.lastItemAddedAt
+    }).catch(() => {});
+  } catch {}
   if (typeof localStorage === 'undefined') return;
   try {
     const raw = localStorage.getItem('cachedLists');
@@ -520,10 +562,54 @@ function updateCachedListsItems(listId, nextItems) {
     if (!Array.isArray(lists)) return;
     const idx = lists.findIndex(l => l.id === listId);
     if (idx !== -1) {
-      lists[idx].items = nextItems;
+      lists[idx].items = safeItems;
+      lists[idx].open_item_count = recency.openItemCount;
+      lists[idx].last_item_added_at = recency.lastItemAddedAt;
       localStorage.setItem('cachedLists', JSON.stringify(lists));
     }
   } catch {}
+}
+
+async function syncLocalListSummaryAfterItemChange(listId) {
+  if (!listId) return;
+  try {
+    const all = await db.items.where('list_id').equals(listId).toArray();
+    const activeItems = all.filter(it => it && !it.is_deleted);
+    updateCachedListsItems(listId, activeItems);
+  } catch {}
+}
+
+export async function applyBulkAddedItemsToLocalCache(listId, addedItems = []) {
+  if (!listId || !Array.isArray(addedItems) || addedItems.length === 0) return;
+  const nowIso = new Date().toISOString();
+  try {
+    await db.transaction('rw', db.items, async () => {
+      for (const item of addedItems) {
+        if (!item) continue;
+        const id = item.id || crypto.randomUUID();
+        await db.items.put({
+          id,
+          list_id: listId,
+          name: item.name,
+          category: normalizeCategory(item.category, item.name, item.taxonomy_id || null),
+          quantity: item.quantity || 1,
+          unit: item.unit || 'Stk',
+          note: item.note || '',
+          status: item.status || 'active',
+          tags: item.tags || '',
+          scanned_barcode: item.scanned_barcode || null,
+          created_at: item.created_at || nowIso,
+          added_at: item.added_at || item.created_at || nowIso,
+          updated_at: item.updated_at || nowIso,
+          is_deleted: false
+        });
+      }
+    });
+    await syncLocalListSummaryAfterItemChange(listId);
+    notifyWidgetSyncHooks();
+  } catch (e) {
+    console.warn('Failed updating local cache after bulk add:', e);
+  }
 }
 
 /**
@@ -658,7 +744,8 @@ export async function transferItemsOfflineFirst({
               quantity: merged.quantity,
               tags: merged.tags,
               note: merged.note,
-              status: merged.status
+              status: merged.status,
+              touch_added_at: true
             },
             timestamp: nowIso,
             status: 'pending'

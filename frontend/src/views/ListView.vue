@@ -1154,7 +1154,7 @@ const handleAddItem = async (itemPayload) => {
 
   if (mergeCandidate) {
     const merged = buildMergedItemUpdate(mergeCandidate, itemPayload);
-    await handleUpdateItem(merged);
+    await handleUpdateItem({ ...merged, touch_added_at: true });
     showCompletionPrompt.value = false;
     triggerLightHaptic();
     infoToastMessage.value = merged.toastMessage;

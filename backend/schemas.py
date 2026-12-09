@@ -143,12 +143,15 @@ class ItemUpdate(BaseModel):
     tags: Optional[str] = None
     scanned_barcode: Optional[str] = None
     checked_at: Optional[str] = None
+    touch_added_at: Optional[bool] = None
 
 class ItemResponse(ItemBase):
     id: str
     list_id: str
     status: str
     scanned_barcode: Optional[str] = None
+    created_at: Optional[UtcDatetime] = None
+    added_at: Optional[UtcDatetime] = None
     updated_at: Optional[datetime] = None
     is_deleted: Optional[bool] = False
     
@@ -192,6 +195,8 @@ class ListResponse(ListBase):
     readonly_enabled: Optional[bool] = False
     store_preset: Optional[str] = None
     category_order: Optional[List[str]] = None
+    open_item_count: int = 0
+    last_item_added_at: Optional[UtcDatetime] = None
     active_shoppers: List[dict] = []
     members: List[UserResponse] = []
     creator: Optional[UserResponse] = None

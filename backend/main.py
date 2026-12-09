@@ -69,10 +69,11 @@ def ensure_columns():
                 if col_name not in existing_cols:
                     conn.exec_driver_sql(f"ALTER TABLE users ADD COLUMN {col_name} {col_type}")
             
-            # Item columns for offline sync
+            # Item columns for offline sync & recency sorting
             existing_item_cols = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(items)").fetchall()]
             item_cols_to_add = [
                 ("updated_at", "DATETIME"),
+                ("added_at", "DATETIME"),
                 ("is_deleted", "BOOLEAN DEFAULT 0"),
                 ("scanned_barcode", "VARCHAR"),
             ]
@@ -80,13 +81,14 @@ def ensure_columns():
                 if col_name not in existing_item_cols:
                     conn.exec_driver_sql(f"ALTER TABLE items ADD COLUMN {col_name} {col_type}")
 
-            # List columns for read-only sharing
+            # List columns for read-only sharing & recency sorting
             existing_list_cols = [row[1] for row in conn.exec_driver_sql("PRAGMA table_info(lists)").fetchall()]
             list_cols_to_add = [
                 ("readonly_token", "VARCHAR"),
                 ("readonly_enabled", "BOOLEAN DEFAULT 0"),
                 ("store_preset", "VARCHAR"),
                 ("category_order", "TEXT"),
+                ("last_item_added_at", "DATETIME"),
             ]
             for col_name, col_type in list_cols_to_add:
                 if col_name not in existing_list_cols:
@@ -777,6 +779,76 @@ def get_active_shoppers_for_list(list_id: str) -> List[dict]:
     ]
 
 
+def _to_utc_dt(dt: Optional[datetime]) -> Optional[datetime]:
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def _serialize_utc_iso(dt: Optional[datetime]) -> Optional[str]:
+    utc_dt = _to_utc_dt(dt)
+    if utc_dt is None:
+        return None
+    return utc_dt.isoformat().replace("+00:00", "Z")
+
+
+def _de_sort_key(name: Optional[str]) -> tuple:
+    s = (name or "").strip()
+    folded = (
+        s.casefold()
+        .replace("ä", "a")
+        .replace("ö", "o")
+        .replace("ü", "u")
+        .replace("ß", "ss")
+    )
+    return (folded, s.casefold(), s)
+
+
+def _compute_list_recency(items) -> tuple[int, Optional[datetime]]:
+    open_count = 0
+    latest_added: Optional[datetime] = None
+    for it in (items or []):
+        if getattr(it, "is_deleted", False):
+            continue
+        if _normalize_item_status(getattr(it, "status", "active")) == "completed":
+            continue
+        open_count += 1
+        ts = _to_utc_dt(getattr(it, "added_at", None) or getattr(it, "created_at", None))
+        if ts is not None and (latest_added is None or ts > latest_added):
+            latest_added = ts
+    if open_count == 0:
+        return 0, None
+    return open_count, latest_added
+
+
+def _refresh_list_recency_column(db: Session, db_list: Optional[models.List]) -> tuple[int, Optional[datetime]]:
+    if db_list is None:
+        return 0, None
+    active_items = (
+        db.query(models.Item)
+        .filter(models.Item.list_id == db_list.id, models.Item.is_deleted == False)
+        .all()
+    )
+    open_count, latest_added = _compute_list_recency(active_items)
+    db_list.last_item_added_at = latest_added.replace(tzinfo=None) if latest_added is not None else None
+    return open_count, latest_added
+
+
+def sort_lists_by_recency(lists: List[models.List]) -> List[models.List]:
+    def _key(lst: models.List):
+        open_count = int(getattr(lst, "open_item_count", 0) or 0)
+        if open_count <= 0:
+            return (1, 0, 0.0, _de_sort_key(getattr(lst, "name", "")))
+        ts = _to_utc_dt(getattr(lst, "last_item_added_at", None))
+        has_no_ts = 1 if ts is None else 0
+        neg_epoch = -ts.timestamp() if ts is not None else 0.0
+        return (0, has_no_ts, neg_epoch, _de_sort_key(getattr(lst, "name", "")))
+
+    return sorted(lists, key=_key)
+
+
 def _attach_list_realtime_metadata(db_list: models.List) -> models.List:
     active_items = [it for it in (getattr(db_list, "items", None) or []) if not getattr(it, "is_deleted", False)]
     latest_ts = getattr(db_list, "created_at", None)
@@ -784,6 +856,9 @@ def _attach_list_realtime_metadata(db_list: models.List) -> models.List:
         ts = getattr(it, "updated_at", None) or getattr(it, "created_at", None)
         if ts and (latest_ts is None or ts > latest_ts):
             latest_ts = ts
+    open_count, last_added = _compute_list_recency(active_items)
+    setattr(db_list, "open_item_count", open_count)
+    setattr(db_list, "last_item_added_at", last_added)
     setattr(db_list, "updated_at", latest_ts)
     setattr(db_list, "active_shoppers", get_active_shoppers_for_list(db_list.id))
     return db_list
@@ -814,15 +889,10 @@ def _build_list_summary_payload(
         .filter(models.Item.list_id == db_list.id, models.Item.is_deleted == False)
         .all()
     )
-    open_count = 0
-    checked_count = 0
+    open_count, last_added = _compute_list_recency(active_items)
+    checked_count = len(active_items) - open_count
     latest_ts = getattr(db_list, "created_at", None)
     for it in active_items:
-        norm_status = _normalize_item_status(getattr(it, "status", "active"))
-        if norm_status == "completed":
-            checked_count += 1
-        else:
-            open_count += 1
         ts = getattr(it, "updated_at", None) or getattr(it, "created_at", None)
         if ts and (latest_ts is None or ts > latest_ts):
             latest_ts = ts
@@ -834,9 +904,11 @@ def _build_list_summary_payload(
         "category_order": db_list.category_order,
         "action": action,
         "open_items_count": open_count,
+        "open_item_count": open_count,
         "checked_items_count": checked_count,
         "total_items_count": len(active_items),
-        "updated_at": latest_ts.isoformat() if latest_ts else datetime.now(timezone.utc).isoformat(),
+        "last_item_added_at": _serialize_utc_iso(last_added),
+        "updated_at": _serialize_utc_iso(latest_ts) or _serialize_utc_iso(datetime.now(timezone.utc)),
         "active_shoppers": get_active_shoppers_for_list(db_list.id),
     }
     if extra:
@@ -2155,7 +2227,7 @@ def get_lists(
     ).all()
     for lst in lists:
         _attach_list_realtime_metadata(lst)
-    return lists
+    return sort_lists_by_recency(lists)
 
 @app.get("/api/lists/{list_id}", response_model=schemas.ListResponse)
 def get_single_list(
@@ -3983,6 +4055,7 @@ async def create_item(
     if db_list.created_by != current_user.id and current_user not in db_list.members:
         raise HTTPException(status_code=403, detail="Keine Berechtigung für diese Liste")
         
+    now = datetime.now(timezone.utc)
     item_kwargs = {
         "list_id": list_id,
         "name": item_data.name,
@@ -3993,14 +4066,19 @@ async def create_item(
         "tags": item_data.tags,
         "scanned_barcode": item_data.scanned_barcode,
         "last_modified_by": current_user.id,
-        "updated_at": datetime.now(timezone.utc),
+        "created_at": now,
+        "added_at": now,
+        "updated_at": now,
         "is_deleted": False
     }
     if item_data.id:
         existing = db.query(models.Item).filter(models.Item.id == item_data.id).first()
         if existing:
             for k, v in item_kwargs.items():
+                if k == "created_at" and existing.created_at is not None:
+                    continue
                 setattr(existing, k, v)
+            _refresh_list_recency_column(db, db_list)
             db.commit()
             db.refresh(existing)
             new_item = existing
@@ -4008,11 +4086,13 @@ async def create_item(
             item_kwargs["id"] = item_data.id
             new_item = models.Item(**item_kwargs)
             db.add(new_item)
+            _refresh_list_recency_column(db, db_list)
             db.commit()
             db.refresh(new_item)
     else:
         new_item = models.Item(**item_kwargs)
         db.add(new_item)
+        _refresh_list_recency_column(db, db_list)
         db.commit()
         db.refresh(new_item)
 
@@ -4073,6 +4153,8 @@ async def create_item(
         "unit": new_item.unit,
         "category": new_item.category,
         "tags": new_item.tags,
+        "created_at": _serialize_utc_iso(new_item.created_at),
+        "added_at": _serialize_utc_iso(new_item.added_at or new_item.created_at),
     }
     manager.dispatch(list_id, {
         "event": "ITEM_UPDATED",
@@ -4188,6 +4270,7 @@ def _add_or_merge_target_item(
         if note and not merge_target.note:
             merge_target.note = note
         merge_target.last_modified_by = user_id
+        merge_target.added_at = now
         merge_target.updated_at = now
         return merge_target, True
 
@@ -4201,6 +4284,8 @@ def _add_or_merge_target_item(
         tags=tags,
         status=_normalize_item_status(status),
         last_modified_by=user_id,
+        created_at=now,
+        added_at=now,
         updated_at=now,
         is_deleted=False,
     )
@@ -4249,6 +4334,7 @@ async def create_items_bulk(
         )
         created_items.append(res_item)
 
+    _refresh_list_recency_column(db, db_list)
     db.commit()
     for it in created_items:
         db.refresh(it)
@@ -4319,7 +4405,9 @@ async def create_items_bulk(
                         "quantity": it.quantity,
                         "unit": it.unit,
                         "category": it.category,
-                        "tags": it.tags
+                        "tags": it.tags,
+                        "created_at": _serialize_utc_iso(it.created_at),
+                        "added_at": _serialize_utc_iso(it.added_at or it.created_at),
                     }
                 }
             })
@@ -4618,6 +4706,7 @@ async def update_item(
     if db_item.shopping_list.created_by != current_user.id and current_user not in db_item.shopping_list.members:
         raise HTTPException(status_code=403, detail="Keine Berechtigung für dieses Item")
     
+    now = datetime.now(timezone.utc)
     if item_data.name is not None: db_item.name = item_data.name
     if item_data.unit is not None: db_item.unit = item_data.unit
     old_status = _normalize_item_status(db_item.status)
@@ -4630,8 +4719,11 @@ async def update_item(
     if item_data.tags is not None: db_item.tags = item_data.tags
     if hasattr(item_data, 'scanned_barcode') and item_data.scanned_barcode is not None:
         db_item.scanned_barcode = item_data.scanned_barcode
-    
+    if (old_status == "completed" and new_status_norm != "completed") or bool(getattr(item_data, "touch_added_at", False)):
+        db_item.added_at = now
+
     db_item.last_modified_by = current_user.id # Letzte Änderung an User binden
+    _refresh_list_recency_column(db, db_item.shopping_list)
         
     db.commit()
     db.refresh(db_item)
@@ -4730,6 +4822,7 @@ async def update_item(
 
     # WEBSOCKET BROADCAST - Jetzt inklusive Kategorie
     db_item.updated_at = datetime.now(timezone.utc)
+    _refresh_list_recency_column(db, db_item.shopping_list)
     db.commit()
     db.refresh(db_item)
 
@@ -4741,6 +4834,8 @@ async def update_item(
         "unit": db_item.unit,
         "category": db_item.category,
         "tags": db_item.tags,
+        "created_at": _serialize_utc_iso(db_item.created_at),
+        "added_at": _serialize_utc_iso(db_item.added_at or db_item.created_at),
     }
     manager.dispatch(db_item.list_id, {
         "event": "ITEM_UPDATED",
@@ -4777,6 +4872,7 @@ async def delete_item(
     item_name = db_item.name
     db_item.is_deleted = True
     db_item.updated_at = datetime.now(timezone.utc)
+    _refresh_list_recency_column(db, db_item.shopping_list)
     db.commit()
 
     # LOG ACTIVITY
@@ -4837,6 +4933,7 @@ async def sync_list(
         action = mut.action
         item_id = mut.item_id
         payload = mut.payload or {}
+        mut_ts = now + timedelta(microseconds=mut_idx)
 
         if action == "ADD_ITEM":
             name = payload.get("name")
@@ -4851,8 +4948,12 @@ async def sync_list(
                     existing.quantity = payload.get("quantity", existing.quantity or 1)
                     existing.unit = payload.get("unit", existing.unit or "Stk")
                     existing.note = payload.get("note", existing.note)
-                    existing.status = payload.get("status", "active")
-                    existing.updated_at = now
+                    existing.status = _normalize_item_status(payload.get("status", "active"))
+                    if existing.created_at is None:
+                        existing.created_at = mut_ts
+                    if existing.status != "completed":
+                        existing.added_at = mut_ts
+                    existing.updated_at = mut_ts
                     existing.last_modified_by = current_user.id
                     log_action = "reactivated" if was_deleted else "added"
                     activity_logs_to_add.append(models.ActivityLog(
@@ -4864,6 +4965,7 @@ async def sync_list(
                     if log_action == "added":
                         new_item_names.append(name)
                 else:
+                    norm_add_status = _normalize_item_status(payload.get("status", "active"))
                     new_item = models.Item(
                         id=target_id or models.generate_uuid(),
                         list_id=list_id,
@@ -4874,9 +4976,11 @@ async def sync_list(
                         note=payload.get("note"),
                         tags=payload.get("tags"),
                         scanned_barcode=payload.get("scanned_barcode"),
-                        status=payload.get("status", "active"),
+                        status=norm_add_status,
                         last_modified_by=current_user.id,
-                        updated_at=now,
+                        created_at=mut_ts,
+                        added_at=mut_ts,
+                        updated_at=mut_ts,
                         is_deleted=False
                     )
                     db.add(new_item)
@@ -4902,8 +5006,10 @@ async def sync_list(
                             setattr(item, field, val)
                     if "status" in payload and payload["status"] is not None:
                         item.status = _normalize_item_status(payload["status"])
-                    item.updated_at = now
+                    item.updated_at = mut_ts
                     item.last_modified_by = current_user.id
+                    if (old_status == "completed" and _normalize_item_status(item.status) != "completed") or bool(payload.get("touch_added_at")):
+                        item.added_at = mut_ts
                     if "status" in payload and item.status != old_status:
                         client_checked_ts = route_learning.parse_client_timestamp(
                             payload.get("checked_at") or mut.client_timestamp,
@@ -4940,8 +5046,10 @@ async def sync_list(
                     default_next = "completed" if old_status in ("active", "unavailable") else "active"
                     new_status = _normalize_item_status(payload.get("status", default_next))
                     item.status = new_status
-                    item.updated_at = now
+                    item.updated_at = mut_ts
                     item.last_modified_by = current_user.id
+                    if old_status == "completed" and new_status != "completed":
+                        item.added_at = mut_ts
                     if new_status != old_status:
                         client_checked_ts = route_learning.parse_client_timestamp(
                             payload.get("checked_at") or mut.client_timestamp,
@@ -5029,6 +5137,7 @@ async def sync_list(
             route_learning.evaluate_route_learning_for_list(db, db_list)
         )
 
+    _refresh_list_recency_column(db, db_list)
     db.commit()
 
     if route_events_batch:
@@ -5234,6 +5343,9 @@ async def transfer_items(
         moved_ids.append(item_id)
         resulting_target_items.append(tgt_item)
 
+    if moved_ids:
+        _refresh_list_recency_column(db, src_list)
+        _refresh_list_recency_column(db, tgt_list)
     db.commit()
     for it in resulting_target_items:
         db.refresh(it)

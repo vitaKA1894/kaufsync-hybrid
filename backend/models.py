@@ -107,6 +107,7 @@ class List(Base):
     readonly_enabled = Column(Boolean, default=False)
     store_preset = Column(String, nullable=True)
     category_order_json = Column("category_order", Text, nullable=True)
+    last_item_added_at = Column(DateTime, nullable=True)
     
     # Beziehungen
     items = relationship("Item", back_populates="shopping_list", primaryjoin="and_(List.id==Item.list_id, Item.is_deleted==False)", cascade="all, delete-orphan")
@@ -170,6 +171,7 @@ class Item(Base):
     tags = Column(String, nullable=True)
     scanned_barcode = Column(String, nullable=True)
     created_at = Column(DateTime, default=utc_now)
+    added_at = Column(DateTime, nullable=True, default=utc_now)
     updated_at = Column(DateTime, default=utc_now, onupdate=utc_now)
     is_deleted = Column(Boolean, default=False)
     last_modified_by = Column(String, ForeignKey("users.id"), nullable=True)

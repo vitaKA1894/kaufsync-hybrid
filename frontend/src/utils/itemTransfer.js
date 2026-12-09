@@ -113,6 +113,7 @@ export function applyTransferOptimistically({
           ...nextTarget[idx],
           ...mergedPatch,
           status: normalizedTargetStatus === 'unavailable' ? 'unavailable' : nextTarget[idx].status,
+          added_at: nowIso,
           updated_at: nowIso
         };
       }
@@ -134,6 +135,7 @@ export function applyTransferOptimistically({
         list_id: targetListId,
         status: normalizedTargetStatus,
         created_at: nowIso,
+        added_at: nowIso,
         updated_at: nowIso,
         is_deleted: false
       };

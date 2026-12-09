@@ -1,5 +1,6 @@
 import { isItemVisibleActive, toWidgetStatus } from './itemTransfer.js';
 import { findTaxonomyItem } from './search.js';
+import { sortShoppingListsByRecency } from './listSorting.js';
 import {
   CATEGORY_COLORS,
   DEFAULT_CATEGORY_ORDER,
@@ -101,8 +102,9 @@ export function buildWidgetSnapshot({
 
   const listsSummary = [];
   const serializedItemsByList = {};
+  const orderedLists = sortShoppingListsByRecency(lists || []);
 
-  for (const list of (lists || [])) {
+  for (const list of orderedLists) {
     if (!list || !list.id) continue;
     const rawItems = itemsByListId[list.id] || list.items || [];
     const order = getDefaultCategoryOrderForList(

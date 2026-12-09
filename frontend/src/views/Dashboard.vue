@@ -53,6 +53,7 @@ import {
   computeFittingPreviewItems,
   syncListCategoryOrderCache
 } from '../utils/marketPassHelpers';
+import { sortShoppingListsByRecency } from '../utils/listSorting';
 import { getAllCards, syncPaybackState } from '../services/loyaltyCardService';
 import {
   DEFAULT_STORE_PRESETS,
@@ -1031,9 +1032,7 @@ const deleteList = async () => {
 };
 
 const sortedShoppingLists = computed(() => {
-  return [...shoppingLists.value].sort((a, b) => {
-    return (a.name || '').localeCompare(b.name || '');
-  });
+  return sortShoppingListsByRecency(shoppingLists.value);
 });
 
 const getActiveCount = (list) => {

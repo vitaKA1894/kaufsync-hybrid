@@ -1,5 +1,6 @@
-import { countActiveItems } from './itemTransfer.js';
+import { countActiveItems, isItemCompleted } from './itemTransfer.js';
 import { syncListCategoryOrderCache } from './marketPassHelpers.js';
+import { computeListRecencyMeta } from './listSorting.js';
 
 export function getListDisplayActiveCount(list) {
   if (list && typeof list._realtime_open_count === 'number') {
@@ -146,9 +147,21 @@ export function applyDashboardRealtimeEvent(lists, msg) {
       const incoming = { ...payload.item, is_deleted: false };
       const existingIdx = updatedItems.findIndex((i) => i && i.id === incoming.id);
       if (existingIdx !== -1) {
-        updatedItems[existingIdx] = { ...updatedItems[existingIdx], ...incoming };
+        const prevItem = updatedItems[existingIdx];
+        const reactivated = isItemCompleted(prevItem) && !isItemCompleted(incoming);
+        updatedItems[existingIdx] = {
+          ...prevItem,
+          ...incoming,
+          added_at:
+            incoming.added_at
+            || incoming.addedAt
+            || (reactivated ? (payload.updated_at || new Date().toISOString()) : (prevItem.added_at || prevItem.created_at || incoming.created_at || null))
+        };
       } else {
-        updatedItems.push(incoming);
+        updatedItems.push({
+          ...incoming,
+          added_at: incoming.added_at || incoming.addedAt || incoming.created_at || payload.updated_at || new Date().toISOString()
+        });
       }
       appliedItemDelta = true;
     } else if (payload.item_id) {
@@ -156,29 +169,42 @@ export function applyDashboardRealtimeEvent(lists, msg) {
       appliedItemDelta = true;
     }
 
-    const expectedOpen = typeof payload.open_items_count === 'number' ? payload.open_items_count : null;
+    const payloadOpenCount =
+      typeof payload.open_item_count === 'number'
+        ? payload.open_item_count
+        : (typeof payload.open_items_count === 'number' ? payload.open_items_count : null);
+
     if (appliedItemDelta) {
       const localCount = countActiveItems({ items: updatedItems });
-      if (expectedOpen !== null && localCount !== expectedOpen) {
+      if (payloadOpenCount !== null && localCount !== payloadOpenCount) {
         needsFetch = true;
       }
     } else if (['items_synced', 'items_transferred', 'item_created', 'member_joined', 'member_granted', 'member_left'].includes(payload.action)) {
       needsFetch = true;
     }
 
+    const derivedMeta = computeListRecencyMeta({ items: updatedItems });
+    const hasExplicitRecency = Object.prototype.hasOwnProperty.call(payload, 'last_item_added_at');
+    const resolvedOpenCount = payloadOpenCount !== null ? payloadOpenCount : derivedMeta.openItemCount;
+    const resolvedLastAdded = resolvedOpenCount === 0
+      ? null
+      : (hasExplicitRecency ? payload.last_item_added_at : derivedMeta.lastItemAddedAt);
+
     const nextList = {
       ...target,
       items: updatedItems,
       store_preset: payload.store_preset !== undefined ? payload.store_preset : target.store_preset,
       category_order: Array.isArray(payload.category_order) ? payload.category_order : target.category_order,
+      open_item_count: resolvedOpenCount,
+      last_item_added_at: resolvedLastAdded,
       updated_at: payload.updated_at || target.updated_at,
       active_shoppers: Array.isArray(payload.active_shoppers) ? payload.active_shoppers : target.active_shoppers
     };
     if (Array.isArray(payload.category_order)) {
       syncListCategoryOrderCache(nextList);
     }
-    if (needsFetch && expectedOpen !== null) {
-      nextList._realtime_open_count = expectedOpen;
+    if (needsFetch && payloadOpenCount !== null) {
+      nextList._realtime_open_count = payloadOpenCount;
     } else if (!needsFetch) {
       delete nextList._realtime_open_count;
     }

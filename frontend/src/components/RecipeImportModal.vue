@@ -2,7 +2,7 @@
 import { ref, computed, watch, nextTick } from 'vue';
 import { apiUrl } from '../config/api';
 import { fetchWithTimeout, RECIPE_PARSE_TIMEOUT_MS } from '../utils/httpClient';
-import { isOnline } from '../services/syncService';
+import { isOnline, applyBulkAddedItemsToLocalCache } from '../services/syncService';
 import CategoryIcon from './CategoryIcon.vue';
 import StoreLogo from './StoreLogo.vue';
 import {
@@ -746,6 +746,8 @@ const importSelectedItems = async () => {
       if (response.ok) {
         bulkSuccess = true;
         successCount = itemsToCreate.length;
+        const createdPayload = await response.json().catch(() => null);
+        await applyBulkAddedItemsToLocalCache(targetId, Array.isArray(createdPayload) ? createdPayload : itemsToCreate);
       }
     } catch (e) {
       bulkSuccess = false;
@@ -761,13 +763,17 @@ const importSelectedItems = async () => {
               'Authorization': `Bearer ${token}`
             },
             body: JSON.stringify(item)
-          }).then(res => {
+          }).then(async res => {
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            return res;
+            return await res.json().catch(() => item);
           })
         )
       );
-      successCount = results.filter(r => r.status === 'fulfilled').length;
+      const fulfilledItems = results.filter(r => r.status === 'fulfilled').map(r => r.value);
+      successCount = fulfilledItems.length;
+      if (fulfilledItems.length > 0) {
+        await applyBulkAddedItemsToLocalCache(targetId, fulfilledItems);
+      }
     }
 
     if (successCount > 0) {
