@@ -110,11 +110,11 @@ export function syncListCategoryOrderCache(list, storage = globalThis.localStora
 }
 
 /**
- * Extracts up to `maxItems` open items for a market card's live preview strip,
+ * Extracts up to `maxItems` (hard cap 6) open items for a market card's live preview strip,
  * ordered by the list's category aisle order with unavailable items trailing open ones
  * inside the same category.
  */
-export function getCardOpenPreviewItems(list, categoryOrder = DEFAULT_CATEGORY_ORDER, maxItems = 3) {
+export function getCardOpenPreviewItems(list, categoryOrder = DEFAULT_CATEGORY_ORDER, maxItems = 6) {
   const rawItems = Array.isArray(list?.items) ? list.items : [];
   const active = [];
   for (let i = 0; i < rawItems.length; i++) {
@@ -149,7 +149,7 @@ export function getCardOpenPreviewItems(list, categoryOrder = DEFAULT_CATEGORY_O
     return a.index - b.index;
   });
 
-  const limit = Math.max(1, Number(maxItems) || 3);
+  const limit = Math.min(6, Math.max(1, Number(maxItems) || 6));
   const preview = active.slice(0, limit).map(({ item, category, isUnavailable }) => ({
     id: item.id,
     name: String(item.name || '').trim() || 'Artikel',
@@ -161,5 +161,108 @@ export function getCardOpenPreviewItems(list, categoryOrder = DEFAULT_CATEGORY_O
     items: preview,
     totalOpen: active.length,
     overflowCount: Math.max(0, active.length - preview.length)
+  };
+}
+
+function estimateFallbackTextWidth(text) {
+  let width = 0;
+  for (const ch of String(text || '')) {
+    if ('ilIjtf1.,!|:; '.includes(ch)) width += 3.8;
+    else if ('mwMW@%&ÄÖÜ'.includes(ch)) width += 9.2;
+    else if (/[A-Z]/.test(ch)) width += 7.8;
+    else width += 6.6;
+  }
+  return Math.ceil(width);
+}
+
+/**
+ * Estimates rendered pixel width of a single article preview pill.
+ */
+export function estimatePreviewChipWidth(name, maxChipWidth = 148, measureTextWidthFn = null) {
+  const cleanName = String(name || '').trim() || 'Artikel';
+  const rawTextWidth = typeof measureTextWidthFn === 'function'
+    ? Number(measureTextWidthFn(cleanName)) || estimateFallbackTextWidth(cleanName)
+    : estimateFallbackTextWidth(cleanName);
+  // 15px icon + 5px gap + 15px horizontal padding + 2px border + 2px safety cushion
+  const totalWidth = 39 + rawTextWidth;
+  return Math.min(maxChipWidth, Math.max(54, Math.ceil(totalWidth)));
+}
+
+/**
+ * Selects up to `maxItems` (max 6) open preview items that fit cleanly inside `containerWidthPx`
+ * across `maxRows` rows without overflowing or clipping mid-pill, accurately computing `+N`.
+ */
+export function computeFittingPreviewItems(
+  candidates = [],
+  totalOpen = 0,
+  containerWidthPx = 320,
+  {
+    maxItems = 6,
+    maxRows = 2,
+    gapPx = 6,
+    maxChipWidth = 148,
+    measureTextWidthFn = null
+  } = {}
+) {
+  const openTotal = Math.max(0, Number(totalOpen) || 0);
+  if (!Array.isArray(candidates) || candidates.length === 0 || openTotal === 0) {
+    return {
+      items: [],
+      totalOpen: openTotal,
+      overflowCount: openTotal
+    };
+  }
+
+  const cap = Math.min(6, Math.max(1, Number(maxItems) || 6), candidates.length);
+  const availWidth = Math.max(180, Number(containerWidthPx) || 320);
+  const rowsLimit = Math.max(1, Number(maxRows) || 2);
+  const effectiveMaxChip = Math.min(maxChipWidth, Math.max(108, Math.floor(availWidth * 0.46)));
+
+  const chipWidths = candidates
+    .slice(0, cap)
+    .map((item) => estimatePreviewChipWidth(item?.name, effectiveMaxChip, measureTextWidthFn));
+
+  const fitsCount = (k) => {
+    let row = 1;
+    let rowWidth = 0;
+
+    for (let i = 0; i < k; i++) {
+      const w = chipWidths[i];
+      const nextWidth = rowWidth === 0 ? w : rowWidth + gapPx + w;
+      if (nextWidth <= availWidth) {
+        rowWidth = nextWidth;
+      } else {
+        row += 1;
+        if (row > rowsLimit) return false;
+        rowWidth = w;
+      }
+    }
+
+    const overflow = Math.max(0, openTotal - k);
+    if (overflow > 0) {
+      const overflowText = `+${overflow}`;
+      const overflowWidth = 22 + overflowText.length * 7;
+      const nextWidth = rowWidth === 0 ? overflowWidth : rowWidth + gapPx + overflowWidth;
+      if (nextWidth > availWidth) {
+        row += 1;
+        if (row > rowsLimit) return false;
+      }
+    }
+    return true;
+  };
+
+  let bestK = 1;
+  for (let k = cap; k >= 1; k--) {
+    if (fitsCount(k)) {
+      bestK = k;
+      break;
+    }
+  }
+
+  const chosen = candidates.slice(0, bestK);
+  return {
+    items: chosen,
+    totalOpen: openTotal,
+    overflowCount: Math.max(0, openTotal - chosen.length)
   };
 }

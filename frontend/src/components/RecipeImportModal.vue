@@ -1151,7 +1151,7 @@ const getHostname = (link) => {
                 :class="{ 'is-selected': selectedListId === l.id }"
                 @click="selectedListId = l.id"
               >
-                <StoreLogo :name="l.name" :size="20" />
+                <StoreLogo :name="l.name" :store-key="l.store_preset || ''" :size="22" />
                 <span class="store-pill-name">{{ l.name }}</span>
                 <span class="store-pill-count">{{ countActiveItems(l) }} Artikel</span>
               </button>

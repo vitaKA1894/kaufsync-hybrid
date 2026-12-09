@@ -3300,7 +3300,7 @@ onUnmounted(() => {
             @click="executeQuickTransfer(tList)"
           >
             <div class="transfer-target-left">
-              <StoreLogo :name="tList.name" :size="28" />
+              <StoreLogo :name="tList.name" :store-key="tList.store_preset || ''" :size="28" />
               <span class="transfer-target-name">{{ tList.name }}</span>
             </div>
             <span class="transfer-target-count">{{ getListOpenCountForPicker(tList) }} offen ›</span>
@@ -3389,7 +3389,7 @@ onUnmounted(() => {
                 @click="moveItemFromContextMenu(tList)"
               >
                 <span class="floating-market-logo-wrap">
-                  <StoreLogo :name="tList.name" :size="24" />
+                  <StoreLogo :name="tList.name" :store-key="tList.store_preset || ''" :size="24" />
                 </span>
                 <span class="floating-menu-label">{{ tList.name }}</span>
                 <span class="floating-menu-count">{{ getListOpenCountForPicker(tList) }}</span>

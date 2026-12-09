@@ -28,6 +28,7 @@ const getShareBaseUrl = () => (
 import RecipeImportModal from '../components/RecipeImportModal.vue';
 import SyncStatusBadge from '../components/SyncStatusBadge.vue';
 import StoreLogo from '../components/StoreLogo.vue';
+import MarketCardMotifs from '../components/MarketCardMotifs.vue';
 import CategoryIcon from '../components/CategoryIcon.vue';
 import CulinaryBackdrop from '../components/CulinaryBackdrop.vue';
 import UiIcon from '../components/UiIcon.vue';
@@ -49,10 +50,16 @@ import {
   getCardParticipants,
   getCategoryOrderForList,
   getCardOpenPreviewItems,
+  computeFittingPreviewItems,
   syncListCategoryOrderCache
 } from '../utils/marketPassHelpers';
 import { getAllCards, syncPaybackState } from '../services/loyaltyCardService';
-import { getStoreMonogramMeta } from '../utils/storeMonogram';
+import {
+  DEFAULT_STORE_PRESETS,
+  getStoreMonogramMeta,
+  getStoreTheme,
+  resolveStoreThemeKey
+} from '../utils/storeMonogram';
 import { isSharedList } from '../utils/listSharing';
 import {
   CATEGORIES,
@@ -167,26 +174,18 @@ const handleScanCode = (scannedValue) => {
   if (code) handlePendingJoinCode(code);
 };
 
-// --- SUPERMARKT PRESETS (Lokale Vektor-SVGs) ---
-const predefinedStores = [
-  { name: 'Aldi' },
-  { name: 'dm' },
-  { name: 'Edeka' },
-  { name: 'Kaufland' },
-  { name: 'Lidl' },
-  { name: 'Metro' },
-  { name: 'Müller' },
-  { name: 'Netto' },
-  { name: 'Penny' },
-  { name: 'REWE' },
-  { name: 'Rossmann' },
-  { name: 'Selgros' }
-];
+// --- SUPERMARKT PRESETS (Single Source of Truth: 12 Einheitliche Embleme) ---
+const predefinedStores = DEFAULT_STORE_PRESETS.map((theme) => ({
+  name: theme.displayName,
+  storeKey: theme.storeKey,
+  accentColor: theme.accentColor
+}));
 
 const fallbackCartIcon = 'mdi-cart';
 
 watch(newListName, (newVal) => {
-  const matchedStore = predefinedStores.find(s => s.name.toLowerCase() === newVal.trim().toLowerCase());
+  const resolvedKey = resolveStoreThemeKey(newVal);
+  const matchedStore = predefinedStores.find((s) => s.storeKey === resolvedKey);
   if (matchedStore) selectedIcon.value = matchedStore.name;
   else selectedIcon.value = fallbackCartIcon;
 });
@@ -1041,17 +1040,69 @@ const getActiveCount = (list) => {
   return getListDisplayActiveCount(list);
 };
 
+const listStackRef = ref(null);
+const getInitialPreviewWidth = () => {
+  if (typeof window === 'undefined') return 330;
+  const vw = window.innerWidth || 390;
+  const outerPad = vw <= 640 ? 12 : 28;
+  const shellWidth = Math.min(1320, vw) - outerPad;
+  return Math.max(220, shellWidth - 28);
+};
+const previewContainerWidth = ref(getInitialPreviewWidth());
+
+let previewMeasureCtx = null;
+const measurePreviewLabelWidth = (text) => {
+  if (typeof document === 'undefined') return 0;
+  if (!previewMeasureCtx) {
+    try {
+      const canvas = document.createElement('canvas');
+      previewMeasureCtx = canvas.getContext('2d');
+      if (previewMeasureCtx) {
+        previewMeasureCtx.font = '600 11.5px Inter, Roboto, "Segoe UI", system-ui, sans-serif';
+      }
+    } catch {
+      return 0;
+    }
+  }
+  return previewMeasureCtx ? previewMeasureCtx.measureText(String(text || '')).width : 0;
+};
+
+let listStackResizeObserver = null;
+const updatePreviewContainerWidth = () => {
+  const el = listStackRef.value;
+  if (el && typeof el.getBoundingClientRect === 'function') {
+    const w = el.getBoundingClientRect().width;
+    if (w > 120) {
+      previewContainerWidth.value = Math.max(200, Math.round(w - 30));
+      return;
+    }
+  }
+  previewContainerWidth.value = getInitialPreviewWidth();
+};
+
 const cardMetaByListId = computed(() => {
   void sortRevision.value;
   const user = currentUser.value;
+  const availWidth = previewContainerWidth.value;
+  const maxChipW = availWidth >= 600 ? 184 : 146;
   const map = Object.create(null);
   for (const list of shoppingLists.value) {
     if (!list) continue;
     const categoryOrder = getCategoryOrderForList(list.id, localStorage, list);
+    const theme = getStoreTheme(list.name, list.store_preset);
+    const rawPreview = getCardOpenPreviewItems(list, categoryOrder, 6);
+    const fittedPreview = computeFittingPreviewItems(rawPreview.items, rawPreview.totalOpen, availWidth, {
+      maxItems: 6,
+      maxRows: 2,
+      gapPx: 6,
+      maxChipWidth: maxChipW,
+      measureTextWidthFn: measurePreviewLabelWidth
+    });
     map[list.id] = {
-      monogram: getStoreMonogramMeta(list.name),
+      theme,
+      monogram: getStoreMonogramMeta(list.name, list.store_preset),
       participants: getCardParticipants(list, user, 3),
-      preview: getCardOpenPreviewItems(list, categoryOrder, 3)
+      preview: fittedPreview
     };
   }
   return map;
@@ -1111,7 +1162,15 @@ onMounted(() => {
   window.addEventListener('ks-realtime-reconnected', scheduleFullReconcile);
   window.addEventListener('online', updateOnlineStatus);
   window.addEventListener('offline', updateOnlineStatus);
+  window.addEventListener('resize', updatePreviewContainerWidth);
   document.addEventListener('visibilitychange', handleVisibilityRestore);
+  nextTick(() => {
+    updatePreviewContainerWidth();
+    if (typeof ResizeObserver !== 'undefined' && listStackRef.value) {
+      listStackResizeObserver = new ResizeObserver(() => updatePreviewContainerWidth());
+      listStackResizeObserver.observe(listStackRef.value);
+    }
+  });
   try {
     appStateListenerHandle = CapApp.addListener('appStateChange', ({ isActive }) => {
       if (isActive) {
@@ -1129,7 +1188,12 @@ onUnmounted(() => {
   window.removeEventListener('ks-realtime-reconnected', scheduleFullReconcile);
   window.removeEventListener('online', updateOnlineStatus);
   window.removeEventListener('offline', updateOnlineStatus);
+  window.removeEventListener('resize', updatePreviewContainerWidth);
   document.removeEventListener('visibilitychange', handleVisibilityRestore);
+  if (listStackResizeObserver) {
+    listStackResizeObserver.disconnect();
+    listStackResizeObserver = null;
+  }
 });
 </script>
 
@@ -1184,13 +1248,17 @@ onUnmounted(() => {
 
     <h3 v-if="invitations.length > 0 && shoppingLists.length > 0" class="section-title mt-4">Meine Listen</h3>
 
-    <div class="list-stack">
+    <div ref="listStackRef" class="list-stack">
       <button
         type="button"
         v-for="list in sortedShoppingLists" :key="list.id"
         class="market-card-m market-pass-card"
         :class="{ 'is-context-elevated': marketContextMenu.open && marketContextMenu.list?.id === list.id }"
-        :style="{ '--card-accent': (cardMetaByListId[list.id]?.monogram || getStoreMonogramMeta(list.name)).accent }"
+        :style="{
+          '--card-accent': (cardMetaByListId[list.id]?.theme || getStoreTheme(list.name, list.store_preset)).accentColor,
+          '--card-secondary': (cardMetaByListId[list.id]?.theme || getStoreTheme(list.name, list.store_preset)).secondaryAccentColor,
+          '--card-tint': (cardMetaByListId[list.id]?.theme || getStoreTheme(list.name, list.store_preset)).surfaceTint
+        }"
         @click="handleMarketCardClick(list)"
         @mousedown="startMarketPress(list, $event)"
         @touchstart="startMarketPress(list, $event)"
@@ -1200,17 +1268,10 @@ onUnmounted(() => {
         @touchmove="handleMarketPressMove($event)"
         @contextmenu.prevent="openOptions(list, $event)"
       >
-        <span
-          class="market-glow-bar"
-          :style="{
-            backgroundColor: (cardMetaByListId[list.id]?.monogram || getStoreMonogramMeta(list.name)).accent,
-            boxShadow: `0 0 12px ${(cardMetaByListId[list.id]?.monogram || getStoreMonogramMeta(list.name)).accent}99`
-          }"
-          aria-hidden="true"
-        ></span>
+        <MarketCardMotifs :name="list.name" :store-key="list.store_preset || ''" />
 
         <div class="market-pass-top">
-          <StoreLogo :name="list.name" :size="44" />
+          <StoreLogo :name="list.name" :store-key="list.store_preset || ''" :size="46" />
 
           <div class="market-card-main">
             <div class="market-card-title-row">
@@ -1260,8 +1321,14 @@ onUnmounted(() => {
               </span>
             </div>
 
-            <div class="options-trigger market-options-btn" @click.stop="openOptions(list, $event)">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="#94a3b8"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+            <div
+              class="options-trigger market-options-btn"
+              role="button"
+              tabindex="0"
+              aria-label="Listenoptionen öffnen"
+              @click.stop="openOptions(list, $event)"
+            >
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="#cbd5e1"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
             </div>
           </div>
         </div>
@@ -1286,7 +1353,7 @@ onUnmounted(() => {
             </span>
           </template>
           <span v-else class="pass-preview-empty">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
               <path d="M9.55 17.3 4.8 12.55l1.4-1.4 3.35 3.35 7.25-7.25 1.4 1.4-8.65 8.65Z"/>
             </svg>
             <span>Alles erledigt</span>
@@ -1378,16 +1445,17 @@ onUnmounted(() => {
         </div>
         
         <div class="preset-grid" style="margin-bottom: 20px;">
-          <button 
-            v-for="store in predefinedStores" 
-            :key="store.name"
+          <button
+            v-for="store in predefinedStores"
+            :key="store.storeKey"
             class="preset-btn"
-            :class="{ 'active': newListName.toLowerCase() === store.name.toLowerCase() }"
+            :class="{ 'active': resolveStoreThemeKey(newListName) === store.storeKey }"
+            :style="{ '--preset-accent': store.accentColor }"
             :disabled="!isOnline || isCreatingList"
             @click="selectPreset(store)"
           >
             <div class="store-svg-container">
-              <StoreLogo :name="store.name" :size="36" />
+              <StoreLogo :name="store.name" :store-key="store.storeKey" :size="40" />
             </div>
             <span>{{ store.name }}</span>
           </button>
@@ -1431,7 +1499,7 @@ onUnmounted(() => {
         @click.stop
       >
         <div class="market-menu-header">
-          <StoreLogo :name="marketContextMenu.list.name" :size="22" />
+          <StoreLogo :name="marketContextMenu.list.name" :store-key="marketContextMenu.list.store_preset || ''" :size="24" />
           <span class="market-menu-title">{{ marketContextMenu.list.name }}</span>
         </div>
 
@@ -1684,7 +1752,32 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.list-stack { display: flex; flex-direction: column; gap: 12px; }
+.dashboard-pass-page {
+  --ks-page-width: 1320px;
+  padding-inline: 14px;
+}
+
+@media (max-width: 640px) {
+  .dashboard-pass-page {
+    padding-inline: 6px;
+  }
+
+  .dashboard-pass-page .page-topbar {
+    padding-inline: 10px;
+  }
+
+  .dashboard-pass-page .ks-fab-bar {
+    left: 6px;
+    right: 6px;
+  }
+}
+
+.list-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  width: 100%;
+}
 
 .list-card {
   padding: 16px; display: flex; align-items: center; justify-content: space-between;
@@ -1692,25 +1785,32 @@ onUnmounted(() => {
 }
 .list-card:hover { filter: brightness(1.1); }
 
-/* Einkaufspass Market Cards (Warm Midnight-Slate + Glow Bar + Monogram) */
+/* Variant 6 Opaque Store-Themed Market Overview Cards */
 .market-card-m {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 10px;
-  min-height: 102px;
+  gap: 11px;
+  min-height: 112px;
   width: 100%;
-  padding: 13px 12px 12px 17px;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: 14px 14px 13px 15px;
   border-radius: 20px;
   background:
     linear-gradient(
       135deg,
-      color-mix(in srgb, var(--card-accent, #38bdf8) 9%, rgba(20, 27, 41, 0.96)) 0%,
-      rgba(15, 23, 42, 0.95) 55%
+      color-mix(in srgb, var(--card-accent, #38bdf8) 12%, #111a2c) 0%,
+      #0f172a 54%,
+      color-mix(in srgb, var(--card-secondary, #f59e0b) 7%, #101829) 100%
     );
-  border: 1px solid color-mix(in srgb, var(--card-accent, #38bdf8) 18%, rgba(148, 163, 184, 0.16));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 22px rgba(2, 6, 23, 0.34);
+  border: 1.5px solid color-mix(in srgb, var(--card-accent, #38bdf8) 68%, #334155);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 0 0 1px color-mix(in srgb, var(--card-accent, #38bdf8) 14%, transparent),
+    0 10px 26px rgba(2, 6, 23, 0.54);
   color: #f8fafc;
   text-align: left;
   cursor: pointer;
@@ -1720,27 +1820,28 @@ onUnmounted(() => {
   transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
+.market-card-m:hover {
+  border-color: var(--card-accent, #38bdf8);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 0 0 1px color-mix(in srgb, var(--card-accent, #38bdf8) 26%, transparent),
+    0 12px 30px rgba(2, 6, 23, 0.62);
+}
+
 .market-card-m:active {
-  transform: scale(0.99);
+  transform: scale(0.992);
 }
 
 .market-card-m.is-context-elevated {
   position: relative;
   z-index: 65;
-  transform: scale(1.015);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
-}
-
-.market-glow-bar {
-  position: absolute;
-  left: 0;
-  top: 14px;
-  bottom: 14px;
-  width: 4px;
-  border-radius: 0 4px 4px 0;
+  transform: scale(1.012);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.7);
 }
 
 .market-pass-top {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: flex-start;
   gap: 12px;
@@ -1754,7 +1855,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  padding-top: 1px;
+  padding-top: 2px;
 }
 
 .market-card-title-row {
@@ -1765,7 +1866,7 @@ onUnmounted(() => {
 }
 
 .market-card-title {
-  font-size: 16.5px;
+  font-size: 17px;
   font-weight: 700;
   letter-spacing: -0.01em;
   color: #f8fafc;
@@ -1782,7 +1883,7 @@ onUnmounted(() => {
 }
 
 .market-item-count {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: #94a3b8;
 }
@@ -1857,26 +1958,36 @@ onUnmounted(() => {
 }
 
 .market-options-btn {
-  width: 30px;
-  height: 30px;
-  border-radius: 10px;
+  width: 44px;
+  height: 44px;
+  margin: -7px -8px -7px 0;
+  border-radius: 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .market-pass-divider {
+  position: relative;
+  z-index: 1;
   height: 1px;
   width: 100%;
-  background: linear-gradient(90deg, rgba(148, 163, 184, 0.14) 0%, rgba(148, 163, 184, 0.05) 100%);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--card-accent, #38bdf8) 28%, rgba(148, 163, 184, 0.14)) 0%,
+    rgba(148, 163, 184, 0.08) 100%
+  );
 }
 
 .market-pass-preview {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  min-height: 24px;
+  min-height: 26px;
   width: 100%;
 }
 
@@ -1884,21 +1995,27 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  max-width: 128px;
+  max-width: min(148px, 46%);
   min-width: 0;
-  padding: 3px 8px 3px 6px;
+  padding: 4px 9px 4px 6px;
   border-radius: 9999px;
-  background: rgba(30, 41, 59, 0.72);
-  border: 1px solid rgba(148, 163, 184, 0.16);
+  background: #1a2539;
+  border: 1px solid rgba(148, 163, 184, 0.22);
   color: #e2e8f0;
   font-size: 11.5px;
   font-weight: 600;
   line-height: 1.2;
 }
 
+@media (min-width: 641px) {
+  .pass-preview-chip {
+    max-width: 184px;
+  }
+}
+
 .pass-preview-chip.is-unavailable {
-  border-color: rgba(245, 158, 11, 0.35);
-  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.45);
+  background: #272017;
   color: #fde68a;
 }
 
@@ -1913,12 +2030,12 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 3px 8px;
+  padding: 4px 9px;
   border-radius: 9999px;
-  background: color-mix(in srgb, var(--card-accent, #38bdf8) 14%, rgba(30, 41, 59, 0.8));
-  border: 1px solid color-mix(in srgb, var(--card-accent, #38bdf8) 30%, rgba(148, 163, 184, 0.16));
-  color: #e2e8f0;
-  font-size: 11px;
+  background: color-mix(in srgb, var(--card-accent, #38bdf8) 22%, #192438);
+  border: 1px solid color-mix(in srgb, var(--card-accent, #38bdf8) 45%, #334155);
+  color: #f8fafc;
+  font-size: 11.5px;
   font-weight: 700;
   flex-shrink: 0;
 }
@@ -1926,9 +2043,9 @@ onUnmounted(() => {
 .pass-preview-empty {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  color: #64748b;
-  font-size: 12px;
+  gap: 6px;
+  color: #94a3b8;
+  font-size: 12.5px;
   font-weight: 600;
 }
 
@@ -2065,41 +2182,41 @@ onUnmounted(() => {
 .preset-grid::-webkit-scrollbar { display: none; }
 
 .preset-btn {
-  display: flex; flex-direction: column; align-items: center; gap: 8px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 14px;
-  padding: 8px 4px; cursor: pointer; width: 100%;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  display: flex; flex-direction: column; align-items: center; gap: 7px;
+  background: #131b2c;
+  border: 1.5px solid rgba(148, 163, 184, 0.18);
+  border-radius: 15px;
+  padding: 9px 4px; cursor: pointer; width: 100%;
+  transition: transform 0.18s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
 }
 .preset-btn:hover {
-  background: rgba(255, 255, 255, 0.07);
-  border-color: rgba(255, 255, 255, 0.15);
+  background: #182238;
+  border-color: color-mix(in srgb, var(--preset-accent, #38bdf8) 45%, #334155);
   transform: translateY(-2px);
 }
 .preset-btn:active {
   transform: scale(0.97);
 }
 .preset-btn.active {
-  background: rgba(56, 189, 248, 0.14);
-  border-color: #38bdf8;
-  box-shadow: 0 0 14px rgba(56, 189, 248, 0.25);
+  background: color-mix(in srgb, var(--preset-accent, #38bdf8) 16%, #131c2e);
+  border-color: var(--preset-accent, #38bdf8);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--preset-accent, #38bdf8) 32%, transparent);
   transform: scale(1.02);
 }
 
 .store-svg-container {
-  width: 44px; height: 44px; background: rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 2px; 
-  box-shadow: 0 4px 10px rgba(0,0,0,0.25); display: flex; align-items: center; justify-content: center;
+  width: 42px; height: 42px; background: transparent; border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
   transition: transform 0.2s ease;
 }
 .preset-btn.active .store-svg-container {
-  transform: scale(1.06);
+  transform: scale(1.07);
 }
 .store-svg-container img { width: 100%; height: 100%; object-fit: contain; }
 
 .preset-btn span {
-  font-size: 11px;
-  font-weight: 500;
+  font-size: 11.5px;
+  font-weight: 600;
   color: #cbd5e1;
   text-align: center;
   white-space: nowrap;
@@ -2110,8 +2227,8 @@ onUnmounted(() => {
   line-height: 1.2;
 }
 .preset-btn.active span {
-  color: #38bdf8;
-  font-weight: 600;
+  color: #f8fafc;
+  font-weight: 700;
 }
 /* --------------------------------------- */
 
