@@ -36,6 +36,7 @@ import ConfirmModal from '../components/ConfirmModal.vue';
 import InviteConfirmModal from '../components/InviteConfirmModal.vue';
 import { consumePendingInviteCode, extractInviteCodeFromInput } from '../utils/inviteService';
 import { useBottomSheetDrag } from '../utils/useBottomSheetDrag';
+import { useKeyboardViewport } from '../utils/viewportScroll';
 import { getLocalLists, saveLocalLists, upsertLocalList, removeLocalList, isOnline } from '../services/syncService';
 import { syncTemplates } from '../services/templateService';
 import { syncSnapshotToNativeWidget } from '../services/widgetBridgeService';
@@ -126,6 +127,21 @@ const selectedListForOptions = ref(null);
 
 const optionsDrag = useBottomSheetDrag(() => closeActionSheet());
 const createModalDrag = useBottomSheetDrag(() => closeModal());
+const {
+  keyboardBottomInset: dashKeyboardInset,
+  visibleViewportHeight: dashVisibleViewportHeight,
+  isKeyboardOpen: isDashKeyboardOpen
+} = useKeyboardViewport();
+
+const createSheetStyle = computed(() => {
+  const s = createModalDrag.sheetStyle.value ? { ...createModalDrag.sheetStyle.value } : {};
+  if (isDashKeyboardOpen.value && dashVisibleViewportHeight.value > 0) {
+    s.bottom = `${dashKeyboardInset.value}px`;
+    s.maxHeight = `${Math.max(240, dashVisibleViewportHeight.value - 16)}px`;
+    s.paddingBottom = '16px';
+  }
+  return s;
+});
 
 const newListName = ref('');
 const selectedIcon = ref(''); 
@@ -1418,7 +1434,7 @@ onUnmounted(() => {
 
     <!-- CREATE LIST BOTTOM SHEET -->
     <transition name="sheet-slide">
-      <div v-if="activeModal === 'create'" class="ks-sheet" :style="createModalDrag.sheetStyle" @click.stop style="max-height: 88vh; display: flex; flex-direction: column;">
+      <div v-if="activeModal === 'create'" class="ks-sheet ks-sheet--create" :style="createSheetStyle" @click.stop>
         <div class="ks-sheet__handle" @touchstart="createModalDrag.onTouchStart" @touchmove="createModalDrag.onTouchMove" @touchend="createModalDrag.onTouchEnd"></div>
         
         <div class="modal-top-header" style="padding: 0 4px 16px;">
@@ -2231,7 +2247,27 @@ onUnmounted(() => {
 }
 /* --------------------------------------- */
 
-.empty-state { text-align: center; margin-top: 60px; color: var(--ks-text-muted); }
+.empty-state {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  margin-top: 0;
+  padding: 28px 16px;
+  color: var(--ks-text-muted);
+}
+
+.ks-sheet--create {
+  max-height: 88vh;
+  max-height: 88dvh;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
 
 .sheet-item {
   width: 100%; background: transparent; border: none; padding: 16px 12px;

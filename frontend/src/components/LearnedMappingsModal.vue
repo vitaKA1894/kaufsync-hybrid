@@ -192,6 +192,7 @@ const handleResetAll = async () => {
   width: 100%;
   max-width: var(--ks-page-width, 640px);
   max-height: 86vh;
+  max-height: 86dvh;
   background: rgba(15, 23, 42, 0.96);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-bottom: none;
@@ -249,7 +250,7 @@ const handleResetAll = async () => {
   border-radius: 12px;
   padding: 10px 14px;
   color: #f8fafc;
-  font-size: 14px;
+  font-size: 16px;
   outline: none;
   box-sizing: border-box;
 }

@@ -312,11 +312,12 @@ const executeAccountDeletion = async () => {
 
 <style scoped>
 .delete-account-page {
-  min-height: 100vh;
+  min-height: 100%;
+  min-height: 100dvh;
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  padding: 32px 16px 48px;
+  padding: max(32px, calc(16px + env(safe-area-inset-top, 0px))) 16px max(48px, calc(24px + env(safe-area-inset-bottom, 0px)));
   background-color: var(--ks-bg, #0f172a);
   color: var(--ks-text, #f8fafc);
 }

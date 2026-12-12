@@ -69,6 +69,12 @@ import {
   normalizeCategory
 } from '../utils/categories';
 import { getCategoryOrderForList } from '../utils/marketPassHelpers';
+import {
+  useKeyboardViewport,
+  getAppScrollContainer,
+  resetViewportScrollOffset,
+  scrollChildIntoContainer
+} from '../utils/viewportScroll';
 
 // --- KATEGORIE DEFINITIONEN ---
 const predefinedCategories = CATEGORIES.map(c => ({ name: c.name, color: c.color, bg: c.color }));
@@ -168,30 +174,43 @@ const rapidState = ref(createInitialRapidState());
 const showInlineCustomNoteInput = ref(false);
 const inlineNoteInputRef = ref(null);
 const lastRestockSuggestionKey = ref(null);
-const keyboardBottomInset = ref(0);
+const {
+  keyboardBottomInset,
+  visibleViewportHeight,
+  viewportOffsetTop,
+  isKeyboardOpen: isViewportKeyboardOpen,
+  syncVisualViewport
+} = useKeyboardViewport();
 
-const syncVisualViewport = () => {
-  if (typeof window === 'undefined') return;
-  const vv = window.visualViewport;
-  if (vv && vv.height > 0) {
-    // Only compensate when layout viewport (window.innerHeight) did NOT already resize
-    // for the soft keyboard (e.g., iOS Safari). Android WebView resizes window.innerHeight.
-    const diff = Math.max(0, window.innerHeight - (vv.height + vv.offsetTop));
-    keyboardBottomInset.value = diff > 100 ? diff : 0;
-  } else {
-    keyboardBottomInset.value = 0;
-  }
-};
+const backdropKeyboardStyle = computed(() => {
+  if (!isViewportKeyboardOpen.value || keyboardBottomInset.value <= 0) return null;
+  return { paddingBottom: `${keyboardBottomInset.value}px` };
+});
 
 const combinedModalStyle = computed(() => {
-  return sheetStyle.value;
+  const s = sheetStyle.value ? { ...sheetStyle.value } : {};
+  if (isViewportKeyboardOpen.value && visibleViewportHeight.value > 0) {
+    const vvH = visibleViewportHeight.value;
+    const topInset = viewportOffsetTop.value > 12
+      ? '12px'
+      : 'max(52px, env(safe-area-inset-top, 0px))';
+    const clampedHeight = `calc(${vvH}px - ${topInset} - 4px)`;
+    if (!isLongPressEditMode.value) {
+      s.height = clampedHeight;
+      s.maxHeight = clampedHeight;
+    } else {
+      s.maxHeight = clampedHeight;
+    }
+    s.paddingBottom = '10px';
+  }
+  return s;
 });
 
 const scrollElementIntoView = (evt) => {
   const target = evt?.target;
-  if (!target || typeof target.scrollIntoView !== 'function') return;
+  if (!target) return;
   setTimeout(() => {
-    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    scrollChildIntoContainer(target, '.streamlined-scroll-body');
   }, 150);
 };
 
@@ -1721,18 +1740,30 @@ const confirmSelection = (bypassWarning = false) => {
   selectItem(customItem);
 };
 
-let savedScrollY = 0;
+let savedAppScrollTop = 0;
+let isBackgroundScrollLocked = false;
 const lockBackgroundScroll = () => {
-  savedScrollY = window.scrollY || window.pageYOffset || 0;
-  document.documentElement.style.overflow = 'hidden';
-  document.body.style.overflow = 'hidden';
-  document.body.style.overscrollBehavior = 'none';
+  if (isBackgroundScrollLocked) return;
+  isBackgroundScrollLocked = true;
+  const appShell = getAppScrollContainer();
+  if (appShell) {
+    savedAppScrollTop = appShell.scrollTop || 0;
+    appShell.style.overflowY = 'hidden';
+  }
 };
 
 const unlockBackgroundScroll = () => {
-  document.documentElement.style.overflow = '';
-  document.body.style.overflow = '';
-  document.body.style.overscrollBehavior = '';
+  if (!isBackgroundScrollLocked) return;
+  isBackgroundScrollLocked = false;
+  const appShell = getAppScrollContainer();
+  if (appShell) {
+    appShell.style.overflowY = '';
+    if (savedAppScrollTop > 0) {
+      appShell.scrollTop = savedAppScrollTop;
+    }
+  }
+  savedAppScrollTop = 0;
+  resetViewportScrollOffset();
 };
 
 const handleRapidUndo = () => {
@@ -1845,10 +1876,6 @@ const unregisterModalBackHandler = async () => {
 
 onMounted(() => {
   syncVisualViewport();
-  if (typeof window !== 'undefined' && window.visualViewport) {
-    window.visualViewport.addEventListener('resize', syncVisualViewport);
-    window.visualViewport.addEventListener('scroll', syncVisualViewport);
-  }
   if (typeof ResizeObserver !== 'undefined') {
     chipsResizeObserver = new ResizeObserver(() => {
       recomputeChipRows();
@@ -1884,10 +1911,6 @@ watch(chipsContainerRef, (el, oldEl) => {
 });
 
 onUnmounted(() => {
-  if (typeof window !== 'undefined' && window.visualViewport) {
-    window.visualViewport.removeEventListener('resize', syncVisualViewport);
-    window.visualViewport.removeEventListener('scroll', syncVisualViewport);
-  }
   if (chipsResizeObserver) {
     chipsResizeObserver.disconnect();
     chipsResizeObserver = null;
@@ -1950,7 +1973,7 @@ watch(() => props.editItem, (newVal) => {
     <div
       v-if="isOpen"
       class="modal-backdrop"
-      :style="keyboardBottomInset > 0 ? { paddingBottom: keyboardBottomInset + 'px' } : null"
+      :style="backdropKeyboardStyle"
       @touchmove.self.prevent
       @click="handleDismiss"
     >
@@ -1981,6 +2004,10 @@ watch(() => props.editItem, (newVal) => {
                   @blur="handleSearchBlur"
                   type="text"
                   autocomplete="off"
+                  autocorrect="off"
+                  autocapitalize="sentences"
+                  spellcheck="false"
+                  enterkeyhint="done"
                   class="add-search-input"
                   :placeholder="lastAddedItemId ? 'Nächsten Artikel suchen...' : 'Artikel suchen oder hinzufügen...'"
                   @keyup.enter="confirmAddItem"
@@ -2545,7 +2572,7 @@ watch(() => props.editItem, (newVal) => {
 <style scoped>
 .modal-backdrop {
   position: fixed;
-  top: 0; left: 0; width: 100%; height: 100%;
+  inset: 0;
   background: rgba(7, 11, 20, 0.52);
   z-index: 100;
   display: flex;
@@ -2562,17 +2589,19 @@ watch(() => props.editItem, (newVal) => {
   width: 100%;
   max-width: var(--ks-page-width);
   max-height: 85vh;
+  max-height: 85dvh;
   display: flex;
   flex-direction: column;
   border-radius: 28px 28px 0 0;
   padding: 16px;
-  padding-bottom: max(16px, env(safe-area-inset-bottom));
+  padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
   box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.6);
   transition: transform 0.3s cubic-bezier(0.2, 0, 0, 1);
 }
 
 .modal-content.is-details {
   max-height: 90vh;
+  max-height: 90dvh;
 }
 
 .ks-sheet__handle {
@@ -3035,7 +3064,7 @@ watch(() => props.editItem, (newVal) => {
   border: 1px solid #475569;
   border-radius: 12px;
   padding: 10px 48px 10px 14px;
-  font-size: 14px;
+  font-size: 16px;
   color: #f8fafc;
   outline: none;
   transition: border-color 0.2s;
@@ -3671,9 +3700,9 @@ watch(() => props.editItem, (newVal) => {
 
 /* CONTINUOUS RAPID ADD-ITEM STYLES */
 .modal-content.is-rapid-add {
-  height: calc(100dvh - max(52px, env(safe-area-inset-top)) - 4px);
-  max-height: calc(100dvh - max(52px, env(safe-area-inset-top)) - 4px);
-  padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+  height: calc(100% - max(52px, env(safe-area-inset-top, 0px)) - 4px);
+  max-height: calc(100% - max(52px, env(safe-area-inset-top, 0px)) - 4px);
+  padding: 10px 12px max(12px, env(safe-area-inset-bottom, 0px));
 }
 
 .modal-content.is-rapid-add .ks-sheet__handle {
@@ -4131,7 +4160,7 @@ watch(() => props.editItem, (newVal) => {
   border: none;
   outline: none;
   color: #f8fafc;
-  font-size: 14px;
+  font-size: 16px;
   padding: 6px 0;
 }
 

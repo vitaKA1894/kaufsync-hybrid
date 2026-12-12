@@ -217,10 +217,11 @@ const handleApply = async () => {
   width: 100%;
   max-width: 540px;
   max-height: 90vh;
+  max-height: 90dvh;
   background: rgba(15, 23, 42, 0.96);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 24px 24px 0 0;
-  padding: 12px 18px max(20px, env(safe-area-inset-bottom));
+  padding: 12px 18px max(20px, env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
   gap: 12px;

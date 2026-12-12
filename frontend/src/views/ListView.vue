@@ -3466,7 +3466,16 @@ onUnmounted(() => {
 <style scoped>
 /* Um Platz für die doppelte Input-Bar (Chips + Input) zu machen */
 .list-view-layout {
-  padding-bottom: 160px; 
+  padding-bottom: max(136px, calc(128px + env(safe-area-inset-bottom, 0px)));
+}
+
+.list-scroll-area {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
 }
 
 .list-topbar {
@@ -3958,14 +3967,23 @@ onUnmounted(() => {
 }
 .delete-btn svg { width: 22px; height: 22px; fill: currentColor; }
 
-.empty-state { text-align: center; padding: 40px 0; color: var(--ks-text-muted); }
+.empty-state {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 28px 16px;
+  color: var(--ks-text-muted);
+}
 .empty-state svg { width: 40px; height: 40px; opacity: 0.5; margin-bottom: 8px; fill: currentColor; margin-inline: auto; }
 
 .input-container {
   position: fixed;
   bottom: 0; left: 0; right: 0;
   background: linear-gradient(0deg, var(--ks-bg) 70%, transparent);
-  padding: 0 16px max(24px, env(safe-area-inset-bottom));
+  padding: 8px 16px max(16px, calc(10px + env(safe-area-inset-bottom, 0px)));
   display: flex; justify-content: center;
   z-index: 40; pointer-events: none;
 }
@@ -4720,7 +4738,7 @@ onUnmounted(() => {
 .section-label { font-size: 14px; font-weight: 500; color: var(--ks-text-muted); margin-bottom: 8px; }
 .mt-4 { margin-top: 24px; }
 .search-box { background: var(--ks-surface-2); border-radius: 12px; padding: 4px 12px; display: flex; align-items: center; }
-.search-input { width: 100%; background: transparent; border: none; padding: 12px 0; color: var(--ks-text); outline: none; }
+.search-input { width: 100%; background: transparent; border: none; padding: 12px 0; font-size: 16px; color: var(--ks-text); outline: none; }
 .search-input::placeholder { color: var(--ks-text-muted); }
 .search-results { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; max-height: 200px; overflow-y: auto; }
 .user-result-item { display: flex; align-items: center; justify-content: space-between; padding: 12px; background: var(--ks-surface-3); border-radius: 12px; }
@@ -4831,7 +4849,7 @@ onUnmounted(() => {
 
 /* THUMB-ZONE META-TAG FILTER BAR */
 .list-view-layout.has-meta-filters {
-  padding-bottom: 210px;
+  padding-bottom: max(188px, calc(176px + env(safe-area-inset-bottom, 0px)));
 }
 
 .bottom-action-inner {

@@ -285,6 +285,7 @@ const handleClose = () => {
   flex-direction: column;
   overflow: hidden;
   max-height: 85vh;
+  max-height: 85dvh;
 }
 
 .ks-modal-header {

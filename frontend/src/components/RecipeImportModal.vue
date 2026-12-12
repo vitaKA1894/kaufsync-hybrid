@@ -23,6 +23,7 @@ import {
 import { useBottomSheetDrag } from '../utils/useBottomSheetDrag';
 import { readClipboardTextWithFeedback } from '../utils/clipboardReader';
 import { triggerLightHaptic } from '../utils/hapticsService';
+import { useKeyboardViewport, scrollChildIntoContainer } from '../utils/viewportScroll';
 
 const props = defineProps({
   isOpen: {
@@ -226,7 +227,7 @@ const startEditItem = (idx) => {
   nextTick(() => {
     const editEl = document.querySelector('.ingredient-edit-card');
     if (editEl) {
-      editEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      scrollChildIntoContainer(editEl, '.ingredients-list');
     }
   });
 };
@@ -795,6 +796,29 @@ const importSelectedItems = async () => {
   }
 };
 
+const {
+  keyboardBottomInset: recipeKeyboardInset,
+  visibleViewportHeight: recipeVisibleViewportHeight,
+  isKeyboardOpen: isRecipeKeyboardOpen
+} = useKeyboardViewport();
+
+const recipeBackdropStyle = computed(() => {
+  if (!isRecipeKeyboardOpen.value || recipeKeyboardInset.value <= 0) return null;
+  return { paddingBottom: `${recipeKeyboardInset.value}px` };
+});
+
+const combinedRecipeSheetStyle = computed(() => {
+  const s = sheetStyle.value ? { ...sheetStyle.value } : {};
+  if (isRecipeKeyboardOpen.value && recipeVisibleViewportHeight.value > 0) {
+    s.maxHeight = `${Math.max(240, recipeVisibleViewportHeight.value - 16)}px`;
+    if (recipeData.value) {
+      s.height = s.maxHeight;
+    }
+    s.paddingBottom = '14px';
+  }
+  return s;
+});
+
 const getHostname = (link) => {
   if (!link) return 'Rezept';
   try {
@@ -807,8 +831,8 @@ const getHostname = (link) => {
 </script>
 
 <template>
-  <div v-if="isOpen" class="recipe-modal-backdrop" @click="emit('close')">
-    <div class="recipe-modal-sheet" :class="{ 'is-compact': !recipeData }" :style="sheetStyle" ref="sheetRef" @click.stop>
+  <div v-if="isOpen" class="recipe-modal-backdrop" :style="recipeBackdropStyle" @click="emit('close')">
+    <div class="recipe-modal-sheet" :class="{ 'is-compact': !recipeData }" :style="combinedRecipeSheetStyle" ref="sheetRef" @click.stop>
       <div class="ks-sheet-drag-header" @touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" style="touch-action: none; cursor: grab; padding-bottom: 4px;">
         <div class="sheet-handle"></div>
 
@@ -1213,20 +1237,21 @@ const getHostname = (link) => {
   width: 100%;
   max-width: var(--ks-page-width, 600px);
   height: 88vh;
+  height: 88dvh;
   max-height: 88vh;
+  max-height: 88dvh;
   display: flex;
   flex-direction: column;
   border-radius: 28px 28px 0 0;
-  padding: 16px 20px max(24px, calc(16px + env(safe-area-inset-bottom)));
+  padding: 16px 20px max(24px, calc(16px + env(safe-area-inset-bottom, 0px)));
   box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.7);
   animation: slideUp 0.25s cubic-bezier(0.2, 0, 0, 1);
   overflow: hidden;
-  transition: height 0.3s cubic-bezier(0.2, 0, 0, 1), max-height 0.3s cubic-bezier(0.2, 0, 0, 1);
 }
 
 .recipe-modal-sheet.is-compact {
   height: auto;
-  max-height: min(70vh, 560px);
+  max-height: min(70dvh, 560px);
 }
 
 @keyframes slideUp {
@@ -1453,7 +1478,7 @@ const getHostname = (link) => {
   border: 1px solid rgba(148, 163, 184, 0.18);
   border-radius: 14px;
   padding: 14px 116px 14px 16px;
-  font-size: 14px;
+  font-size: 16px;
   color: #f8fafc;
   outline: none;
   transition: border-color 0.2s;
@@ -1508,7 +1533,7 @@ const getHostname = (link) => {
   border: 1px solid rgba(148, 163, 184, 0.18);
   border-radius: 12px;
   padding: 10px 14px;
-  font-size: 14px;
+  font-size: 16px;
   color: #f8fafc;
   outline: none;
   transition: border-color 0.2s;
@@ -1529,7 +1554,7 @@ const getHostname = (link) => {
   border: 1px solid rgba(148, 163, 184, 0.18);
   border-radius: 14px;
   padding: 12px 116px 12px 14px;
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.5;
   color: #f8fafc;
   outline: none;
@@ -2050,7 +2075,7 @@ const getHostname = (link) => {
   border: 1px solid rgba(148, 163, 184, 0.18);
   border-radius: 10px;
   padding: 8px 10px;
-  font-size: 13px;
+  font-size: 16px;
   color: #f8fafc;
   outline: none;
 }

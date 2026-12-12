@@ -1177,7 +1177,7 @@ onMounted(() => {
   border: none;
   outline: none;
   color: #f8fafc;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .admin-search-input::placeholder {
@@ -1728,7 +1728,7 @@ onMounted(() => {
   border: 1px solid rgba(148, 163, 184, 0.22);
   background: rgba(10, 15, 26, 0.72);
   color: #f8fafc;
-  font-size: 14px;
+  font-size: 16px;
   outline: none;
 }
 

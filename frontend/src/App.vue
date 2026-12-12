@@ -31,6 +31,7 @@ import {
   savePendingInviteCode
 } from './utils/inviteService';
 import { extractRecipeUrlFromInput } from './utils/clientRecipeParser';
+import { computeVisualViewportMetrics, resetViewportScrollOffset } from './utils/viewportScroll';
 
 initDesignStyle();
 
@@ -413,9 +414,45 @@ onMounted(() => {
   document.addEventListener('visibilitychange', onVisibilityChange);
   window.addEventListener('storage', onStorageChange);
   window.addEventListener('online', handleAppResume);
+
+  // Guard iOS Safari / Standalone PWA against residual upward viewport shift after keyboard dismisses
+  let prevGlobalVvKeyboardOpen = computeVisualViewportMetrics().isKeyboardOpen;
+  let globalScrollResetTimer = null;
+  const isFormElementFocused = () => {
+    const tag = document.activeElement?.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+  };
+  const onGlobalFocusOut = () => {
+    if (globalScrollResetTimer) clearTimeout(globalScrollResetTimer);
+    globalScrollResetTimer = setTimeout(() => {
+      if (!isFormElementFocused()) {
+        resetViewportScrollOffset();
+      }
+    }, 80);
+  };
+  const onGlobalVisualViewportResize = () => {
+    const metrics = computeVisualViewportMetrics();
+    if (prevGlobalVvKeyboardOpen && !metrics.isKeyboardOpen && !isFormElementFocused()) {
+      resetViewportScrollOffset();
+    }
+    prevGlobalVvKeyboardOpen = metrics.isKeyboardOpen;
+  };
+  document.addEventListener('focusout', onGlobalFocusOut);
+  window.visualViewport?.addEventListener('resize', onGlobalVisualViewportResize);
+  cleanupViewportGuards = () => {
+    if (globalScrollResetTimer) clearTimeout(globalScrollResetTimer);
+    document.removeEventListener('focusout', onGlobalFocusOut);
+    window.visualViewport?.removeEventListener('resize', onGlobalVisualViewportResize);
+  };
 });
 
+let cleanupViewportGuards = null;
+
 onUnmounted(() => {
+  if (cleanupViewportGuards) {
+    cleanupViewportGuards();
+    cleanupViewportGuards = null;
+  }
   if (userWsReconnectTimer) clearTimeout(userWsReconnectTimer);
   if (userWs) {
     try { userWs.close(); } catch (e) {}
@@ -429,7 +466,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="app-shell bg-slate-900 shadow-2xl relative">
+  <div class="app-shell shadow-2xl">
     <div class="app-shell__glow app-shell__glow--one"></div>
     <div class="app-shell__glow app-shell__glow--two"></div>
 
@@ -474,9 +511,16 @@ onUnmounted(() => {
 
 <style scoped>
 .app-shell {
-  position: relative;
-  min-height: 100svh;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  overflow-y: auto;
   overflow-x: clip;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  background: transparent;
 }
 
 .app-shell__glow {

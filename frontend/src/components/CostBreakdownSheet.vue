@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue';
+import { ref, computed, watch, nextTick } from 'vue';
 import CategoryIcon from './CategoryIcon.vue';
 import { useBottomSheetDrag } from '../utils/useBottomSheetDrag';
 import {
@@ -12,6 +12,7 @@ import {
 } from '../services/priceService';
 import { triggerLightHaptic, triggerConfirmationHaptic } from '../utils/hapticsService';
 import { CATEGORY_COLORS } from '../utils/categories';
+import { useKeyboardViewport, scrollChildIntoContainer } from '../utils/viewportScroll';
 
 const categoryColorMap = CATEGORY_COLORS;
 
@@ -44,25 +45,19 @@ const emit = defineEmits(['close']);
 const editingRowId = ref(null);
 const editPriceInput = ref('');
 const editPriceError = ref('');
-const keyboardBottomInset = ref(0);
-const viewportMaxHeight = ref('');
 
-const syncVisualViewport = () => {
-  if (typeof window === 'undefined') return;
-  const vv = window.visualViewport;
-  if (vv && vv.height > 0) {
-    keyboardBottomInset.value = Math.max(0, window.innerHeight - (vv.height + vv.offsetTop));
-    viewportMaxHeight.value = `${Math.max(260, Math.floor(vv.height * 0.9))}px`;
-  } else {
-    keyboardBottomInset.value = 0;
-    viewportMaxHeight.value = '';
-  }
-};
+const {
+  keyboardBottomInset,
+  visibleViewportHeight,
+  isKeyboardOpen: isViewportKeyboardOpen,
+  syncVisualViewport
+} = useKeyboardViewport();
 
 const combinedSheetStyle = computed(() => {
   const s = sheetStyle.value ? { ...sheetStyle.value } : {};
-  if (viewportMaxHeight.value) {
-    s.maxHeight = viewportMaxHeight.value;
+  if (isViewportKeyboardOpen.value && visibleViewportHeight.value > 0) {
+    s.maxHeight = `${Math.max(240, visibleViewportHeight.value - 16)}px`;
+    s.paddingBottom = '12px';
   }
   return s;
 });
@@ -91,21 +86,6 @@ const displayTotalCount = computed(() => {
   return props.summary?.totalCount ?? props.summary?.totalCountableCount ?? 0;
 });
 
-onMounted(() => {
-  syncVisualViewport();
-  if (typeof window !== 'undefined' && window.visualViewport) {
-    window.visualViewport.addEventListener('resize', syncVisualViewport);
-    window.visualViewport.addEventListener('scroll', syncVisualViewport);
-  }
-});
-
-onUnmounted(() => {
-  if (typeof window !== 'undefined' && window.visualViewport) {
-    window.visualViewport.removeEventListener('resize', syncVisualViewport);
-    window.visualViewport.removeEventListener('scroll', syncVisualViewport);
-  }
-});
-
 const { sheetStyle, onTouchStart, onTouchMove, onTouchEnd } = useBottomSheetDrag(() => {
   emit('close');
 });
@@ -127,7 +107,7 @@ const scrollEditedRowIntoView = (rowId) => {
     setTimeout(() => {
       const el = document.getElementById(`cb-row-${rowId}`);
       if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        scrollChildIntoContainer(el, '.cb-rows-scroll');
       }
     }, 120);
   });
@@ -345,10 +325,11 @@ const resetInlinePrice = async (row) => {
   width: 100%;
   max-width: 540px;
   max-height: 88vh;
+  max-height: 88dvh;
   background: #0f172a;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 24px 24px 0 0;
-  padding: 12px 18px max(20px, env(safe-area-inset-bottom));
+  padding: 12px 18px max(20px, env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -651,7 +632,7 @@ const resetInlinePrice = async (row) => {
   background: #1e293b;
   border: 1px solid rgba(56, 189, 248, 0.5);
   color: #f8fafc;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
   outline: none;
 }

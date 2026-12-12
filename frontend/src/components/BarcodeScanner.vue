@@ -224,6 +224,7 @@ onBeforeUnmount(() => {
     position: relative;
     width: 100%;
     height: 70vh;
+    height: 70dvh;
     min-height: 400px;
     background-color: #000;
     overflow: hidden;

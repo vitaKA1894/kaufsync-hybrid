@@ -629,13 +629,14 @@ const formattedTime = computed(() => {
 
 <style scoped>
 .public-view-container {
-  min-height: 100vh;
+  min-height: 100%;
+  min-height: 100dvh;
   background: #0a0f1a;
   color: #f8fafc;
   display: flex;
   flex-direction: column;
-  padding-top: calc(max(14px, env(safe-area-inset-top)) + 80px);
-  padding-bottom: max(40px, env(safe-area-inset-bottom));
+  padding-top: calc(max(14px, calc(env(safe-area-inset-top, 0px) + 12px)) + 74px);
+  padding-bottom: max(32px, calc(16px + env(safe-area-inset-bottom, 0px)));
 }
 
 .public-header {
@@ -644,7 +645,7 @@ const formattedTime = computed(() => {
   left: 0;
   right: 0;
   z-index: 40;
-  padding: max(14px, env(safe-area-inset-top)) 16px 10px;
+  padding: max(14px, calc(env(safe-area-inset-top, 0px) + 12px)) 16px 10px;
   background: linear-gradient(180deg, rgba(10, 15, 26, 0.96) 0%, rgba(10, 15, 26, 0.88) 100%);
   -webkit-backdrop-filter: blur(18px) saturate(150%);
   backdrop-filter: blur(18px) saturate(150%);
@@ -896,7 +897,7 @@ const formattedTime = computed(() => {
   border: none;
   padding: 11px 0;
   color: #f8fafc;
-  font-size: 15px;
+  font-size: 16px;
   outline: none;
 }
 
@@ -978,6 +979,11 @@ const formattedTime = computed(() => {
 
 /* EMPTY STATE */
 .empty-state {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   text-align: center;
   padding: 36px 20px;
   color: #94a3b8;

@@ -427,6 +427,7 @@ onUnmounted(() => {
   overflow: hidden;
   animation: ksSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
   max-height: 90vh;
+  max-height: 90dvh;
 }
 
 .ks-modal-header {
@@ -624,7 +625,7 @@ onUnmounted(() => {
   border: 1px solid rgba(255, 255, 255, 0.15);
   border-radius: 12px;
   padding: 14px 14px 10px;
-  font-size: 14px;
+  font-size: 16px;
   color: #f8fafc;
   outline: none;
   transition: all 0.15s ease;

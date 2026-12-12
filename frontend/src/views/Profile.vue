@@ -70,6 +70,7 @@ import {
 } from '../utils/inboxService';
 import { CATEGORY_COLORS } from '../utils/categories';
 import { fetchWithTimeout, extractErrorDetail } from '../utils/httpClient';
+import { scrollAppToTop } from '../utils/viewportScroll';
 
 const router = useRouter();
 const route = useRoute();
@@ -77,9 +78,7 @@ const route = useRoute();
 const activeTab = ref(route.query.tab === 'notifications' ? 'notifications' : 'profile'); // 'profile' | 'notifications' | 'security'
 
 const scrollToTop = () => {
-  if (typeof window !== 'undefined') {
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }
+  scrollAppToTop();
 };
 
 watch(
@@ -2863,7 +2862,7 @@ onMounted(async () => {
   border: 1px solid rgba(56, 189, 248, 0.45);
   background: rgba(15, 23, 42, 0.85);
   color: #f8fafc;
-  font-size: 14px;
+  font-size: 16px;
   outline: none;
 }
 
@@ -3054,6 +3053,7 @@ onMounted(async () => {
 
 .ks-sheet--bonus {
   max-height: 82vh;
+  max-height: 82dvh;
   display: flex;
   flex-direction: column;
 }
