@@ -604,7 +604,10 @@ img {
 }
 
 .scrim-fade-enter-active,
-.scrim-fade-leave-active,
+.scrim-fade-leave-active {
+  transition: opacity 0.16s ease;
+}
+
 .dialog-fade-enter-active,
 .dialog-fade-leave-active,
 .toast-enter-active,
@@ -815,7 +818,7 @@ body::-webkit-scrollbar {
 }
 
 :root[data-design-style="glass"] .ks-sheet,
-:root[data-design-style="glass"] .modal-backdrop > .modal-content,
+:root[data-design-style="glass"] .modal-backdrop > .modal-content:not(.is-rapid-add),
 :root[data-design-style="glass"] .cb-sheet,
 :root[data-design-style="glass"] .learned-sheet,
 :root[data-design-style="glass"] .recipe-modal-sheet,
@@ -825,6 +828,15 @@ body::-webkit-scrollbar {
   background: rgba(15, 23, 42, 0.74) !important;
   -webkit-backdrop-filter: blur(24px) saturate(165%) !important;
   backdrop-filter: blur(24px) saturate(165%) !important;
+  border-color: var(--ks-glass-rim) !important;
+  box-shadow: var(--ks-glass-specular), 0 -12px 40px rgba(0, 0, 0, 0.65) !important;
+}
+
+:root[data-design-style="glass"] .modal-backdrop > .modal-content.is-rapid-add {
+  background: #0f172a !important;
+  background-image: linear-gradient(180deg, #131c31 0%, #0a0f1a 100%) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
   border-color: var(--ks-glass-rim) !important;
   box-shadow: var(--ks-glass-specular), 0 -12px 40px rgba(0, 0, 0, 0.65) !important;
 }

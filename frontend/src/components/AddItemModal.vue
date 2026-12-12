@@ -3,7 +3,7 @@ import { ref, onMounted, onUnmounted, watch, nextTick, computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { useBottomSheetDrag } from '../utils/useBottomSheetDrag';
 
-import { searchTaxonomy, findTaxonomyItem, debounce } from '../utils/search';
+import { searchTaxonomy, findTaxonomyItem, debounce, normalizeSearchText } from '../utils/search';
 import taxonomyData from '../assets/taxonomy.json';
 import { resolveOpenFoodFactsProduct } from '../utils/barcodeMatcher';
 import { parseQuickInput, shouldShowQuickAddCard } from '../utils/quickInputParser';
@@ -183,6 +183,7 @@ const {
 } = useKeyboardViewport();
 
 const backdropKeyboardStyle = computed(() => {
+  if (!isLongPressEditMode.value) return null;
   if (!isViewportKeyboardOpen.value || keyboardBottomInset.value <= 0) return null;
   return { paddingBottom: `${keyboardBottomInset.value}px` };
 });
@@ -191,15 +192,14 @@ const combinedModalStyle = computed(() => {
   const s = sheetStyle.value ? { ...sheetStyle.value } : {};
   if (isViewportKeyboardOpen.value && visibleViewportHeight.value > 0) {
     const vvH = visibleViewportHeight.value;
-    const topInset = viewportOffsetTop.value > 12
-      ? '12px'
-      : 'max(52px, env(safe-area-inset-top, 0px))';
-    const clampedHeight = `calc(${vvH}px - ${topInset} - 4px)`;
     if (!isLongPressEditMode.value) {
-      s.height = clampedHeight;
-      s.maxHeight = clampedHeight;
+      s.height = `calc(${vvH}px - max(52px, env(safe-area-inset-top, 0px)) - 4px)`;
+      s.maxHeight = s.height;
     } else {
-      s.maxHeight = clampedHeight;
+      const topInset = viewportOffsetTop.value > 12
+        ? '12px'
+        : 'max(52px, env(safe-area-inset-top, 0px))';
+      s.maxHeight = `calc(${vvH}px - ${topInset} - 4px)`;
     }
     s.paddingBottom = '10px';
   }
@@ -1374,6 +1374,7 @@ let lastSearchInputTs = 0;
 const handleSearchBlur = (e) => {
   const justTyped = Date.now() - lastSearchInputTs < 180;
   if (
+    Capacitor.isNativePlatform() &&
     justTyped &&
     props.isOpen &&
     !isLongPressEditMode.value &&
@@ -1969,14 +1970,16 @@ watch(() => props.editItem, (newVal) => {
 </script>
 
 <template>
-  <transition name="scrim-fade">
-    <div
-      v-if="isOpen"
-      class="modal-backdrop"
-      :style="backdropKeyboardStyle"
-      @touchmove.self.prevent
-      @click="handleDismiss"
-    >
+  <Teleport to="body">
+    <transition name="scrim-fade">
+      <div
+        v-if="isOpen"
+        class="modal-backdrop"
+        :class="{ 'is-rapid-backdrop': !isLongPressEditMode }"
+        :style="backdropKeyboardStyle"
+        @touchmove.self.prevent
+        @click="handleDismiss"
+      >
       <div
         class="modal-content"
         :class="{ 'is-details': isLongPressEditMode, 'is-rapid-add': !isLongPressEditMode }"
@@ -2566,18 +2569,25 @@ watch(() => props.editItem, (newVal) => {
 
       </div>
     </div>
-  </transition>
+    </transition>
+  </Teleport>
 </template>
 
 <style scoped>
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(7, 11, 20, 0.52);
+  background: rgba(7, 11, 20, 0.72);
   z-index: 100;
   display: flex;
   align-items: flex-end;
   justify-content: center;
+  isolation: isolate;
+}
+
+.modal-backdrop.is-rapid-backdrop {
+  align-items: flex-start;
+  padding-top: max(52px, env(safe-area-inset-top, 0px));
 }
 
 .modal-content {
@@ -3161,7 +3171,7 @@ watch(() => props.editItem, (newVal) => {
 
 /* Category Selector */
 .category-list {
-  display: flex; flex-direction: column; gap: 4px; max-height: 55vh; overflow-y: auto; -webkit-overflow-scrolling: touch; margin-top: 12px;
+  display: flex; flex-direction: column; gap: 4px; max-height: 55vh; overflow-y: auto; margin-top: 12px;
 }
 .category-list-item {
   display: flex; align-items: center; padding: 12px 16px;
@@ -3187,7 +3197,6 @@ watch(() => props.editItem, (newVal) => {
   display: flex;
   flex-direction: column;
   margin-bottom: 12px;
-  animation: restockFadeIn 0.2s ease-out;
 }
 
 @keyframes restockFadeIn {
@@ -3241,7 +3250,6 @@ watch(() => props.editItem, (newVal) => {
   overflow-x: auto;
   overflow-y: hidden;
   padding: 4px 4px 8px 4px;
-  -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
   scroll-snap-type: x mandatory;
 }
@@ -3700,8 +3708,13 @@ watch(() => props.editItem, (newVal) => {
 
 /* CONTINUOUS RAPID ADD-ITEM STYLES */
 .modal-content.is-rapid-add {
-  height: calc(100% - max(52px, env(safe-area-inset-top, 0px)) - 4px);
-  max-height: calc(100% - max(52px, env(safe-area-inset-top, 0px)) - 4px);
+  align-self: flex-start;
+  height: calc(100% - 4px);
+  max-height: calc(100% - 4px);
+  background: #0f172a;
+  background-image: linear-gradient(180deg, #131c31 0%, #0a0f1a 100%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   padding: 10px 12px max(12px, env(safe-area-inset-bottom, 0px));
 }
 
@@ -3783,7 +3796,6 @@ watch(() => props.editItem, (newVal) => {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  animation: restockFadeIn 0.18s ease-out;
 }
 
 .inline-confirm-bar {
@@ -3950,7 +3962,6 @@ watch(() => props.editItem, (newVal) => {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
   display: flex;
   flex-direction: column;

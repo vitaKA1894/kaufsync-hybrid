@@ -138,11 +138,19 @@ console.log('Testing iOS Safari Standalone PWA viewport, safe-area & input focus
 // 6. AddItemModal stability: input never remounted on query change, height matches visible viewport, no vv.scroll thrash
 {
   const addModal = fs.readFileSync(path.join(srcDir, 'components', 'AddItemModal.vue'), 'utf-8');
+  const styleCss = fs.readFileSync(path.join(srcDir, 'style.css'), 'utf-8');
   const inputMatch = addModal.match(/<input[\s\S]*?ref="inputRef"[\s\S]*?\/>/);
   assert.ok(inputMatch, 'AddItemModal must contain search inputRef');
   assert.ok(!/:key=/.test(inputMatch[0]), 'Search input must never carry a dynamic :key');
+  assert.ok(addModal.includes('<Teleport to="body">'), 'AddItemModal overlay must teleport directly to body outside scroll tree');
+  assert.ok(
+    /import\s*\{[^}]*\bnormalizeSearchText\b[^}]*\}\s*from\s*['"]\.\.\/utils\/search['"]/.test(addModal),
+    'AddItemModal must import normalizeSearchText used by hasStrongDirectMatches (prevents ReferenceError crash & overlay remount on 1st char)'
+  );
   assert.ok(!/window\.visualViewport\.addEventListener\(['"]scroll['"]/.test(addModal), 'AddItemModal must not thrash layout on vv.scroll');
   assert.ok(!addModal.includes('calc(100dvh - max(52px'), 'Rapid-add sheet height must track parent backdrop height (100% / vvHeight), never fixed 100dvh');
+  assert.ok(addModal.includes('backdrop-filter: none;'), 'Rapid-add overlay must not trigger WebKit backdrop-filter teardown on typing');
+  assert.ok(styleCss.includes('.modal-content.is-rapid-add'), 'Global Glass rules must keep .is-rapid-add solid without backdrop-filter');
   assert.ok(!/\.details-note-input\s*\{[^}]*font-size:\s*14px/.test(addModal), '.details-note-input must be >=16px');
   assert.ok(!/\.custom-note-input\s*\{[^}]*font-size:\s*14px/.test(addModal), '.custom-note-input must be >=16px');
 }

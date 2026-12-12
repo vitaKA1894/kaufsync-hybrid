@@ -138,11 +138,13 @@ export function useKeyboardViewport() {
   const sync = () => {
     const metrics = computeVisualViewportMetrics();
 
-    // Skip micro resize jitter (< 12px) while keyboard state hasn't toggled
+    // While keyboard remains open, ignore QuickType / suggestion-bar height changes (< 120px)
+    // so typing the 1st character never mutates modal layout styles mid-keystroke on iOS.
+    const threshold = metrics.isKeyboardOpen && wasKeyboardOpen ? 120 : 12;
     if (
       metrics.isKeyboardOpen === wasKeyboardOpen &&
       lastCommittedVvHeight > 0 &&
-      Math.abs(metrics.viewportHeight - lastCommittedVvHeight) < 12
+      Math.abs(metrics.viewportHeight - lastCommittedVvHeight) < threshold
     ) {
       return;
     }
